@@ -190,3 +190,110 @@ async function loadMaxun(){
  }catch(error){state.textContent="Maxun status unavailable";message.textContent=error?.message||"Could not check the collection service.";}
 }
 loadMaxun();
+
+// Owner-controlled GiGo collection workflow. Only verified, connected providers
+// with a registered batch adapter are offered for the public-page metadata actor.
+const collectionStatus=document.querySelector("#collection-status");
+const collectionProvider=document.querySelector("#collection-provider");
+const collectionProviderNote=document.querySelector("#collection-provider-note");
+const collectionRunList=document.querySelector("#collection-run-list");
+const collectionItemList=document.querySelector("#collection-item-list");
+const collectionForm=document.querySelector("#collection-form");
+const registerSafeCollector=document.querySelector("#register-safe-collector");
+let collectionRuns=[];
+let selectedCollectionRunId=null;
+const supportedBatchProviders=new Set(["gigo_safe_http_batch","apify","decodo"]);
+function collectionCounters(run){
+ const counters=run.counters&&typeof run.counters==="object"?run.counters:{};
+ return ["pages","items","requests"].map(key=>key+": "+Number(counters[key]||0)).join(" · ");
+}
+async function loadCollectionProviders(){
+ const providers=await api.request("/api/v1/collection/providers");
+ const rows=Array.isArray(providers)?providers:[];
+ const safeProvider=rows.find(row=>row.provider_key==="gigo_safe_http_batch");
+ const ready=rows.filter(row=>supportedBatchProviders.has(row.provider_key)&&row.status==="healthy"&&Array.isArray(row.capabilities)&&row.capabilities.includes("web_fetch"));
+ collectionProvider.innerHTML=ready.length?ready.map(row=>'<option value="'+esc(row.provider_key)+'">'+esc(row.display_name||row.provider_key)+' · healthy</option>').join(""):'<option value="">No verified provider is ready</option>';
+ collectionProvider.disabled=ready.length===0;
+ registerSafeCollector.hidden=Boolean(safeProvider);
+ if(safeProvider?.status==="healthy"){
+  collectionProviderNote.textContent="GiGo Safe HTTP is healthy. The owner-approved batch runner can collect public page metadata.";
+ }else if(safeProvider){
+  collectionProviderNote.textContent="The safe provider is registered but not healthy yet. Run the manual “GiGo safe collection provider health check” workflow in GitHub Actions after configuring the repository database secrets.";
+ }else{
+  collectionProviderNote.textContent="Register the built-in public HTTPS collector, then run its GitHub Actions health check. Registration alone does not activate collection.";
+ }
+}
+async function loadCollectionItems(runId){
+ selectedCollectionRunId=runId;
+ collectionItemList.innerHTML='<p class="welcome-copy">Loading saved collection records…</p>';
+ try{
+  const items=await api.request("/api/v1/collection/items?run_id="+encodeURIComponent(runId));
+  collectionItemList.innerHTML=(items||[]).map(item=>{
+   const record=item.record&&typeof item.record==="object"?item.record:{};
+   return '<article class="module-workbench"><strong>'+esc(record.title||item.source_url||item.item_key)+'</strong><p>'+esc(record.description||record.url||"Collected public page metadata.")+'</p><small>'+esc(item.source_platform||"web")+' · '+esc(item.access_method)+' · '+esc(item.collected_at||item.observed_at||"time not recorded")+'</small><details><summary>View stored record</summary><pre>'+esc(JSON.stringify(record,null,2))+'</pre></details></article>';
+  }).join("")||'<p class="welcome-copy">No records have been saved for this run yet.</p>';
+ }catch(error){collectionItemList.textContent=error.message||"Could not load collection records.";}
+}
+async function loadCollectionRuns(){
+ try{
+  collectionRuns=await api.request("/api/v1/collection/runs")||[];
+  collectionRunList.innerHTML=collectionRuns.length?collectionRuns.slice(0,20).map(run=>{
+   const cancellable=["queued","running","waiting_for_quota","waiting_for_worker"].includes(run.status);
+   return '<article class="module-workbench"><div class="workbench-state"><span class="state-dot"></span><small>'+esc(run.status)+'</small></div><h3>'+esc(run.actor_key||"Collection run")+'</h3><p>'+esc(run.provider_key||"Provider unknown")+' · '+esc(new Date(run.created_at).toLocaleString())+'</p><small>'+esc(collectionCounters(run))+'</small><div class="form-actions"><button class="secondary-button" type="button" data-collection-view="'+esc(run.id)+'">View records</button>'+(cancellable?'<button class="secondary-button" type="button" data-collection-cancel="'+esc(run.id)+'">Cancel run</button>':'')+'</div></article>';
+  }).join(""):'<p class="welcome-copy">No collection runs yet. Register and verify a provider to start a safe public-page collection.</p>';
+ }catch(error){collectionRunList.textContent=error.message||"Could not load collection runs.";}
+}
+collectionRunList?.addEventListener("click",async event=>{
+ const view=event.target.closest("[data-collection-view]");
+ if(view){view.disabled=true;await loadCollectionItems(view.dataset.collectionView);view.disabled=false;return;}
+ const cancel=event.target.closest("[data-collection-cancel]");
+ if(!cancel)return;
+ cancel.disabled=true;
+ try{
+  await api.request("/api/v1/collection/runs/"+encodeURIComponent(cancel.dataset.collectionCancel)+"/cancel",{method:"POST",body:JSON.stringify({})});
+  collectionStatus.textContent="Cancellation requested. An active worker will acknowledge it safely.";
+  await loadCollectionRuns();
+ }catch(error){collectionStatus.textContent=error.message||"Could not cancel the collection run.";cancel.disabled=false;}
+});
+registerSafeCollector?.addEventListener("click",async()=>{
+ registerSafeCollector.disabled=true;collectionStatus.textContent="Registering the built-in safe collector…";
+ try{
+  const result=await api.request("/api/v1/collection/providers/register",{method:"POST",body:JSON.stringify({provider_key:"gigo_safe_http_batch"})});
+  collectionStatus.textContent=result?.next_step||"Provider registered. Run the separate health check before use.";
+  await loadCollectionProviders();
+ }catch(error){collectionStatus.textContent=error.message||"Could not register the safe collector.";registerSafeCollector.disabled=false;}
+});
+collectionForm?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const form=event.currentTarget,button=form.querySelector('button[type="submit"]');
+ const raw=Object.fromEntries(new FormData(form).entries());
+ const urls=String(raw.urls||"").split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
+ const maxPages=Number(raw.max_pages);
+ if(urls.length<1||urls.length>10||!Number.isInteger(maxPages)||maxPages<1||maxPages>10){collectionStatus.textContent="Provide 1–10 unique HTTPS URLs and a page limit from 1 to 10.";return;}
+ if(urls.some(url=>!safeHttps(url))){collectionStatus.textContent="Every collection URL must use HTTPS and must not contain embedded credentials.";return;}
+ button.disabled=true;collectionStatus.textContent="Checking provider capability and permissions…";
+ try{
+  const actorInput={urls,max_pages:maxPages};
+  const plan=await api.request("/api/v1/collection/plan",{method:"POST",body:JSON.stringify({actor_key:"public_page_metadata",actor_input:actorInput})});
+  const chosen=String(raw.provider_key||plan?.selected_provider?.providerKey||"");
+  const candidate=(plan?.candidates||[]).find(item=>item.providerKey===chosen);
+  if(!candidate?.ready){throw new Error(candidate?.reason||plan?.reason||"No connected, healthy provider is ready for this collection.");}
+  const created=await api.request("/api/v1/collection/runs",{method:"POST",body:JSON.stringify({actor_key:"public_page_metadata",provider_key:chosen,actor_input:actorInput,dataset_name:String(raw.dataset_name||"").trim()})});
+  collectionStatus.textContent=created?.note||"Collection run queued. Refresh the run list to inspect progress.";
+  if(created?.dispatch_status==="not_configured")collectionStatus.textContent+=" Automatic dispatch is not configured; the run remains queued.";
+  if(created?.dispatch_status==="failed")collectionStatus.textContent+=" GitHub dispatch failed; the run remains queued.";
+  await loadCollectionRuns();
+  if(created?.run_id)await loadCollectionItems(created.run_id);
+ }catch(error){collectionStatus.textContent=error.message||"Could not start the collection run.";}
+ finally{button.disabled=false;}
+});
+document.querySelector("#refresh-collection")?.addEventListener("click",async()=>{
+ const button=document.querySelector("#refresh-collection");button.disabled=true;
+ try{await Promise.all([loadCollectionProviders(),loadCollectionRuns()]);collectionStatus.textContent="Collection providers and runs refreshed.";}
+ catch(error){collectionStatus.textContent=error.message||"Could not refresh collection data.";}
+ finally{button.disabled=false;}
+});
+(async()=>{
+ try{await loadCollectionProviders();await loadCollectionRuns();collectionStatus.textContent="Collection workspace connected. Only owner-configured, healthy providers can run.";}
+ catch(error){collectionStatus.textContent=error.message||"Collection workspace is unavailable. Confirm collection migrations are applied.";}
+})();
