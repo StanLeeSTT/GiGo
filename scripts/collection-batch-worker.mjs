@@ -192,25 +192,84 @@ async function executePublicMetadata(_actor,input,context) {
 export function registerSafeHttpBatchAdapter() {
   registerCollectionAdapter({key:"gigo_safe_http_batch",executionModes:["batch_runner"],supports:capabilities=>capabilities.every(capability=>capability==="web_fetch"),execute:executePublicMetadata});
 }
-async function findSingleSafeHttpProvider(supabaseUrl, serviceKey) {
-  const base = supabaseUrl.replace(/\/+$/, "");
+const PROVIDER_HEALTH_CONFIG = {
+  gigo_safe_http_batch: {
+    checkVersion: "safe-http-batch-v1",
+    configuration: { adapter_key: "gigo_safe_http_batch", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "none" }
+  },
+  apify: {
+    checkVersion: "apify-web-scraper-v1",
+    credentialEnv: "APIFY_API_TOKEN",
+    configuration: { adapter_key: "apify", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "bearer_secret", credential_ref: "APIFY_API_TOKEN" }
+  },
+  decodo: {
+    checkVersion: "decodo-web-data-api-v1",
+    credentialEnv: "DECODO_API_KEY",
+    configuration: { adapter_key: "decodo", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "bearer_secret", credential_ref: "DECODO_API_KEY" }
+  }
+};
+
+export async function findSingleProvider(supabaseUrl, serviceKey, providerKey, fetcher = fetch) {
+  const base = supabaseUrl.replace(/\\/+$/, "");
   const headers = { apikey: serviceKey, accept: "application/json" };
   if (!serviceKey.startsWith("sb_secret_")) headers.authorization = "Bearer " + serviceKey;
-  const response = await fetch(base + "/rest/v1/collection_providers?provider_key=eq.gigo_safe_http_batch&select=id,status,configuration,capabilities", { headers, signal: AbortSignal.timeout(10000) });
+  const query = new URLSearchParams({
+    provider_key: "eq." + providerKey,
+    select: "id,status,configuration,capabilities"
+  });
+  const response = await fetcher(base + "/rest/v1/collection_providers?" + query.toString(), { headers, signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error("Provider lookup failed (" + response.status + ").");
   const rows = await response.json();
-  if (!Array.isArray(rows) || rows.length !== 1 || typeof rows[0]?.id !== "string") {
-    throw new Error("Expected exactly one registered safe HTTP provider; found " + (Array.isArray(rows) ? rows.length : "an invalid result") + ".");
+  if (!Array.isArray(rows) || rows.length > 1 || (rows.length === 1 && typeof rows[0]?.id !== "string")) {
+    throw new Error("Expected at most one registered " + providerKey + " provider; lookup returned an invalid or ambiguous result.");
   }
-  const row = rows[0], config = row.configuration ?? {};
+  if (!rows.length) return null;
+  const row = rows[0], config = row.configuration ?? {}, expected = PROVIDER_HEALTH_CONFIG[providerKey];
   if (!Array.isArray(row.capabilities) || !row.capabilities.includes("web_fetch")
-      || config.adapter_key !== "gigo_safe_http_batch" || config.adapter_version !== 1
-      || config.execution_mode !== "batch_runner" || config.runner !== "github_actions"
-      || config.network_policy !== "public_https_only" || config.authentication !== "none") {
-    throw new Error("Registered provider configuration does not match the reviewed runner.");
+      || Object.entries(expected.configuration).some(([key, value]) => config[key] !== value)) {
+    throw new Error("Registered " + providerKey + " provider configuration does not match the reviewed runner.");
   }
   return row;
 }
+
+export async function verifyApifyCredential(token, fetcher = fetch) {
+  if (!token || token.length > 512) throw new Error("APIFY_API_TOKEN is not configured.");
+  const response = await fetcher("https://api.apify.com/v2/users/me", {
+    method: "GET",
+    headers: { authorization: "Bearer " + token, accept: "application/json" },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error(response.status === 401 || response.status === 403
+    ? "Apify credential verification failed; check APIFY_API_TOKEN."
+    : "Apify credential verification returned HTTP " + response.status + ".");
+  const payload = await response.json();
+  if (!payload?.data || typeof payload.data.username !== "string" || !payload.data.username) {
+    throw new Error("Apify credential verification returned an invalid account response.");
+  }
+  return { verified: true };
+}
+
+export async function verifyDecodoCredential(apiKey, fetcher = fetch) {
+  if (!apiKey || apiKey.length > 512) throw new Error("DECODO_API_KEY is not configured.");
+  // This is one billable Web Data API scrape request. It runs only when the
+  // owner manually invokes the health workflow and the provider is registered.
+  const response = await fetcher("https://data.decodo.com/v1/scrape", {
+    method: "POST",
+    headers: { authorization: "Bearer " + apiKey, accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify({ url: "https://ip.decodo.com/json" }),
+    signal: AbortSignal.timeout(25000)
+  });
+  if (!response.ok) throw new Error(response.status === 401 || response.status === 403
+    ? "Decodo credential verification failed; check DECODO_API_KEY."
+    : "Decodo credential verification returned HTTP " + response.status + ".");
+  const payload = await response.json();
+  const first = Array.isArray(payload?.results) ? payload.results[0] : null;
+  if (!first || Number(first.status_code) !== 200 || typeof first.content !== "string" || !first.content) {
+    throw new Error("Decodo credential verification did not return a successful probe result.");
+  }
+  return { verified: true, requests_used: 1 };
+}
+
 export async function runHealthCheck() {
   const supabaseUrl = process.env.SUPABASE_URL, serviceKey = process.env.SUPABASE_SECRET_KEY;
   if (!supabaseUrl || !serviceKey) throw new Error("Required worker secrets are not configured.");
@@ -221,18 +280,41 @@ export async function runHealthCheck() {
     throw new Error("Safe HTTP adapter self-test failed.");
   }
   // Verify outbound DNS pinning, TLS and bounded HTTPS response handling before
-  // advertising this provider as healthy. This probes robots.txt only; it does
-  // not collect page content or claim a durable job.
+  // advertising the internal provider as healthy.
   const egressProbe = await safeHttpsGet("https://example.com/robots.txt", { maxBytes: MAX_ROBOTS_BYTES });
   if (![200, 204, 404, 410].includes(egressProbe.status)) {
     throw new Error("Public HTTPS egress probe returned an unexpected status.");
   }
   const store = createCollectionWorkerStore({ supabaseUrl, serviceKey });
   if (await store.healthCheck() !== "gigo-collection-worker-v1") throw new Error("Collection worker health RPC returned an unexpected version.");
-  const provider = await findSingleSafeHttpProvider(supabaseUrl, serviceKey);
-  if (!await store.promoteSafeHttpProvider(provider.id)) throw new Error("Provider health promotion was rejected by database policy.");
-  process.stdout.write(JSON.stringify({ health_check: "passed", provider_key: "gigo_safe_http_batch", provider_status: "healthy", egress_probe: "passed", jobs_claimed: 0 }) + "\n");
-  return { health_check: "passed", provider_status: "healthy", jobs_claimed: 0 };
+  const safeProvider = await findSingleProvider(supabaseUrl, serviceKey, "gigo_safe_http_batch");
+  if (!safeProvider) throw new Error("Register GiGo Safe HTTP Batch before running provider health checks.");
+  if (!await store.promoteProviderHealth(safeProvider.id, PROVIDER_HEALTH_CONFIG.gigo_safe_http_batch.checkVersion)) {
+    throw new Error("Safe HTTP provider health promotion was rejected by database policy.");
+  }
+  const results = [{ provider_key: "gigo_safe_http_batch", status: "healthy", egress_probe: "passed" }];
+  for (const providerKey of ["apify", "decodo"]) {
+    const definition = PROVIDER_HEALTH_CONFIG[providerKey];
+    const credential = process.env[definition.credentialEnv];
+    if (!credential) {
+      results.push({ provider_key: providerKey, status: "credential_not_configured" });
+      continue;
+    }
+    const provider = await findSingleProvider(supabaseUrl, serviceKey, providerKey);
+    if (!provider) {
+      results.push({ provider_key: providerKey, status: "not_registered" });
+      continue;
+    }
+    if (providerKey === "apify") await verifyApifyCredential(credential);
+    else await verifyDecodoCredential(credential);
+    if (!await store.promoteProviderHealth(provider.id, definition.checkVersion)) {
+      throw new Error(providerKey + " provider health promotion was rejected by database policy.");
+    }
+    results.push({ provider_key: providerKey, status: "healthy", credential_verified: true,
+      ...(providerKey === "decodo" ? { health_probe_requests: 1 } : {}) });
+  }
+  process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "\\n");
+  return { health_check: "passed", providers: results, jobs_claimed: 0 };
 }
 function registerAvailableAdapters() {
   registerSafeHttpBatchAdapter();
