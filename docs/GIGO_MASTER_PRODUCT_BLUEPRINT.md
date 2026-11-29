@@ -141,6 +141,7 @@ Keep every candidate named by the user in the investigation catalogue; do not si
 - JIRO Search
 - InsightSocial
 - SocQ
+- Decode (identity, maintainer, documentation, API/access model, terms, free recurring quota, card requirement, Nigeria availability, data rights and security remain unverified; candidate only, not an integrated provider).
 
 Also retain and evaluate:
 - Crawlee
