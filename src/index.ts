@@ -230,12 +230,14 @@ async function handleResource(request: Request, env: Env, headers: Headers, reso
     accept: "application/json",
   };
   let body: JsonRecord | undefined;
+  let mutationInput: JsonRecord | undefined;
   if (method === "GET") {
     endpoint += "&order=updated_at.desc&limit=100";
     if (resource === "tasks") endpoint = endpoint.replace("order=updated_at.desc", "order=created_at.desc");
   } else if (method === "POST" || method === "PATCH") {
     const input = await readJson(request);
     if (!input) return json({ error: { code: "INVALID_BODY", message: "A valid JSON body is required." } }, 400, headers);
+    mutationInput = input;
     const issue = validateResourceBody(resource, input, method === "PATCH");
     if (issue) return json({ error: { code: "INVALID_BODY", message: issue } }, 400, headers);
     body = { ...input };
@@ -518,7 +520,7 @@ async function handleResearchResource(request: Request, env: Env, headers: Heade
   const runId = url.searchParams.get("research_run_id");
   if ((method === "PATCH" && (!id || !/^[0-9a-f-]{36}$/i.test(id))) || (runId && !/^[0-9a-f-]{36}$/i.test(runId))) return json({ error: { code: "INVALID_ID", message: "A valid record ID is required." } }, 400, headers);
   let ownerId: string | null = null;
-  if (method === "POST") {
+  if (method !== "GET") {
     try { ownerId = await verifiedUserId(token, env); }
     catch { return json({ error: { code: "AUTH_PROVIDER_UNAVAILABLE", message: "Could not verify your account." } }, 502, headers); }
     if (!ownerId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
@@ -1075,17 +1077,34 @@ async function handleOperationsResource(request: Request, env: Env, headers: Hea
 
     }
   }
-  endpoint = "/rest/v1/" + resource + "?" + filters.toString();
+  const protectedMutation = resource !== "operation_events" && method !== "GET";
+  if (protectedMutation) {
+    if (!ownerId) return json({ error: { code: "INVALID_SESSION", message: "Your session could not be verified." } }, 401, headers);
+    const action = method === "POST"
+      ? "create"
+      : resource === "jobs" ? "cancel"
+      : resource === "approval_requests" ? "decide"
+      : "update";
+    endpoint = "/rest/v1/rpc/gigo_operations_mutate";
+    body = {
+      p_resource: resource,
+      p_action: action,
+      p_id: method === "PATCH" ? id : null,
+      p_payload: resource === "jobs" && method === "PATCH" ? {} : (mutationInput ?? {})
+    };
+  } else {
+    endpoint = "/rest/v1/" + resource + "?" + filters.toString();
+  }
   try {
     const upstream = await fetch(new URL(endpoint, env.SUPABASE_URL!), {
-      method,
+      method: protectedMutation ? "POST" : method,
       headers: { apikey: env.SUPABASE_ANON_KEY!, authorization: "Bearer " + token, accept: "application/json", ...(body ? { "content-type": "application/json", prefer: "return=representation" } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {})
     });
     const raw = await upstream.text();
     const payload = raw ? JSON.parse(raw) : null;
-    if (!upstream.ok) return json({ error: { code: "OPERATIONS_STORAGE_FAILED", message: upstream.status >= 500 ? "Operations storage failed. Confirm migration 0008 has been applied." : (payload?.message ?? "The operations request was rejected.") } }, upstream.status >= 500 ? 502 : upstream.status, headers);
-    if (method === "PATCH" && Array.isArray(payload) && payload.length === 0) return json({ error: { code: "NOT_FOUND", message: "Operations record not found." } }, 404, headers);
+    if (!upstream.ok) return json({ error: { code: "OPERATIONS_STORAGE_FAILED", message: upstream.status >= 500 ? "Operations storage failed. Confirm migrations 0008 and 0049 have been applied." : (payload?.message ?? "The operations request was rejected.") } }, upstream.status >= 500 ? 502 : upstream.status, headers);
+    if (method === "PATCH" && !payload) return json({ error: { code: "NOT_FOUND", message: "Operations record not found or the requested transition is not permitted." } }, 404, headers);
     return json({ data: payload ?? [] }, method === "POST" ? 201 : 200, headers);
   } catch {
     return json({ error: { code: "DATABASE_UNAVAILABLE", message: "Operations storage is temporarily unavailable." } }, 502, headers);
