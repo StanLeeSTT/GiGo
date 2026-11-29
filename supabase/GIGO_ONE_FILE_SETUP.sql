@@ -5072,7 +5072,7 @@ begin
     if schedule_kind not in ('interval','daily','weekly','event') then
       raise exception 'invalid schedule type' using errcode = '22023';
     end if;
-    if schedule_job_type not in ('research_scan','business_review','daily_briefing','lead_review','custom') then
+    if schedule_job_type is null or schedule_job_type not in ('research_scan','business_review','daily_briefing','lead_review','custom') then
       raise exception 'unsupported schedule job type' using errcode = '22023';
     end if;
     if jsonb_typeof(v_schedule_config) <> 'object' or jsonb_typeof(schedule_job_input) <> 'object' then
@@ -5171,7 +5171,7 @@ begin
       raise exception 'approval decision requires an ID and only status/decision_note fields' using errcode = '22023';
     end if;
     decision := payload->>'status';
-    if decision not in ('approved','rejected') then raise exception 'decision must be approved or rejected' using errcode = '22023'; end if;
+    if decision is null or decision not in ('approved','rejected') then raise exception 'decision must be approved or rejected' using errcode = '22023'; end if;
     if payload ? 'decision_note' and payload->'decision_note' <> 'null'::jsonb
       and (jsonb_typeof(payload->'decision_note') <> 'string' or char_length(payload->>'decision_note') > 2000) then
       raise exception 'decision_note must be a string up to 2000 characters' using errcode = '22023';
@@ -5234,6 +5234,24 @@ $$;
 
 revoke all on function public.gigo_operations_mutate(text, text, uuid, jsonb) from public, anon;
 grant execute on function public.gigo_operations_mutate(text, text, uuid, jsonb) to authenticated;
+
+-- Replace permissive owner ALL policies with read-only owner policies.
+-- SECURITY DEFINER mutation RPCs perform the only authenticated write path.
+drop policy if exists jobs_owner_all on public.jobs;
+drop policy if exists jobs_owner_select on public.jobs;
+create policy jobs_owner_select on public.jobs for select using (user_id = auth.uid());
+
+drop policy if exists approval_requests_owner_all on public.approval_requests;
+drop policy if exists approval_requests_owner_select on public.approval_requests;
+create policy approval_requests_owner_select on public.approval_requests for select using (user_id = auth.uid());
+
+drop policy if exists notification_events_owner_all on public.notification_events;
+drop policy if exists notification_events_owner_select on public.notification_events;
+create policy notification_events_owner_select on public.notification_events for select using (user_id = auth.uid());
+
+drop policy if exists operation_schedules_owner_all on public.operation_schedules;
+drop policy if exists operation_schedules_owner_select on public.operation_schedules;
+create policy operation_schedules_owner_select on public.operation_schedules for select using (user_id = auth.uid());
 
 -- Authenticated clients may read owner-scoped records, but may not write these
 -- tables directly. The Worker retains only the CRUD operations it actually needs.
