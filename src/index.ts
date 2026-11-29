@@ -10,6 +10,7 @@ import { listRegisteredCollectionAdapters } from "./collection/adapters";
 import { buildSafeHttpProviderRegistration, isSafeHttpProviderRegistrationRequest } from "./collection/onboarding";
 import { buildResearchDocumentIngestionPlan } from "./research/ingest";
 import { normalizeWhopSalesEvent, verifyWhopWebhook } from "./integrations/whop";
+import { dispatchCollectionBatch } from "./collection/dispatch";
 export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -32,6 +33,7 @@ export interface Env {
   WHOP_WEBHOOK_SECRET?: string;
   WHOP_OWNER_USER_ID?: string;
   WHOP_ACCOUNT_ID?: string;
+  GITHUB_COLLECTION_DISPATCH_TOKEN?: string;
   ASSETS?: Fetcher;
   RESEARCH_FILES?: R2Bucket;
 }
@@ -1676,7 +1678,14 @@ export default {
         });
         if (!response.ok) return json({ error: { code: "COLLECTION_ENQUEUE_FAILED", message: "Could not create the collection run. Confirm migration 0012 is applied." } }, 502, headers);
         const created = await response.json() as Record<string, unknown>;
-        return json({ data: { ...created, execution_enabled: false, note: "The run, dataset and durable job are queued atomically. Collection execution remains disabled until the dedicated worker is deployed." } }, 202, headers);
+        const dispatch = await dispatchCollectionBatch(env.GITHUB_COLLECTION_DISPATCH_TOKEN);
+        const executionEnabled = dispatch.status === "dispatched";
+        const dispatchNote = dispatch.status === "dispatched"
+          ? "The run, dataset and durable job are queued atomically. The trusted GitHub Actions collection runner has been dispatched; execution is asynchronous and its result will appear in this workspace."
+          : dispatch.status === "not_configured"
+            ? "The run is safely queued, but automatic execution is not configured. Add the server-only GITHUB_COLLECTION_DISPATCH_TOKEN Worker secret or manually run the trusted GiGo safe collection batch workflow."
+            : "The run is safely queued, but GitHub Actions could not be dispatched. Check the GitHub token permission and Actions availability, then manually run the trusted batch workflow.";
+        return json({ data: { ...created, execution_enabled: executionEnabled, dispatch_status: dispatch.status, note: dispatchNote } }, 202, headers);
       } catch {
         return json({ error: { code: "COLLECTION_ENQUEUE_FAILED", message: "Could not create the collection run." } }, 502, headers);
       }
