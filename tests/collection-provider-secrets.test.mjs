@@ -24,6 +24,7 @@ test("provider health workflow does not need or receive paid scraper credentials
 
 test("collection workflow keeps the server dispatch token out of the runner and supports main recovery", () => {
   assert.ok(batchWorkflow.includes("github.ref == 'refs/heads/feat/universal-collection-engine' || github.ref == 'refs/heads/main'"));
+  assert.ok(batchWorkflow.includes("vars.GIGO_COLLECTION_WORKER_ENABLED == 'true'"));
   assert.equal(batchWorkflow.includes("GITHUB_COLLECTION_DISPATCH_TOKEN"), false);
   assert.ok(batchWorkflow.includes("timeout-minutes: 5"));
 });
