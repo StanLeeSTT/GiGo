@@ -5,10 +5,9 @@
 **Repository:** https://github.com/StanLeeSTT/GiGo
 **Branch:** `feat/universal-collection-engine`
 **Branch URL:** https://github.com/StanLeeSTT/GiGo/tree/feat/universal-collection-engine
-**Last known documentation commits (2026-11-29):**
-- `f6b93532fc7ad722a698194bca0092a858debb82` — memory refresh
-- `37e775a5eb619ce758ec303271d3a1042c4ffb0b` — Decode candidate restored to blueprint
-- `d6ca22bd91b6f1d15799710d9fa255a6d98b51b9` — memory records blueprint update
+**Latest checkpoint (2026-11-29):**
+- Feature branch verified through `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` (Operations Centre security test correction).
+- `memory.md` and this handoff are updated after the current CI/Cloudflare review; fetch current HEAD before acting.
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
 
@@ -54,9 +53,10 @@ At feature HEAD `fa887001946e42e60e5ad421497822f65c2d4d2e`, TypeScript typecheck
 1. Fetch current `main`, feature branch HEAD, PR #1 state, and compare refs again.
 2. Verify all latest CI checks are green and inspect any remaining failure logs.
 3. Review PR #1's current diff for unintended files/conflicts and ensure the latest main-only changes are preserved.
-4. Because the user explicitly requested integrating recent work into `main`, merge the existing PR #1 only after all checks are green and the diff is reviewed. Do not create a duplicate PR.
-5. Verify `main` contains the expected latest feature commit/files and update this handoff plus `memory.md`.
-6. Do not deploy, run SQL, configure secrets, activate providers, send outreach or perform financial actions.
+4. PR #1 body is updated; keep it open and draft. GitHub Actions are green (typecheck, browser syntax, full Node suite and bundle parity), but the Cloudflare Workers Builds preview for head `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` failed and produced no preview URL. Inspect the Cloudflare dashboard log if the owner can provide it.
+5. Cloudflare's Workers Builds docs say pushes to the configured production branch trigger build/deploy; `main` is usually the default production branch but can be changed. A merge may deploy. The user has not authorized deployment. Do not merge PR #1 until the owner confirms the production-branch setting and explicitly authorizes the merge/deployment or disables automatic production deployment.
+6. Once authorized, re-fetch main/feature refs and PR diff, then merge the existing PR #1 (no duplicate PR) and verify main contains the latest files. Update memory and handoff.
+7. Do not run live SQL, configure secrets, activate providers, send outreach or perform financial actions. The owner already applied the old one-file bundle through 0048; apply only standalone migration 0049 after review, never rerun the updated bundle.
 
 ## Current high-priority known boundaries
 
