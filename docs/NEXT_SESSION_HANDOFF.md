@@ -6,7 +6,7 @@
 **Branch:** `feat/universal-collection-engine`
 **Branch URL:** https://github.com/StanLeeSTT/GiGo/tree/feat/universal-collection-engine
 **Latest checkpoint (2026-11-29):**
-- Final feature HEAD: `68687001c826c24d418da2db16fc421a32efb2b3`; last code-affecting commit: `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` (Operations Centre security test correction). Subsequent commits updated only memory/handoff docs.
+- Current feature HEAD: `cad9b38fefb557d7bb48fd18b8e115af3d551e5d`; last code-affecting commit: `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` (Operations Centre security test correction). Subsequent commits updated only memory/handoff and PR metadata.
 - `memory.md` and this handoff are updated after the current CI/Cloudflare review; fetch current HEAD before acting.
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
@@ -30,21 +30,21 @@ The user explicitly asked to verify whether recent feature-branch work is presen
 
 - PR: https://github.com/StanLeeSTT/GiGo/pull/1
 - Base: `main`; latest verified main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`
-- Head: `feat/universal-collection-engine`; latest verified feature HEAD: `68687001c826c24d418da2db16fc421a32efb2b3`
+- Head: `feat/universal-collection-engine`; latest verified feature HEAD: `cad9b38fefb557d7bb48fd18b8e115af3d551e5d`
 - PR #1 is OPEN and DRAFT, reported mergeable=true, mergeable_state=`unstable`.
-- Branch comparison: feature is 702 commits ahead and 6 commits behind main; 149 files differ in the PR comparison.
+- Branch comparison: feature is 704 commits ahead and 6 commits behind main; 149 files differ in the PR comparison.
 - The latest main-only commits are mostly temporary add/remove pairs for a test, provider contract and migration 0049. Main does not contain migration 0049. The feature branch does.
 - Feature branch includes the Research Engine evidence/document workflows, Universal Collection Engine, Apify/Decodo adapters and quota controls, Whop read-only sales ledger, autonomy governance, outreach safeguards, workspace modules, migrations 0010–0049, one-file SQL bundle, tests, CI and project handoff documents.
 - The feature README now explicitly warns the owner not to rerun the old SQL bundle through 0048; apply migration 0049 separately only after review.
 
 ### Latest CI verification
 
-For exact feature HEAD `68687001c826c24d418da2db16fc421a32efb2b3`, all four GitHub Actions runs completed successfully:
+For code head `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` and docs checkpoint `68687001c826c24d418da2db16fc421a32efb2b3`, all four GitHub Actions runs completed successfully:
 - `GiGo checks` push run 46242969689: success (typecheck, SQL bundle parity, full Node tests).
 - `TypeScript typecheck` push run 46242969685: success (typecheck, browser JavaScript syntax, collection tests).
 - `GiGo checks` pull-request run 46242971834: success.
 - `TypeScript typecheck` pull-request run 46242971836: success.
-The previous 0043 bundle drift and Operations test issue are corrected. GitHub Actions are green for this exact head. This does **not** establish Cloudflare deployment success.
+The previous 0043 bundle drift and Operations test issue are corrected. GitHub Actions are green for this exact head. The later docs-only head `cad9b38fefb557d7bb48fd18b8e115af3d551e5d` triggered new GitHub Actions reruns; fetch current check-runs before merge. This does **not** establish Cloudflare deployment success.
 
 ### Deployment gate — do not merge yet
 
