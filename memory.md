@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-29  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest verified task commits:** `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` (final Operations Centre security test correction); see the chronological update below.  
+**Latest verified build checkpoint:** `24c3cee22de86ac35682744ddafc53c2f6722642` (Research collection workspace, trusted runner dispatch, and collection worker failure handling); see the chronological update below.  
 **Main branch:** integration is tracked by existing draft PR #1 to `main`; the user explicitly requested that recent feature work be integrated. Merge only after a reviewed diff and green CI; never treat merge as deployment.
 
 ---
@@ -1449,3 +1449,72 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 - Do not claim Cloudflare deployment success. Do not run live SQL or deploy manually. The prior SQL bundle through 0048 was already run by the user; never rerun it. Migration 0049 is source-only, requires separate review and owner-approved application.
 - Documentation updated: `docs/NEXT_SESSION_HANDOFF.md` now records the verified heads, green CI, branch comparison and Cloudflare merge gate. The new documentation commit will trigger CI again; verify the resulting head/checks before any future merge.
 - Next task: ask the owner to verify the Cloudflare production branch / automatic deployment setting and provide the preview failure log if possible. After explicit deployment authorization or confirmation automatic deployment is disabled, re-fetch refs and PR diff, merge existing PR #1, verify main, and update this file.
+
+
+## 2026-11-29 — Research Collection workspace and trusted runner dispatch
+
+### Branch and integration state
+
+- Repository: `StanLeeSTT/GiGo`; active branch `feat/universal-collection-engine`.
+- Latest verified feature HEAD: `24c3cee22de86ac35682744ddafc53c2f6722642`.
+- Main HEAD remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`; no commits were made to main during this task.
+- Feature branch comparison: 738 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- Existing PR #1 remains OPEN and DRAFT, base main, head feature branch, 156 changed files, 20,464 additions, 209 deletions, mergeable=true/clean at latest check. Do not merge or deploy: user explicitly requested build-first and deployment-later.
+- Recent feature work remains absent from main. The collection dispatch helper deliberately targets main, never the unmerged feature branch.
+
+### Collection workspace implementation
+
+- Added owner-facing Safe Collection panel to `public/research.html`, `public/research.js`, `public/styles.css`.
+- UI now supports: register built-in `gigo_safe_http_batch` provider; list supported owner-configured healthy providers; validate bounded HTTPS URL list/page limit; request server-side provider planning; enqueue durable run/dataset/job; view recent runs/counters/errors; inspect stored item records and open safe HTTPS source links; request cooperative cancellation.
+- Current actor is deliberately only `public_page_metadata`. This is a bounded public-web metadata collector, not a general social scraper. It does not log in, bypass controls or scrape private/social accounts.
+- UI reports queue and dispatch states honestly; failed/missing dispatch leaves the job queued and does not claim that work ran.
+
+### Trusted GitHub Actions dispatch and recovery
+
+- Added `src/collection/dispatch.ts` with a fixed GitHub API target: repository `StanLeeSTT/GiGo`, workflow `collection-batch.yml`, ref `main`. It accepts only a server-side token, sends no user-controlled workflow/ref, uses an 8-second timeout, and returns only `dispatched`, `not_configured` or `failed`. It never logs or returns the token/provider error body.
+- Added optional Worker secret binding `GITHUB_COLLECTION_DISPATCH_TOKEN` in `src/index.ts`. Collection run creation attempts dispatch after the authenticated owner-scoped database enqueue; `execution_enabled` is true only after GitHub returns HTTP 204. Otherwise the run remains queued and the response includes the exact dispatch state.
+- Collection planning now reports provider readiness separately from dispatch-token configuration.
+- Updated `.github/workflows/collection-batch.yml`: manual workflow dispatch supports the feature branch for testing and main; scheduled recovery runs every five minutes on main only after repository variable `GIGO_COLLECTION_WORKER_ENABLED=true`. The variable defaults absent/false, so schedule does not activate automatically. The Worker dispatches main only.
+- GitHub workflow-dispatch API requires the workflow file to exist on the default branch. Since main has not yet received PR #1, automatic dispatch may fail until the workflow is integrated. This is explicitly documented; no main change or merge was performed.
+- Token setup (future owner action, after integration): create a fine-grained GitHub token scoped only to `StanLeeSTT/GiGo` with Actions: write; store it only as Cloudflare Worker secret `GITHUB_COLLECTION_DISPATCH_TOKEN`. Do not grant Contents: write; never add this token to browser code, GitHub runner env, logs or source. GitHub runner secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` remain separate.
+- Scheduled recovery can be enabled only by owner setting GitHub repository variable `GIGO_COLLECTION_WORKER_ENABLED=true`; do this only after runner secrets and workflow integration are verified.
+
+### Collection worker failure handling
+
+- Updated `src/collection/worker.ts`: missing actor version or missing registered provider adapter is a deterministic configuration error, so the job now fails immediately with a clear error rather than consuming five retry attempts.
+- Updated `tests/collection-worker.test.mjs` to assert missing adapter is finalized failed, not retried. Research run UI now displays run failure messages.
+
+### Tests, docs and exact files
+
+- New files: `src/collection/dispatch.ts`, `tests/collection-dispatch.test.mjs`, `tests/collection-dispatch-route.test.mjs`, `tests/collection-ui.test.mjs`.
+- Updated: `src/index.ts`, `src/collection/worker.ts`, `public/research.html`, `public/research.js`, `public/styles.css`, `.github/workflows/collection-batch.yml`, `tests/collection-provider-secrets.test.mjs`, `tests/collection-worker.test.mjs`.
+- Updated docs: `docs/PRODUCTION_READINESS.md`, `docs/UNIVERSAL_COLLECTION_ENGINE.md`, `docs/PRODUCT_PARITY_AND_PARTNER_POLICY.md`, `docs/AI_PROVIDER_POOL_AND_WORKSPACE_UX.md`.
+- The source-level product parity and provider docs were corrected: assistant tool calling and several module CRUD workflows exist in code; live provider availability, social API connectors, PDF OCR, outbound email, publishing and external commerce actions remain unverified/unavailable as documented.
+
+### CI verification
+
+At exact feature HEAD `24c3cee22de86ac35682744ddafc53c2f6722642`:
+- Full CI run `46288270432`: success; typecheck, SQL bundle parity, full Node suite.
+- Typecheck/browser/collection run `46288270451`: success; TypeScript typecheck, browser JavaScript syntax, collection tests.
+- Corresponding other branch/PR runs `46288265662` and `46288265640`: success.
+- Full Node suite: 212 tests, 212 passed, 0 failed.
+- The prior transient test failure was due to two overly exact static assertions; the test expectations were corrected to match the implementation. The latest exact head is green.
+- A Cloudflare Workers Builds preview failed on an earlier code commit and did not produce a preview URL. The latest head's GitHub Actions green status does not prove a successful Cloudflare preview/deployment. No deployment occurred.
+
+### Live-state boundary
+
+- No live Supabase SQL was run.
+- No Worker secret/token was configured.
+- No GitHub Actions repository variable was set.
+- No provider key was enabled or activated.
+- No collection run was created or executed.
+- Migration 0049 remains source-only. User already applied the previous one-file bundle through 0048; never rerun the updated bundle. After review and explicit owner action, apply only standalone migration 0049 once.
+- PR #1 remains draft/open. No merge, main update or deployment.
+
+### Next build tasks
+
+1. Continue source-level MVP hardening on the feature branch; do not merge/deploy yet.
+2. Investigate the prior Cloudflare Workers Builds preview failure from its Cloudflare dashboard log if available; do not claim it is fixed based on GitHub Actions.
+3. Review the remaining high-value gaps: official social-platform API adapters (only after current permissions/terms/quotas are verified), full collection provider onboarding/health for Apify/Decodo, PDF text extraction/OCR, and authenticated live smoke-test coverage.
+4. Keep outbound email sending, publishing and financial actions disabled. Never enable money movement.
+5. Keep PR #1 open/draft until user explicitly says build is ready for integration; then review main-only commits and merge/deployment risk separately.
