@@ -6,8 +6,8 @@
 **Branch:** `feat/universal-collection-engine`
 **Branch URL:** https://github.com/StanLeeSTT/GiGo/tree/feat/universal-collection-engine
 **Latest checkpoint (2026-11-29):**
-- Current feature HEAD: `cad9b38fefb557d7bb48fd18b8e115af3d551e5d`; last code-affecting commit: `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` (Operations Centre security test correction). Subsequent commits updated only memory/handoff and PR metadata.
-- `memory.md` and this handoff are updated after the current CI/Cloudflare review; fetch current HEAD before acting.
+- Current feature HEAD: `24c3cee22de86ac35682744ddafc53c2f6722642` (Research collection workspace and trusted runner dispatch).
+- `memory.md` and this handoff were updated after the collection workspace build and CI verification; fetch current HEAD before acting.
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
 
@@ -24,42 +24,63 @@ The user is working from a Free ChatGPT account and regularly hits context-windo
 3. `README.md` — setup, current implementation boundaries and user-facing instructions.
 4. Then inspect actual source/tests/migrations for the task at hand. Never assume documentation alone proves runtime state.
 
-## Exact next task
+## Exact next task — build first, integrate/deploy later
 
-The user explicitly asked to verify whether recent feature-branch work is present on `main` and integrate it if missing. **Verified: the recent work is not on `main`.** Keep using the existing PR #1; do not create a duplicate PR.
+The user explicitly instructed: continue building GiGo; if PR #1 is not ready, finish the build first and wait before deployment. **Do not merge PR #1, push to main, or deploy.** Keep PR #1 open and draft until the user says the build is ready.
 
-- PR: https://github.com/StanLeeSTT/GiGo/pull/1
-- Base: `main`; latest verified main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`
-- Head: `feat/universal-collection-engine`; latest verified feature HEAD: `cad9b38fefb557d7bb48fd18b8e115af3d551e5d`
-- PR #1 is OPEN and DRAFT, reported mergeable=true, mergeable_state=`unstable`.
-- Branch comparison: feature is 704 commits ahead and 6 commits behind main; 149 files differ in the PR comparison.
-- The latest main-only commits are mostly temporary add/remove pairs for a test, provider contract and migration 0049. Main does not contain migration 0049. The feature branch does.
-- Feature branch includes the Research Engine evidence/document workflows, Universal Collection Engine, Apify/Decodo adapters and quota controls, Whop read-only sales ledger, autonomy governance, outreach safeguards, workspace modules, migrations 0010–0049, one-file SQL bundle, tests, CI and project handoff documents.
-- The feature README now explicitly warns the owner not to rerun the old SQL bundle through 0048; apply migration 0049 separately only after review.
+### Verified branch state
 
-### Latest CI verification
+- Repository: `StanLeeSTT/GiGo`.
+- Working branch: `feat/universal-collection-engine`.
+- Latest verified feature HEAD: `24c3cee22de86ac35682744ddafc53c2f6722642`.
+- Main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
+- Branch comparison: feature 738 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature, 156 changed files, 20,464 additions, 209 deletions, mergeable=true/clean at last check.
+- Main remains unchanged. Recent feature work remains absent from main. Do not create a duplicate PR.
 
-For code head `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` and docs checkpoint `68687001c826c24d418da2db16fc421a32efb2b3`, all four GitHub Actions runs completed successfully:
-- `GiGo checks` push run 46242969689: success (typecheck, SQL bundle parity, full Node tests).
-- `TypeScript typecheck` push run 46242969685: success (typecheck, browser JavaScript syntax, collection tests).
-- `GiGo checks` pull-request run 46242971834: success.
-- `TypeScript typecheck` pull-request run 46242971836: success.
-The previous 0043 bundle drift and Operations test issue are corrected. GitHub Actions are green for this exact head. The later docs-only head `cad9b38fefb557d7bb48fd18b8e115af3d551e5d` triggered new GitHub Actions reruns; fetch current check-runs before merge. This does **not** establish Cloudflare deployment success.
+### Latest build completed: Research Collection workspace
 
-### Deployment gate — do not merge yet
+- Research page now contains an owner-facing GiGo Safe Collection panel: provider registration, healthy provider selection, bounded HTTPS URL input, server-side planning, run creation, status/counter/error review, item inspection and cooperative cancellation.
+- Supported actor in this UI is only `public_page_metadata`. It collects basic metadata from explicitly supplied public HTTPS pages where access is permitted; it is not a general social scraper and never logs in or bypasses controls.
+- `src/collection/dispatch.ts` dispatches only the fixed `StanLeeSTT/GiGo` `collection-batch.yml` workflow on **main**. The optional Worker secret is `GITHUB_COLLECTION_DISPATCH_TOKEN`; it is not in source/browser/runner env. API reports `dispatched`, `not_configured` or `failed`; a failed dispatch leaves the durable job queued and does not claim execution.
+- The GitHub workflow supports manual dispatch on the feature branch for testing and main; it defines five-minute scheduled recovery on main only when the owner sets repository variable `GIGO_COLLECTION_WORKER_ENABLED=true`. That schedule remains dormant by default.
+- GitHub REST workflow dispatch requires the workflow file to exist on the repository's default branch. Since PR #1 has not been merged and main does not yet contain this workflow, the immediate dispatch path may fail until integration. This is expected/documented; do not try to work around it by dispatching unreviewed feature code.
+- Missing worker actor/provider adapters now fail deterministically with a clear error rather than wasting repeated retry attempts.
+- Docs updated to correct previous stale claims about module placeholders and assistant tool calling.
 
-- The PR is still draft. Its feature-branch Cloudflare Workers Build was previously reported as a failed Preview Deployment with no preview URL; the detailed build log is available only in the Cloudflare dashboard.
-- Cloudflare Workers Builds can deploy automatically when the configured production branch receives a push. The default is commonly `main`, but the repository's actual production branch setting has not been verified.
-- Merging PR #1 could therefore trigger a production deployment. The user has not explicitly authorized that deployment. **Do not merge, push to main, or change production-branch settings until the user confirms the Cloudflare production branch and explicitly authorizes the merge/deployment, or confirms automatic deployment has been disabled.**
-- Keep PR #1 open and draft while waiting. Do not force-push, rebase destructively, or bypass checks.
+### Exact files changed in this build
 
-### Next steps
+- New: `src/collection/dispatch.ts`, `tests/collection-dispatch.test.mjs`, `tests/collection-dispatch-route.test.mjs`, `tests/collection-ui.test.mjs`.
+- Updated: `src/index.ts`, `src/collection/worker.ts`, `public/research.html`, `public/research.js`, `public/styles.css`, `.github/workflows/collection-batch.yml`, `tests/collection-provider-secrets.test.mjs`, `tests/collection-worker.test.mjs`.
+- Docs: `docs/PRODUCTION_READINESS.md`, `docs/UNIVERSAL_COLLECTION_ENGINE.md`, `docs/PRODUCT_PARITY_AND_PARTNER_POLICY.md`, `docs/AI_PROVIDER_POOL_AND_WORKSPACE_UX.md`, `memory.md`, this handoff.
 
-1. Ask the owner to check Cloudflare Dashboard → Workers & Pages → `gigo-api` → Settings → Builds → Branch control and report the configured production branch / whether automatic deployment is enabled. Also request the failed Preview Deployment build log if available.
-2. If production deployment is enabled on `main`, obtain explicit authorization before merging; alternatively the owner may disable automatic deployment first.
-3. Once authorized, re-fetch both refs, PR state and diff; preserve any main-only changes, then merge existing PR #1 and verify `main` contains the latest feature files.
-4. Update `memory.md` and this handoff after integration.
-5. Do not deploy manually, run live SQL, configure secrets, activate providers, send outreach or perform financial actions without explicit authorization. The old one-file SQL bundle was already run through 0048; never rerun it. Migration 0049 remains source-only and requires separate owner-approved application.
+### CI at exact feature HEAD
+
+For `24c3cee22de86ac35682744ddafc53c2f6722642`:
+- Full CI run 46288270432: success (typecheck, bundle parity, full tests).
+- Typecheck/browser/collection run 46288270451: success.
+- Corresponding other branch/PR runs 46288265662 and 46288265640: success.
+- Full suite: 212 tests passed, 0 failed.
+- The previous test run had two failing static assertions; they were corrected and the latest exact head is green.
+- A Cloudflare Workers Builds preview failed on an earlier code commit and produced no preview URL. Do not claim the Cloudflare preview or deployment is fixed. GitHub Actions green is not Cloudflare deployment verification.
+
+### Live state — do not assume
+
+- No live Supabase SQL was run in this task.
+- No Cloudflare Worker secret was configured; no GitHub PAT was created or added.
+- No GitHub Actions repository variable was set.
+- No collection provider was activated and no collection run was created/executed.
+- Migration 0049 is committed source only, not applied to Supabase.
+- User already ran the previous one-file bundle through migration 0048. Never rerun the updated bundle; after separate review/approval, apply only standalone migration 0049 once.
+- PR #1 remains open/draft; no merge, main update or deployment.
+
+### Next engineering priorities
+
+1. Continue build-first on feature branch; fetch current HEAD and inspect code before edits.
+2. Investigate the prior Cloudflare Workers Builds preview failure if the Cloudflare dashboard log is available; do not deploy.
+3. Review high-value MVP gaps and implement safe source-level work: official social-platform APIs (only after verifying current permissions/terms/quotas), full Apify/Decodo provider onboarding and health checks, PDF extraction/OCR, and authenticated live smoke-test coverage.
+4. Preserve all current safeguards: no login/CAPTCHA/access-control/rate-limit bypass; no real outreach; no outbound email activation; no publishing; no financial actions/money movement.
+5. Keep PR #1 draft/open. Only after user confirms build readiness should integration into main and deployment be reviewed separately.
 
 ## Current high-priority known boundaries
 
