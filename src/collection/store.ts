@@ -17,7 +17,7 @@ export interface CollectionWorkerClaim {
 
 export interface CollectionWorkerStore {
   healthCheck(): Promise<string>;
-  promoteSafeHttpProvider(providerId: string): Promise<boolean>;
+  promoteProviderHealth(providerId: string, checkVersion: string): Promise<boolean>;
   reserveProviderUsage(jobId: string, leaseToken: string, units?: number): Promise<{ maxCostPerRunUsd: number | null }>;
   claim(limit?: number, leaseSeconds?: number): Promise<CollectionWorkerClaim[]>;
   heartbeat(jobId: string, leaseToken: string): Promise<"renewed" | "cancel_requested" | "lease_lost">;
@@ -77,8 +77,11 @@ export function createCollectionWorkerStore(config: CollectionWorkerStoreConfig)
 
   return {
     healthCheck() { return rpc<string>("gigo_collection_worker_health", {}); },
-    promoteSafeHttpProvider(providerId) {
-      return rpc<boolean>("gigo_set_collection_provider_health", { p_provider_id: providerId, p_check_version: "safe-http-batch-v1" });
+    promoteProviderHealth(providerId, checkVersion) {
+      if (!/^(safe-http-batch-v1|apify-web-scraper-v1|decodo-web-data-api-v1)$/.test(checkVersion)) {
+        throw new Error("Unsupported collection provider health check.");
+      }
+      return rpc<boolean>("gigo_set_collection_provider_health", { p_provider_id: providerId, p_check_version: checkVersion });
     },
     async reserveProviderUsage(jobId, leaseToken, units = 1) {
       const result = await rpc<{ reserved?: boolean; max_cost_per_run_usd?: number | string | null }>("gigo_reserve_collection_provider_usage", { p_job_id: jobId, p_lease_token: leaseToken, p_units: units });
