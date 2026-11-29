@@ -279,20 +279,24 @@ export async function runHealthCheck() {
   if (!adapter || !adapter.executionModes.includes("batch_runner") || !adapter.supports(["web_fetch"])) {
     throw new Error("Safe HTTP adapter self-test failed.");
   }
-  // Verify outbound DNS pinning, TLS and bounded HTTPS response handling before
-  // advertising the internal provider as healthy.
-  const egressProbe = await safeHttpsGet("https://example.com/robots.txt", { maxBytes: MAX_ROBOTS_BYTES });
-  if (![200, 204, 404, 410].includes(egressProbe.status)) {
-    throw new Error("Public HTTPS egress probe returned an unexpected status.");
-  }
   const store = createCollectionWorkerStore({ supabaseUrl, serviceKey });
   if (await store.healthCheck() !== "gigo-collection-worker-v1") throw new Error("Collection worker health RPC returned an unexpected version.");
+  const results = [];
   const safeProvider = await findSingleProvider(supabaseUrl, serviceKey, "gigo_safe_http_batch");
-  if (!safeProvider) throw new Error("Register GiGo Safe HTTP Batch before running provider health checks.");
-  if (!await store.promoteProviderHealth(safeProvider.id, PROVIDER_HEALTH_CONFIG.gigo_safe_http_batch.checkVersion)) {
-    throw new Error("Safe HTTP provider health promotion was rejected by database policy.");
+  if (safeProvider) {
+    // Verify outbound DNS pinning, TLS and bounded HTTPS response handling
+    // before advertising the internal provider as healthy.
+    const egressProbe = await safeHttpsGet("https://example.com/robots.txt", { maxBytes: MAX_ROBOTS_BYTES });
+    if (![200, 204, 404, 410].includes(egressProbe.status)) {
+      throw new Error("Public HTTPS egress probe returned an unexpected status.");
+    }
+    if (!await store.promoteProviderHealth(safeProvider.id, PROVIDER_HEALTH_CONFIG.gigo_safe_http_batch.checkVersion)) {
+      throw new Error("Safe HTTP provider health promotion was rejected by database policy.");
+    }
+    results.push({ provider_key: "gigo_safe_http_batch", status: "healthy", egress_probe: "passed" });
+  } else {
+    results.push({ provider_key: "gigo_safe_http_batch", status: "not_registered" });
   }
-  const results = [{ provider_key: "gigo_safe_http_batch", status: "healthy", egress_probe: "passed" }];
   for (const providerKey of ["apify", "decodo"]) {
     const definition = PROVIDER_HEALTH_CONFIG[providerKey];
     const credential = process.env[definition.credentialEnv];
@@ -312,6 +316,9 @@ export async function runHealthCheck() {
     }
     results.push({ provider_key: providerKey, status: "healthy", credential_verified: true,
       ...(providerKey === "decodo" ? { health_probe_requests: 1 } : {}) });
+  }
+  if (!results.some(result => result.status === "healthy")) {
+    throw new Error("No registered collection provider passed health verification. Register a provider and configure its matching GitHub Actions secret first.");
   }
   process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "\n");
   return { health_check: "passed", providers: results, jobs_claimed: 0 };
