@@ -71,7 +71,7 @@ test("worker executes a claimed run and persists progress, items and completion"
   clearCollectionAdaptersForTests();
 });
 
-test("worker safely retries a job when its provider adapter is not registered", async () => {
+test("worker fails a job immediately when its provider adapter is not registered", async () => {
   clearCollectionAdaptersForTests();
   registerCollectionAdapter({
     key: "other-provider",
@@ -81,9 +81,11 @@ test("worker safely retries a job when its provider adapter is not registered", 
   });
   const { store, calls } = mockStore();
   const result = await runCollectionWorkerBatch(store);
-  assert.deepEqual(result, { claimed: 1, completed: 0, retried: 1, failed: 0, cancelled: 0, skipped: false });
-  assert.equal(calls.retries.length, 1);
-  assert.equal(calls.retries[0][2].code, "ADAPTER_NOT_REGISTERED");
+  assert.deepEqual(result, { claimed: 1, completed: 0, retried: 0, failed: 1, cancelled: 0, skipped: false });
+  assert.equal(calls.retries.length, 0);
+  assert.equal(calls.finishes.length, 1);
+  assert.equal(calls.finishes[0][2], "failed");
+  assert.equal(calls.finishes[0][3].code, "ADAPTER_NOT_REGISTERED");
   clearCollectionAdaptersForTests();
 });
 
