@@ -240,7 +240,8 @@ async function loadCollectionRuns(){
   collectionRuns=await api.request("/api/v1/collection/runs")||[];
   collectionRunList.innerHTML=collectionRuns.length?collectionRuns.slice(0,20).map(run=>{
    const cancellable=["queued","running","waiting_for_quota","waiting_for_worker"].includes(run.status);
-   return '<article class="module-workbench"><div class="workbench-state"><span class="state-dot"></span><small>'+esc(run.status)+'</small></div><h3>'+esc(run.actor_key||"Collection run")+'</h3><p>'+esc(run.provider_key||"Provider unknown")+' · '+esc(new Date(run.created_at).toLocaleString())+'</p><small>'+esc(collectionCounters(run))+'</small><div class="form-actions"><button class="secondary-button" type="button" data-collection-view="'+esc(run.id)+'">View records</button>'+(cancellable?'<button class="secondary-button" type="button" data-collection-cancel="'+esc(run.id)+'">Cancel run</button>':'')+'</div></article>';
+   const failure=run.error&&typeof run.error==="object"?run.error.message:null;
+   return '<article class="module-workbench"><div class="workbench-state"><span class="state-dot"></span><small>'+esc(run.status)+'</small></div><h3>'+esc(run.actor_key||"Collection run")+'</h3><p>'+esc(run.provider_key||"Provider unknown")+' · '+esc(new Date(run.created_at).toLocaleString())+'</p><small>'+esc(collectionCounters(run))+'</small>'+(failure?'<p class="risk-label">'+esc(failure)+'</p>':'')+'<div class="form-actions"><button class="secondary-button" type="button" data-collection-view="'+esc(run.id)+'">View records</button>'+(cancellable?'<button class="secondary-button" type="button" data-collection-cancel="'+esc(run.id)+'">Cancel run</button>':'')+'</div></article>';
   }).join(""):'<p class="welcome-copy">No collection runs yet. Register and verify a provider to start a safe public-page collection.</p>';
  }catch(error){collectionRunList.textContent=error.message||"Could not load collection runs.";}
 }
