@@ -3,6 +3,23 @@
 <p class="welcome-copy">Create a research brief, discover scholarly sources from Crossref and OpenAlex, review evidence, and record opportunities to validate. Discovery saves source metadata and available abstracts; it does not automatically verify full-text claims.</p>
 <div id="research-status" role="status" class="welcome-copy">Loading your research…</div><div class="notice"><span class="notice-icon">✧</span><div><strong>Research discovery is available through GiGo Assistant.</strong><p>Open the AI Assistant, select one of your saved research briefs, and ask GiGo to discover scholarly sources for its research question. Sources are saved as unreviewed until you assess them.</p><a href="/assistant">Open GiGo Assistant →</a></div></div>
 <div class="section-block"><h2>Web collection engine</h2><div class="module-workbench"><div class="workbench-state"><span class="state-dot"></span><strong id="maxun-state">Checking Maxun connection…</strong></div><p id="maxun-message" class="welcome-copy">GiGo can connect to a self-hosted Maxun instance to manage collection robots and retrieve run results. The service must be deployed separately; this panel does not imply that scraping is active.</p><div id="maxun-robots" class="card-grid"></div></div></div>
+<div class="section-block" id="collection-engine">
+<h2>GiGo Safe Collection</h2>
+<p class="welcome-copy">Collect bounded metadata from public HTTPS pages you are permitted to access. GiGo checks robots rules, revalidates redirects, pins public IPv4 addresses and records source provenance. It does not sign in, bypass controls or scrape private/social accounts.</p>
+<div id="collection-status" role="status" class="welcome-copy">Checking collection providers…</div>
+<form id="collection-form" class="form-grid">
+<label>Public page URLs <textarea name="urls" maxlength="20480" required placeholder="One permitted HTTPS URL per line&#10;https://example.com"></textarea></label>
+<div class="form-row">
+<label>Collection provider<select name="provider_key" id="collection-provider" required><option value="">Checking available providers…</option></select></label>
+<label>Maximum pages<input name="max_pages" type="number" min="1" max="10" value="5" required></label>
+</div>
+<label>Dataset name<input name="dataset_name" maxlength="180" value="Public page research" required></label>
+<button class="primary-button" type="submit">Queue collection run</button>
+</form>
+<div class="section-heading"><h3>Recent collection runs</h3><button class="secondary-button" id="refresh-collection" type="button">Refresh</button></div>
+<div id="collection-run-list" class="card-grid"></div>
+<div class="section-block"><h3>Selected run results</h3><div id="collection-item-list" class="card-grid"><p class="welcome-copy">Select a collection run to inspect its saved records.</p></div></div>
+</div>
 <div class="section-block"><h2>New research brief</h2><form id="research-form" class="form-grid">
 <label>Research title<input name="title" maxlength="200" required placeholder="e.g. Nigerian creator economy opportunities"></label>
 <label>Research question<textarea name="research_question" maxlength="5000" required placeholder="What do you want to discover?"></textarea></label>
