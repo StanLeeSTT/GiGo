@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-29  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest verified source checkpoint before this paired documentation update:** `c6487824f343a778a5852de8ab732a55ecab56bc`; latest code/test checkpoint `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.  
+**Latest verified code/test checkpoint before this paired documentation update:** `2f11c06e4ed3a7930a16ef110d8f1ca97e353a87` (Apify/Decodo onboarding, credential verification and migration 0050).  
 **Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
 ---
@@ -1597,3 +1597,70 @@ At exact feature HEAD `24c3cee22de86ac35682744ddafc53c2f6722642`:
 - Cloudflare Workers Builds preview for that same source head failed; build ID `f2cb9e56-815c-4a42-939d-19d87a32221a`, dashboard URL `https://dash.cloudflare.com/b6de1b53e37fcd468e78440b22bbf113/workers/services/view/gigo-api/production/builds/f2cb9e56-815c-4a42-939d-19d87a32221a`. No preview URL was produced. Failure reason cannot be retrieved through the available GitHub integration; owner/dashboard log inspection is still required.
 - PR #1 body now reports latest source checkpoint, 213 tests and the current Cloudflare failure. PR remains open/draft/unmerged, 156 changed files, 20,679 additions, 209 deletions. Main remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`; feature is 748 ahead/6 behind, merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
 - No live SQL, secret, provider activation, merge, main update, production deployment, outreach or financial action. The user asked to finish building first; continue to hold integration/deployment.
+
+
+## 2026-11-29 — Apify/Decodo provider onboarding and health verification
+
+### Exact implementation
+
+- New provider onboarding in `src/collection/onboarding.ts`: creates non-secret, owner-scoped configuration records for `apify` and `decodo` with fixed runner, capability, authentication and credential-reference metadata. Status starts `configured`; no credential is accepted by the API or written to Supabase.
+- `src/index.ts` registration route now accepts only one exact allowlisted `provider_key`: `gigo_safe_http_batch`, `apify` or `decodo`. Any extra input fields (including status/config/credentials) are rejected. Response tells owner which server-side secret, quota and manual health step is required.
+- Research page `public/research.html` and `public/research.js` now expose registration controls for all three providers. Only records with `healthy` status and `web_fetch` appear in the collection run selector. UI reports provider statuses and explicitly notes that Decodo health verification consumes one request.
+- `src/collection/store.ts` now accepts only fixed supported health-check versions when calling the service-role health RPC.
+- `scripts/collection-batch-worker.mjs` manual health mode:
+  - Always verifies the Worker RPC surface.
+  - Checks the internal Safe HTTP provider only if it is registered; DNS-pinned egress probe then promotes it.
+  - Verifies Apify using official read-only `GET https://api.apify.com/v2/users/me` and checks the account username.
+  - Verifies Decodo using official `POST https://data.decodo.com/v1/scrape` with target `https://ip.decodo.com/json`, validates the returned status/content, and reports one request used.
+  - Does not call either external provider unless the owner has both registered it and supplied its matching GitHub Actions secret. It never prints or returns credentials.
+  - Supports an owner who registers only Apify or only Decodo; Safe HTTP is no longer a mandatory prerequisite.
+- `.github/workflows/collection-provider-health.yml` passes `APIFY_API_TOKEN` and `DECODO_API_KEY` only to the manual health runner. No schedule was added. Batch workflow still receives secrets only for trusted runner use.
+- New migration `supabase/migrations/0050_external_collection_provider_health.sql` extends service-role-only `gigo_set_collection_provider_health` with exact Apify and Decodo provider/configuration checks. It does not permit clients to self-promote providers.
+- Updated `scripts/build-supabase-bundle.mjs`, `supabase/GIGO_ONE_FILE_SETUP.sql` and `tests/supabase-one-file-bundle.test.mjs` to include 41 canonical migrations 0010–0050.
+- Updated `README.md`, `docs/PRODUCTION_READINESS.md` and `docs/UNIVERSAL_COLLECTION_ENGINE.md` with registration, secret, quota and health workflow steps.
+
+### Exact changed files
+
+- `src/collection/onboarding.ts`
+- `src/index.ts`
+- `tests/collection-onboarding.test.mjs`
+- `src/collection/store.ts`
+- `tests/collection-health.test.mjs`
+- `tests/collection-worker-store.test.mjs`
+- `scripts/collection-batch-worker.mjs`
+- `supabase/migrations/0050_external_collection_provider_health.sql` (new)
+- `.github/workflows/collection-provider-health.yml`
+- `scripts/build-supabase-bundle.mjs`
+- `supabase/GIGO_ONE_FILE_SETUP.sql`
+- `tests/supabase-one-file-bundle.test.mjs`
+- `tests/collection-provider-secrets.test.mjs`
+- `tests/collection-provider-credentials.test.mjs` (new)
+- `public/research.html`
+- `public/research.js`
+- `tests/collection-ui.test.mjs`
+- `README.md`
+- `docs/PRODUCTION_READINESS.md`
+- `docs/UNIVERSAL_COLLECTION_ENGINE.md`
+- This `memory.md` and `docs/NEXT_SESSION_HANDOFF.md` paired checkpoint.
+
+### Commits
+
+Code/migration/UI/docs commits in this build sequence include:
+`d96a09f`, `3fd4a50`, `96633e3`, `49e44b6`, `6ab816e`, `a696e9e`, `13dc636`, `1246ae2`, `bca17d9`, `11e1d67`, `3f548b3`, `bbf7348`, `4077043`, `a8404c0`, `f77ac76`, `975f63b`, `3175c7e`, `73096a7`, `086a31f`, `2d977b5`, `e22f453`, `50b93f2`, `c944007`, `cad3680`, `73402eb`, `9f62da8`, `7734380`, `2f11c06`. The first health-store test attempt incorrectly expected a synchronous throw via `assert.rejects`; this was corrected to `assert.throws` in `2f11c06`.
+
+### Verification and branch state
+
+- Exact code/test head: `2f11c06e4ed3a7930a16ef110d8f1ca97e353a87`.
+- Four GitHub Actions checks succeeded: full Node suite 221/221 (0 failed), TypeScript typecheck, SQL bundle parity (41 canonical migrations 0010–0050), browser JavaScript syntax and collection engine tests.
+- Cloudflare Workers Builds preview failed for this same head. Build ID: `3f0524da-2b49-41b9-b805-f59ffa30c6b8`; dashboard log: `https://dash.cloudflare.com/b6de1b53e37fcd468e78440b22bbf113/workers/services/view/gigo-api/production/builds/3f0524da-2b49-41b9-b805-f59ffa30c6b8`. No preview URL was produced. The dashboard log is inaccessible through the GitHub integration; owner must inspect it or provide the failure excerpt.
+- Main remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`; feature is 781 commits ahead and 6 behind, merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- PR #1 remains OPEN/DRAFT/unmerged, base main, head feature; 158 files, 21,113 additions, 209 deletions. PR body updated to include migration 0050, onboarding and latest CI.
+- No main changes, merge, Cloudflare production deployment, live SQL, secrets, quota policy activation, provider activation, collection run, external outreach or financial action occurred.
+
+### Live database warning and next task
+
+- The owner previously applied the older one-file setup through migration 0048. Do not rerun the updated bundle. Migrations 0049 and 0050 are source-only and must be reviewed/applied separately, in order, once each, only after explicit owner approval.
+- No provider credentials were configured by this work. When owner is ready: add GitHub Actions secrets, register providers in Research, enable the quota in Settings, apply migrations 0049/0050 after review, then manually run the provider health workflow. Decodo's health check consumes one request.
+- Keep PR #1 open/draft. Do not merge, deploy, alter Cloudflare branch settings, run live SQL or enable scheduled recovery. User explicitly said finish building first and wait before deployment.
+- Next engineering tasks: inspect the Cloudflare build log; add official YouTube Data API lead-discovery actor with quota controls only after reviewing current API terms/quotas; then continue authenticated smoke-test coverage and document the live setup. No unofficial social scraping or access-control bypass.
+

@@ -6,7 +6,7 @@
 **Branch:** `feat/universal-collection-engine`
 **Branch URL:** https://github.com/StanLeeSTT/GiGo/tree/feat/universal-collection-engine
 **Latest checkpoint (2026-11-29):**
-- Last verified source checkpoint before this paired update: `c6487824f343a778a5852de8ab732a55ecab56bc`; last code/test checkpoint: `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.
+- Last verified code/test checkpoint before this paired update: `2f11c06e4ed3a7930a16ef110d8f1ca97e353a87` (Apify/Decodo onboarding, credential verification and migration 0050).
 - `memory.md` and this handoff are updated together in one documentation commit; fetch current HEAD before acting.
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
@@ -35,7 +35,7 @@ The user explicitly instructed: continue building GiGo; if PR #1 is not ready, f
 - Latest verified feature HEAD before this paired docs update: `6befb165ee5bde2d364b8b00434bf4c9086335ac`.
 - Main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
 - Branch comparison: feature 748 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
-- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature, 156 changed files, 20,679 additions, 209 deletions, mergeable=true/clean at last check.
+- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature, 158 changed files, 21,113 additions, 209 deletions, mergeable=true/clean at last check.
 - Main remains unchanged. Recent feature work remains absent from main. Do not create a duplicate PR.
 
 ### Latest build completed: Research Collection workspace
@@ -58,6 +58,17 @@ The user explicitly instructed: continue building GiGo; if PR #1 is not ready, f
 - Four GitHub Actions checks on code HEAD `058a38cbb7d3c8cde012febbea01aa9e3f0e6557` succeeded; both full-suite logs reported 213 passed, 0 failed. The later memory/handoff-only commits are docs-only; fetch and verify fresh checks for the latest docs head before any future integration.
 - The Cloudflare Workers Builds check remains failed from an earlier preview build. No preview URL, deployment or production change is confirmed. Inspect the Cloudflare dashboard build log; do not claim this issue fixed.
 - PR #1 remains open/draft and unmerged. User instruction remains build-first; no merge, deployment, live SQL, secrets or provider activation.
+
+### Latest build: Apify/Decodo registration and health verification
+
+- Research UI can register GiGo Safe HTTP Batch, Apify or Decodo. The API accepts only a one-key allowlisted provider request and stores no credentials. New records start configured, not healthy.
+- Provider health workflow is manual only. It verifies Apify with read-only `GET /v2/users/me`; Decodo with one official `POST /v1/scrape` request to `https://ip.decodo.com/json` (one request consumed). It only probes an external provider when both its provider record and matching GitHub Actions secret exist.
+- Migration 0050 expands the service-role-only health promotion RPC with exact Apify/Decodo config checks. One-file SQL bundle and builder now include canonical migrations 0010–0050 (41 files).
+- Exact code/test head: `2f11c06e4ed3a7930a16ef110d8f1ca97e353a87`; CI passed: 221 tests, 221 passed, 0 failed; TypeScript, SQL bundle parity, browser syntax and collection tests passed.
+- Cloudflare Workers Builds preview failed for this head, build ID `3f0524da-2b49-41b9-b805-f59ffa30c6b8`; no preview URL. Dashboard logs require owner inspection.
+- PR #1 remains open/draft/unmerged, 158 files, 21,113 additions, 209 deletions. Main unchanged. Feature branch 781 ahead, 6 behind.
+- No live SQL or secrets were configured. Migration 0050 remains unapplied; user previously applied bundle through 0048. Never rerun bundle; later apply standalone 0049 then 0050 once each, only after owner approval.
+- Next: inspect Cloudflare build log, then continue official YouTube Data API discovery and live smoke-test design. Keep build-first hold; no merge or deployment.
 
 ### Final verification and PR checkpoint (2026-11-29)
 
