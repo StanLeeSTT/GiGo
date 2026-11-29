@@ -19,7 +19,7 @@ test("collection dispatch invokes only the fixed trusted workflow and feature re
   assert.equal(captured.url, "https://api.github.com/repos/StanLeeSTT/GiGo/actions/workflows/collection-batch.yml/dispatches");
   assert.equal(captured.init.method, "POST");
   assert.equal(captured.init.headers.authorization, "Bearer test-token");
-  assert.deepEqual(JSON.parse(captured.init.body), { ref: "feat/universal-collection-engine" });
+  assert.deepEqual(JSON.parse(captured.init.body), { ref: "main" });
   assert.equal(captured.init.headers["x-github-api-version"], "2022-11-28");
 });
 
