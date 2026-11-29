@@ -18,5 +18,5 @@ test("collection run creation attempts only the trusted server-side batch dispat
 test("collection planning distinguishes healthy provider readiness from dispatch configuration", () => {
   assert.ok(source.includes("const dispatchConfigured = Boolean(env.GITHUB_COLLECTION_DISPATCH_TOKEN?.trim())"));
   assert.ok(source.includes("dispatch_configured: dispatchConfigured"));
-  assert.ok(source.includes("The actual dispatch result is reported separately."));
+  assert.ok(source.includes("the actual dispatch result is reported separately."));
 });
