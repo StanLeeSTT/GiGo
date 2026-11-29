@@ -17,7 +17,7 @@ This checklist separates committed source code from a working deployment. Comple
 
 ## 2. Reconcile the Supabase migration history
 
-There are 49 ordered migration files, from `0001_initial_schema.sql` through `0049_operations_mutation_rpc_and_privileges.sql`. The repository files are source-of-truth proposals, not proof of database state.
+There are 50 ordered migration files, from `0001_initial_schema.sql` through `0050_external_collection_provider_health.sql`. The repository files are source-of-truth proposals, not proof of database state.
 
 1. Open the intended GiGo Supabase project and inspect its migration history.
 2. If using Supabase CLI history, inspect `supabase_migrations.schema_migrations` (if present) and compare each version against the filenames in `supabase/migrations/`.
@@ -37,6 +37,7 @@ Later migration groups include:
 - 0047: Server-only Whop read-only sales event ledger.
 - 0048: Durable monthly Apify and Decodo quota policies, usage reservations and Apify run charge caps.
 - 0049: Operations Centre mutation RPC and privilege hardening for jobs, approvals, notifications and schedules.
+- 0050: Provider-specific, service-role-only health promotion for Apify and Decodo after official credential verification.
 
 Do not disable RLS to make an API request work. Fix the owner-scoped policy or RPC boundary.
 
@@ -56,7 +57,7 @@ Required Worker variables/secrets:
 | `AI_PROVIDER_POOL` | Secret, optional | JSON array of approved free-only model providers |
 | `GITHUB_COLLECTION_DISPATCH_TOKEN` | Secret, optional | Fine-grained GitHub token scoped only to `StanLeeSTT/GiGo` with Actions: write; dispatches the fixed collection workflow on the reviewed main branch from the Worker. Never expose it to the browser or runner logs. |
 
-Optional AI secrets: `NVIDIA_NIM_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`. Optional collection secrets: `DECODO_API_KEY` and `APIFY_API_TOKEN` must be configured as GitHub Actions repository secrets; `.github/workflows/collection-batch.yml` passes them only to the trusted runner. `GITHUB_COLLECTION_DISPATCH_TOKEN` is a separate optional Cloudflare Worker secret used only to dispatch that workflow; it must never be added to the GitHub runner environment. They are not Cloudflare Worker or browser secrets. Do not add these tokens to Cloudflare frontend variables, Supabase rows or browser storage. Both paid-provider adapters fail closed unless migration 0048 is applied and the owner has enabled a monthly quota policy; Apify also requires a per-run USD cap. Optional Maxun settings remain scaffolding and must not be enabled without a deployed, reviewed service.
+Optional AI secrets: `NVIDIA_NIM_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`. Optional collection secrets: `DECODO_API_KEY` and `APIFY_API_TOKEN` must be configured as GitHub Actions repository secrets; the batch workflow passes them only to the trusted runner, and the manual provider health workflow uses them only for official credential checks. Register providers in the Research Collection panel; credentials are never stored in Supabase or browser code. Apify health uses read-only `GET /v2/users/me`; Decodo health uses one `/scrape` probe request to `https://ip.decodo.com/json` and consumes one request. `GITHUB_COLLECTION_DISPATCH_TOKEN` is a separate optional Cloudflare Worker secret used only to dispatch that workflow; it must never be added to the GitHub runner environment. They are not Cloudflare Worker or browser secrets. Do not add these tokens to Cloudflare frontend variables, Supabase rows or browser storage. Both provider adapters fail closed unless migrations 0048 and 0050 are applied, the owner has enabled a monthly quota policy, and the provider-specific health check has succeeded; Apify also requires a per-run USD cap. Optional Maxun settings remain scaffolding and must not be enabled without a deployed, reviewed service.
 
 Use Cloudflare Dashboard or `wrangler secret put NAME`. Keep secrets out of `wrangler.toml`, `.env.example`, frontend files and GitHub source. Check `docs/PROVIDER_CONFIGURATION_CHECKLIST.md` before adding models. Only free-tier entries explicitly enabled by the owner may be used; never use key rotation to bypass quotas.
 
