@@ -3,7 +3,7 @@ const status=document.querySelector("#research-status"),list=document.querySelec
 let selected=null;
 const esc=api.esc;
 function formData(form){return Object.fromEntries(new FormData(form).entries());}
-function safeHttps(value){try{const url=new URL(String(value));return url.protocol==="https:"&&!url.username&&!url.password?url.href:null;}catch{return null;}}
+function safeHttps(value){try{const url=new URL(String(value)),host=url.hostname.toLowerCase();if(url.protocol!=="https:"||url.username||url.password||(url.port&&url.port!=="443")||!host.includes(".")||host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local")||host.endsWith(".internal")||/^[0-9.]+$/.test(host)||host.includes(":"))return null;return url.href;}catch{return null;}}
 function showError(error){status.textContent=error?.message||"The research request failed.";}
 async function loadRuns(){
  try{const data=await api.request("/api/v1/research/runs");const rows=Array.isArray(data)?data:[];list.innerHTML=rows.length?rows.map(row=>'<button class="module-workbench research-item" data-id="'+esc(row.id)+'"><strong>'+esc(row.title)+'</strong><p>'+esc(row.research_question)+'</p><small>'+esc(row.status)+' · '+esc(new Date(row.created_at).toLocaleDateString())+'</small></button>').join(""):'<p class="welcome-copy">No research briefs yet. Create your first one above.</p>';status.textContent=rows.length+" research brief(s) saved.";list.querySelectorAll("[data-id]").forEach(button=>button.addEventListener("click",()=>selectRun(rows.find(row=>row.id===button.dataset.id))));}
@@ -230,7 +230,8 @@ async function loadCollectionItems(runId){
   const items=await api.request("/api/v1/collection/items?run_id="+encodeURIComponent(runId));
   collectionItemList.innerHTML=(items||[]).map(item=>{
    const record=item.record&&typeof item.record==="object"?item.record:{};
-   return '<article class="module-workbench"><strong>'+esc(record.title||item.source_url||item.item_key)+'</strong><p>'+esc(record.description||record.url||"Collected public page metadata.")+'</p><small>'+esc(item.source_platform||"web")+' · '+esc(item.access_method)+' · '+esc(item.collected_at||item.observed_at||"time not recorded")+'</small><details><summary>View stored record</summary><pre>'+esc(JSON.stringify(record,null,2))+'</pre></details></article>';
+   const source=safeHttps(item.source_url||record.url);
+   return '<article class="module-workbench"><strong>'+esc(record.title||item.source_url||item.item_key)+'</strong><p>'+esc(record.description||record.url||"Collected public page metadata.")+'</p>'+(source?'<a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Open source page</a>':'')+'<small>'+esc(item.source_platform||"web")+' · '+esc(item.access_method)+' · '+esc(item.collected_at||item.observed_at||"time not recorded")+'</small><details><summary>View stored record</summary><pre>'+esc(JSON.stringify(record,null,2))+'</pre></details></article>';
   }).join("")||'<p class="welcome-copy">No records have been saved for this run yet.</p>';
  }catch(error){collectionItemList.textContent=error.message||"Could not load collection records.";}
 }
