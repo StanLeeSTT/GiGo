@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-29  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest repository commit before this handover update:** `4513f247eafaabbdab57309b8f1d5c7ec990e38d`  
+**Latest handover/scope commits:** `f6b93532fc7ad722a698194bca0092a858debb82` (memory refresh), `37e775a5eb619ce758ec303271d3a1042c4ffb0b` (Decode candidate restored to blueprint)  
 **Main branch:** do not merge into it unless explicitly requested.
 
 ---
@@ -1336,3 +1336,9 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 - Current branch confirmed from prior GitHub branch lookup; source file fetches succeeded on `feat/universal-collection-engine`.
 - No application code, database schema or live deployment changed in this checkpoint.
 - Supabase facts above are owner-reported SQL results; this GitHub documentation commit does not alter Supabase.
+
+
+### Follow-up documentation commit — 2026-11-29
+- Updated `docs/GIGO_MASTER_PRODUCT_BLUEPRINT.md` to explicitly retain **Decode** as an unverified collection-provider research candidate, with identity, access, terms, quota, card, Nigeria availability, data rights and security verification still required.
+- Commit: `37e775a5eb619ce758ec303271d3a1042c4ffb0b`.
+- No provider was enabled or connected; no runtime or database changed.
