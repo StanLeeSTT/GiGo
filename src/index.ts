@@ -7,7 +7,7 @@ import { listCollectionProviders, getCollectionProviderVerificationSummary } fro
 import { listCollectionActors, getCollectionActor } from "./collection/actors";
 import { planCollectionProviders, type ConnectedCollectionProvider } from "./collection/planner";
 import { listRegisteredCollectionAdapters } from "./collection/adapters";
-import { buildSafeHttpProviderRegistration, isSafeHttpProviderRegistrationRequest } from "./collection/onboarding";
+import { buildSafeHttpProviderRegistration, buildExternalCollectionProviderRegistration, isCollectionProviderRegistrationRequest } from "./collection/onboarding";
 import { buildResearchDocumentIngestionPlan } from "./research/ingest";
 import { normalizeWhopSalesEvent, verifyWhopWebhook } from "./integrations/whop";
 import { dispatchCollectionBatch } from "./collection/dispatch";
@@ -1496,8 +1496,10 @@ export default {
         const userId = await verifiedUserId(token, env);
         if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
         const input = await readJson(request);
-        if (!isSafeHttpProviderRegistrationRequest(input)) return json({ error: { code: "INVALID_PROVIDER_REGISTRATION", message: "Only the GiGo Safe HTTP Batch provider can be registered through this endpoint." } }, 400, headers);
-        const row = buildSafeHttpProviderRegistration(userId);
+        if (!isCollectionProviderRegistrationRequest(input)) return json({ error: { code: "INVALID_PROVIDER_REGISTRATION", message: "Choose GiGo Safe HTTP Batch, Apify or Decodo. Credentials are never accepted by this endpoint." } }, 400, headers);
+        const row = input.provider_key === "gigo_safe_http_batch"
+          ? buildSafeHttpProviderRegistration(userId)
+          : buildExternalCollectionProviderRegistration(userId, input.provider_key);
         const response = await fetch(new URL("/rest/v1/collection_providers?on_conflict=user_id%2Cprovider_key", env.SUPABASE_URL!), {
           method: "POST",
           headers: { apikey: env.SUPABASE_ANON_KEY!, authorization: "Bearer " + token, "content-type": "application/json", accept: "application/json", prefer: "resolution=merge-duplicates,return=representation" },
@@ -1507,7 +1509,10 @@ export default {
         if (!response.ok) return json({ error: { code: "PROVIDER_REGISTRATION_FAILED", message: "Could not register the provider. Confirm migrations 0010 and 0017 are applied." } }, response.status >= 500 ? 502 : response.status, headers);
         const records = await response.json() as Array<Record<string, unknown>>;
         const provider = Array.isArray(records) ? records[0] : null;
-        return json({ data: { provider, ready: false, execution_enabled: false, next_step: "Configure the GitHub Actions repository secrets and complete the separate runner verification before any collection job can execute." } }, 200, headers);
+        const nextStep = input.provider_key === "gigo_safe_http_batch"
+          ? "Configure the GitHub Actions Supabase secrets and run the provider health workflow."
+          : "Add the matching API token as a GitHub Actions repository secret, enable its monthly quota in Settings, then run the provider health workflow. The secret is never stored in Supabase.";
+        return json({ data: { provider, ready: false, execution_enabled: false, next_step: nextStep } }, 200, headers);
       } catch {
         return json({ error: { code: "PROVIDER_REGISTRATION_FAILED", message: "Could not register the collection provider." } }, 502, headers);
       }
