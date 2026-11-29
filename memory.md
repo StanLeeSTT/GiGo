@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-29  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest verified source checkpoint:** `951e64ee9d388d7d844303501c01a4de4e69fff5` (handoff refresh after Decodo provenance and provider health workflow hardening); latest code/test checkpoint `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.  
+**Latest verified source checkpoint before this paired documentation update:** `6befb165ee5bde2d364b8b00434bf4c9086335ac`; latest code/test checkpoint `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.  
 **Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
 ---
@@ -1575,3 +1575,14 @@ At exact feature HEAD `24c3cee22de86ac35682744ddafc53c2f6722642`:
 - The handoff now records latest branch comparison: feature 745 commits ahead and 6 behind main; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`. Main HEAD remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`. PR #1 remains open/draft/unmerged, 156 changed files, 20,639 additions and 209 deletions.
 - Latest code/test checkpoint remains `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`, with four successful checks and 213 tests passed. Handoff-only commit `951e64ee9d388d7d844303501c01a4de4e69fff5` triggered new documentation-commit CI; verify its final checks separately.
 - No live SQL, secrets, provider activation, merge, main update, Cloudflare deployment, outreach or financial action occurred.
+
+
+## 2026-11-29 — final build-first CI and PR checkpoint
+
+- Re-ran verification after the Decodo provenance and provider health workflow changes. Exact code checkpoint `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`: four GitHub Actions checks succeeded; both full test logs show 213 tests, 213 passed, 0 failed.
+- The subsequent docs-only checkpoint `6befb165ee5bde2d364b8b00434bf4c9086335ac` also passed all four GitHub Actions checks: full Node suite 213/213, SQL bundle parity, TypeScript typecheck, browser JavaScript syntax and collection tests.
+- Updated PR #1 description with current scope, exact migration 0049 application warning, build-first hold, latest code changes and 213-test result. PR remains OPEN/DRAFT/unmerged; base `main`, feature head, 156 files, 20,658 additions, 209 deletions at latest check.
+- Branch comparison at latest check: feature 745 ahead, 6 behind main; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`. Main remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
+- The Cloudflare Workers Builds preview failure from an earlier commit remains unresolved; no preview URL/deployment confirmed. The current GitHub Actions checks are green but do not establish Cloudflare build success.
+- This paired documentation commit updates `memory.md` and `docs/NEXT_SESSION_HANDOFF.md` together. Fetch current branch HEAD before the next task; do not treat the parent SHA above as the new head.
+- No live SQL, Worker secret, GitHub repository variable, provider activation, merge, main update, Cloudflare deployment, external outreach or financial action occurred. Migration 0049 remains source-only; do not rerun the updated one-file bundle, which the owner previously applied through 0048.
