@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-29  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest verified source checkpoint before this paired documentation update:** `4c520e81fa953bcbdd5920be6b438062e7859f47`; latest code/test checkpoint `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.  
+**Latest verified source checkpoint before this paired documentation update:** `c6487824f343a778a5852de8ab732a55ecab56bc`; latest code/test checkpoint `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.  
 **Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
 ---
@@ -1581,10 +1581,19 @@ At exact feature HEAD `24c3cee22de86ac35682744ddafc53c2f6722642`:
 
 - Re-ran verification after the Decodo provenance and provider health workflow changes. Exact code checkpoint `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`: four GitHub Actions checks succeeded; both full test logs show 213 tests, 213 passed, 0 failed.
 - The subsequent docs-only checkpoint `6befb165ee5bde2d364b8b00434bf4c9086335ac` also passed all four GitHub Actions checks: full Node suite 213/213, SQL bundle parity, TypeScript typecheck, browser JavaScript syntax and collection tests.
-- Updated PR #1 description with current scope, exact migration 0049 application warning, build-first hold, latest code changes and 213-test result. PR remains OPEN/DRAFT/unmerged; base `main`, feature head, 156 files, 20,677 additions, 209 deletions at latest check.
+- Updated PR #1 description with current scope, exact migration 0049 application warning, build-first hold, latest code changes and 213-test result. PR remains OPEN/DRAFT/unmerged; base `main`, feature head, 156 files, 20,679 additions, 209 deletions at latest check.
 - Branch comparison at latest check: feature 748 ahead, 6 behind main; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`. Main remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
 - The Cloudflare Workers Builds preview failure from an earlier commit remains unresolved; no preview URL/deployment confirmed. The current GitHub Actions checks are green but do not establish Cloudflare build success.
 - This paired documentation commit updates `memory.md` and `docs/NEXT_SESSION_HANDOFF.md` together. Fetch current branch HEAD before the next task; do not treat the parent SHA above as the new head.
 - No live SQL, Worker secret, GitHub repository variable, provider activation, merge, main update, Cloudflare deployment, external outreach or financial action occurred. Migration 0049 remains source-only; do not rerun the updated one-file bundle, which the owner previously applied through 0048.
 
 - After the PR description refresh, PR #1 still remains OPEN/DRAFT/unmerged; latest metadata reports 156 changed files, 20,677 additions and 209 deletions. The PR body now cites latest verified source checkpoint `4c520e81fa953bcbdd5920be6b438062e7859f47` and 213 passing tests.
+
+
+## 2026-11-29 — latest Cloudflare preview failure checkpoint
+
+- Current verified source parent before this paired docs update: `c6487824f343a778a5852de8ab732a55ecab56bc`; latest code/test checkpoint remains `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.
+- GitHub Actions on `c6487824f343a778a5852de8ab732a55ecab56bc` passed: four checks, including full Node suite 213/213, SQL bundle parity, TypeScript typecheck, browser syntax and collection tests.
+- Cloudflare Workers Builds preview for that same source head failed; build ID `f2cb9e56-815c-4a42-939d-19d87a32221a`, dashboard URL `https://dash.cloudflare.com/b6de1b53e37fcd468e78440b22bbf113/workers/services/view/gigo-api/production/builds/f2cb9e56-815c-4a42-939d-19d87a32221a`. No preview URL was produced. Failure reason cannot be retrieved through the available GitHub integration; owner/dashboard log inspection is still required.
+- PR #1 body now reports latest source checkpoint, 213 tests and the current Cloudflare failure. PR remains open/draft/unmerged, 156 changed files, 20,679 additions, 209 deletions. Main remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`; feature is 748 ahead/6 behind, merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- No live SQL, secret, provider activation, merge, main update, production deployment, outreach or financial action. The user asked to finish building first; continue to hold integration/deployment.

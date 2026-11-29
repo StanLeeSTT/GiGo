@@ -6,7 +6,7 @@
 **Branch:** `feat/universal-collection-engine`
 **Branch URL:** https://github.com/StanLeeSTT/GiGo/tree/feat/universal-collection-engine
 **Latest checkpoint (2026-11-29):**
-- Last verified source checkpoint before this paired update: `4c520e81fa953bcbdd5920be6b438062e7859f47`; last code/test checkpoint: `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.
+- Last verified source checkpoint before this paired update: `c6487824f343a778a5852de8ab732a55ecab56bc`; last code/test checkpoint: `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.
 - `memory.md` and this handoff are updated together in one documentation commit; fetch current HEAD before acting.
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
@@ -35,7 +35,7 @@ The user explicitly instructed: continue building GiGo; if PR #1 is not ready, f
 - Latest verified feature HEAD before this paired docs update: `6befb165ee5bde2d364b8b00434bf4c9086335ac`.
 - Main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
 - Branch comparison: feature 748 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
-- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature, 156 changed files, 20,677 additions, 209 deletions, mergeable=true/clean at last check.
+- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature, 156 changed files, 20,679 additions, 209 deletions, mergeable=true/clean at last check.
 - Main remains unchanged. Recent feature work remains absent from main. Do not create a duplicate PR.
 
 ### Latest build completed: Research Collection workspace
@@ -62,7 +62,7 @@ The user explicitly instructed: continue building GiGo; if PR #1 is not ready, f
 ### Final verification and PR checkpoint (2026-11-29)
 
 - Exact code/test checkpoint `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`: four GitHub Actions checks passed; full test suite 213/213.
-- Exact docs checkpoint `4c520e81fa953bcbdd5920be6b438062e7859f47`: four GitHub Actions checks passed; full test suite 213/213, SQL bundle parity, typecheck, browser JavaScript syntax and collection tests.
+- Exact source checkpoint `c6487824f343a778a5852de8ab732a55ecab56bc`: four GitHub Actions checks passed; full test suite 213/213, SQL bundle parity, typecheck, browser JavaScript syntax and collection tests. Cloudflare Workers Builds preview for this head failed (build ID `f2cb9e56-815c-4a42-939d-19d87a32221a`); no preview URL was produced. Inspect the dashboard log; do not merge or deploy until resolved and owner-authorized.
 - PR #1 description was refreshed to document current feature scope, 0049 standalone-only SQL warning, 213 passing tests, Cloudflare preview caveat and build-first hold. PR remains open/draft/unmerged, 156 files, 20,658 additions, 209 deletions.
 - Cloudflare Workers Builds failed on an earlier preview attempt; no preview URL or deployment was confirmed. Do not treat GitHub CI as Cloudflare deployment verification.
 - User explicitly instructed to finish building before deployment. Do not merge, deploy, update main, apply SQL or activate secrets/providers without separate authorization.
