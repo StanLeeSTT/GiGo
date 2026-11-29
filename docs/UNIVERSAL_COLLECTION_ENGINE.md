@@ -457,3 +457,20 @@ Migration `0036_outreach_database_rendering_and_final_guard.sql` supersedes the 
 - The final queued-to-sending trigger rechecks campaign approval/revocation, recipient authorization, provider registration, suppression, template identity, sequence state, schedule and quiet hours.
 
 The current endpoint still only prepares messages. No provider send, webhook, provider credential or live sender has been enabled. Migration 0036 is committed but **not applied**. The eventual sender must perform a separate immediate pre-network-send eligibility/suppression recheck to close the race between claiming a message and contacting a provider; there is no sender yet.
+
+
+## Research workspace collection controls and asynchronous dispatch (2026-11-29)
+
+The Research page now exposes the owner-facing first safe collection workflow:
+- register the built-in gigo_safe_http_batch provider;
+- show only supported, owner-configured providers that are healthy and grant web_fetch;
+- validate 1–10 public HTTPS URLs and a bounded page limit;
+- request server-side provider planning before enqueue;
+- atomically create a collection run, dataset and durable job;
+- inspect recent run state/counters, view persisted records and request cooperative cancellation.
+
+The run endpoint attempts an immediate dispatch to the fixed GitHub Actions workflow through the optional Worker secret GITHUB_COLLECTION_DISPATCH_TOKEN. It reports dispatched, not_configured or failed; a failed dispatch leaves the durable run queued and does not claim that collection started. The fine-grained token should be limited to this repository and Actions: write only, and is never passed to the runner or browser.
+
+The batch workflow also defines a five-minute scheduled recovery path on main once it is integrated there. The default branch is currently main; GitHub requires the workflow file to exist on the default branch for REST workflow dispatch. Since this feature workflow is not yet on main, the immediate-dispatch path may fail until integration. This is a documented integration prerequisite, not a live activation. No GitHub token, provider secret or new SQL migration was configured/applied by this change.
+
+This UI currently supports the reviewed public_page_metadata actor only. It is not a general social scraper. Platform-specific connectors remain dependent on official API permissions, tokens, provider quotas and policy review.
