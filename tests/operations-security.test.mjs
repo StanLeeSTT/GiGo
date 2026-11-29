@@ -42,7 +42,7 @@ test("approval decisions and job cancellation are one-way and owner-bound", () =
 });
 
 test("schedule updates validate the complete resulting schedule", () => {
-  assert.match(migration, /Every update validates the complete resulting row/);
+  assert.match(migration, /Every update validates[\\s\\S]*the complete resulting row/);
   assert.match(migration, /schedule_job_type not in \('research_scan','business_review','daily_briefing','lead_review','custom'\)/);
   assert.match(migration, /interval_minutes/);
   assert.match(migration, /day_of_week/);
