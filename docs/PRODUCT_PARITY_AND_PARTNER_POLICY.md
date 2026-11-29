@@ -164,30 +164,30 @@ A module is not considered integrated merely because a page exists. It is integr
 
 ## 6. Current GiGo implementation comparison
 
-Current implementation after the first workspace build:
-- separate landing, login and private overview pages;
-- Supabase authentication and owner account flow;
-- initial Supabase schema for profiles, projects, tasks, conversations/messages, memory, jobs and audit events;
-- Cloudflare Worker API and static assets;
-- authenticated project and task API routes using the signed-in user's Supabase bearer token and Row Level Security;
-- authenticated conversation, message and memory APIs, with user-owned rows and validation;
-- a central assistant capability registry that distinguishes working tools from planned modules and marks external actions that will require approval;
-- a protected capability-discovery endpoint for the signed-in owner;
-- a database trigger that moves a conversation to the top of the list when a new message is saved;
-- a GitHub Actions TypeScript-check workflow; previous assistant API/UI runs passed, and the new tool-runtime run is being checked.
-- owner identity is verified server-side before inserting project/task rows;
-- project and task create/list flows in the overview, task status updates, and live active-project/open-task counts;
-- an additional database migration enforces that a task can only reference a project owned by the same account.
+Current implementation status (verified against the feature-branch source on 2026-11-29):
 
-Not yet implemented/verified:
-- end-to-end runtime verification of the new project/task flows after applying migration 0002 and deploying the latest Worker;
-- an OpenAI-compatible AI chat runtime and mobile-friendly workspace chat UI are now implemented in code; provider credentials/model are not configured, and no live model request has yet been verified;\n- automatic model tool-calling/execution loop is not yet implemented: the current chat runtime receives workspace memory and capability context but cannot yet create/update projects or tasks through model-selected tools;
-- research, product, partner, lead, CRM, offer, outreach, launch, store/payment, fulfilment, creative and analytics modules;
-- partner scoring and evidence store;
-- approval workflow UI and external action integrations;
-- durable job execution/worker orchestration.
+- Private owner workspace, Supabase authentication, Worker API, static pages and owner-scoped RLS-backed CRUD for projects, tasks, conversations, assistant messages and memory.
+- The assistant runtime includes an OpenAI-compatible tool-calling loop (up to four model rounds and five tool calls per round), a central capability registry, durable autonomy policy checks and audit records. The UI displays per-response tool activity. This is implemented in source; live provider availability and end-to-end execution still depend on Worker secrets and applied migrations.
+- Research workspace: briefs, source discovery metadata, saved sources, exact evidence passages, atomic claims, evidence links, private TXT/HTML/CSV ingestion, evidence review and report export. PDF files are stored privately but binary extraction/OCR is not implemented.
+- Product Studio, Partner Finder, Leads & CRM, Offer Builder, Marketing Studio, Creative Studio, Customer Support, Learning and Analytics have owner-scoped record workflows and assistant tools. Partner scoring supports the documented weighted rubric when evidence-backed components are provided; unknown values must remain unknown. Lead/partner discovery from major social platforms is not yet operational.
+- Outreach supports draft campaigns, recipient staging, evidence-backed eligibility review, immutable approved templates, 50/50 partnership terms and database-rendered outbox preparation. It does not send messages. The Resend adapter is code-only and unregistered; no sender worker or inbound webhook is active.
+- Operations Centre supports durable jobs, schedules, approvals, notifications and events. Migration 0049 adds a narrow authenticated mutation RPC and table privilege hardening; it remains source-only until separately applied.
+- Universal Collection Engine includes owner-scoped provider/actor/run/dataset/item records, a bounded public-page metadata actor, safe HTTPS batch runner, robots checks, DNS/IP pinning, redirect revalidation, provenance, checkpoints, cooperative cancellation and Apify/Decodo quota reservations. The Research page now exposes provider registration, planning, run queueing, status, cancellation and result inspection. The GitHub Actions runner is manual until the workflow is integrated on main and the owner configures the optional Worker dispatch secret; paid providers remain disabled by default.
+- Whop integration is a signed, read-only sales-event ledger. No checkout, payouts, withdrawals, transfers or settlements are available.
+- The AI Assistant has browser speech recognition and speech synthesis as a prototype; this is not a guaranteed high-accuracy or production-grade voice service.
 
-The next engineering sequence should verify the tool loop with a configured model provider, then add durable job execution and build complete vertical workflows one at a time. Do not build disconnected placeholder pages and call them finished features.
+Not yet implemented or not yet verified live:
+
+- End-to-end runtime verification against the current Supabase project after reconciling the exact contiguous migration history. Never infer live database state from committed migration files.
+- Live model calls and per-model tool-call compatibility must be verified from the Worker with the owner's configured provider pool; source code cannot reveal Worker secrets.
+- Broad official social-platform integrations (Instagram, TikTok, YouTube, Facebook, X and LinkedIn) are not implemented. The current collection actor is only for explicitly supplied public HTTPS pages; platform APIs require approved permissions, tokens and quotas.
+- Automated lead discovery and partner discovery/scoring from platform data remain incomplete. The present candidate and lead forms/tools save owner-provided records; they do not crawl those platforms.
+- PDF binary text extraction/OCR, embeddings and automatic truth verification are not implemented. Claims remain unverified until an owner reviews evidence.
+- Collection workflow dispatch requires the workflow to exist on the default branch (main), a repository-scoped Actions:write token stored as the Worker secret, and GitHub Actions database secrets. The scheduled recovery is gated by GIGO_COLLECTION_WORKER_ENABLED=true. None of these live settings is confirmed by source code.
+- Live email sending, inbound reply/webhook processing and automatic follow-up execution are disabled. No real outreach is permitted during tests.
+- Social publishing, external launch publishing, checkout management, fulfilment and financial actions are not available. Financial actions/money movement are permanently prohibited.
+
+The next engineering sequence is: complete source-level validation and tests for the new collection UI/dispatch; resolve any Cloudflare preview build failure; reconcile live database migrations and apply only reviewed pending SQL with owner approval; then verify the authenticated MVP workflows. Do not call GiGo production-ready or deploy merely because CI passes. Preserve the no-money-movement and no-unapproved-outreach boundaries.
 
 ## 7. Source notes
 
