@@ -210,7 +210,7 @@ const PROVIDER_HEALTH_CONFIG = {
 };
 
 export async function findSingleProvider(supabaseUrl, serviceKey, providerKey, fetcher = fetch) {
-  const base = supabaseUrl.replace(/\\/+$/, "");
+  const base = supabaseUrl.replace(/\/+$/, "");
   const headers = { apikey: serviceKey, accept: "application/json" };
   if (!serviceKey.startsWith("sb_secret_")) headers.authorization = "Bearer " + serviceKey;
   const query = new URLSearchParams({
@@ -313,7 +313,7 @@ export async function runHealthCheck() {
     results.push({ provider_key: providerKey, status: "healthy", credential_verified: true,
       ...(providerKey === "decodo" ? { health_probe_requests: 1 } : {}) });
   }
-  process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "\\n");
+  process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "\n");
   return { health_check: "passed", providers: results, jobs_claimed: 0 };
 }
 function registerAvailableAdapters() {
