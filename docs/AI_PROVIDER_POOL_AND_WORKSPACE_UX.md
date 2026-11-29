@@ -1,6 +1,6 @@
 # GiGo AI Provider Pool and Workspace Interface
 
-**Status:** Foundation implementation committed; provider credentials have not yet been added to the Worker, and live providers/voice quality are not yet verified.
+**Status:** Provider-pool, tool-calling and voice foundations are implemented in source. Live Worker secrets and successful model requests must be verified from the Cloudflare Worker; GitHub source cannot inspect secret values.
 
 ## Multi-provider, multi-key configuration
 
@@ -52,7 +52,7 @@ The Worker reads the secret `AI_PROVIDER_POOL` as a JSON array. Each entry repre
 
 The router assumes an OpenAI-compatible chat-completions endpoint and function-calling support. Not every model/provider supports tool calls equally. Confirm each model's API compatibility and free pricing before adding it. Never rely on a model name alone to establish that a request is free.
 
-### Current provider plan (credentials not yet configured)
+### Owner-reported provider key inventory (live activation must be rechecked)
 
 The current provider set for GiGo is:
 - Google Gemini (3 keys obtained)
@@ -62,7 +62,7 @@ The current provider set for GiGo is:
 - Cloudflare Workers AI (credential/account setup created; not yet added to the Worker pool)
 - NVIDIA NIM (Nemotron 3 Ultra API key obtained; not yet added to the Worker pool)
 
-**Important:** None of these API credentials has yet been added to the Cloudflare Worker. The list above records credentials obtained or provider setup completed, not active integrations.
+**Important:** This list records the provider keys/setup the owner previously reported obtaining. It does not prove that current Worker secrets are configured, valid, enabled or currently within free quota. Verify provider status through the authenticated GiGo Settings page and Cloudflare Worker settings. Never paste secret values into chat or commit them.
 
 NVIDIA Nemotron 3 Ultra entry reference (placeholder values only; never commit real credentials):
 ```json
@@ -110,7 +110,7 @@ Separate authenticated pages are available for:
 - Learning & Accountability
 - Settings & AI Providers
 
-Projects and Tasks have real manual forms backed by the existing authenticated APIs. The assistant has its own ocean-blue neural visual design and uses the same project/task tools. Other module pages are currently dedicated workspaces/placeholders: they are not yet connected to module-specific storage or execution. Do not represent them as operational until their backend actions are implemented and tested.
+Projects and Tasks have owner-scoped forms and APIs. The Assistant uses a model tool-calling loop, a capability registry and durable autonomy gates/audit; the UI shows tool activity. Research, Products, Partners, Leads, Offers, Marketing, Outreach, Creative, Customers, Learning, Analytics and Operations have module-specific record workflows. Some are deliberately draft-only: Outreach does not send, Creative stores briefs rather than generating media, Customer Support saves drafts rather than contacting customers, and Commerce/Launch external actions remain unavailable. The Collection panel in Research supports the bounded public-page metadata actor only. Do not describe a draft-only workflow as an active external integration.
 
 ## Voice interface
 
@@ -125,11 +125,11 @@ This is a prototype, not yet a guaranteed high-accuracy transcription service. B
 ## Verification still required
 
 1. GitHub TypeScript CI must pass on the latest commit.
-2. Apply Supabase migrations `0002`, `0003` and `0004` if they have not already been applied (in order).
-3. Cloudflare must deploy the latest `main` branch.
+2. Reconcile the live Supabase migration history first. Apply only the reviewed missing migrations in numeric order; do not assume migrations from source are already live.
+3. After the owner approves deployment, Cloudflare must deploy the reviewed `main` branch; deployment is a separate authorization gate.
 3. Confirm each page route loads on mobile and desktop.
 4. Confirm manual project/task create/list/status update.
-5. Configure one eligible free provider, then test plain chat.
+5. Verify the current Worker provider pool using the authenticated provider-status endpoint, then test plain chat.
 6. Test function calling separately for each model before enabling it in the pool.
 7. Test provider failure handling, quota behaviour and key isolation.
 8. Test microphone permissions, recognition quality, TTS and interruption handling on the target Android browser.
