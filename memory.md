@@ -5,8 +5,8 @@
 **Last updated:** 2026-11-29  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest verified build checkpoint:** `24c3cee22de86ac35682744ddafc53c2f6722642` (Research collection workspace, trusted runner dispatch, and collection worker failure handling); see the chronological update below.  
-**Main branch:** integration is tracked by existing draft PR #1 to `main`; the user explicitly requested that recent feature work be integrated. Merge only after a reviewed diff and green CI; never treat merge as deployment.
+**Latest verified build checkpoint:** `058a38cbb7d3c8cde012febbea01aa9e3f0e6557` (Decodo provenance URL validation and provider health workflow branch guard); see the chronological update below.  
+**Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
 ---
 
@@ -1456,7 +1456,7 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 ### Branch and integration state
 
 - Repository: `StanLeeSTT/GiGo`; active branch `feat/universal-collection-engine`.
-- Latest verified feature HEAD: `24c3cee22de86ac35682744ddafc53c2f6722642`.
+- Latest verified feature HEAD: `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.
 - Main HEAD remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`; no commits were made to main during this task.
 - Feature branch comparison: 738 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
 - Existing PR #1 remains OPEN and DRAFT, base main, head feature branch, 156 changed files, 20,464 additions, 209 deletions, mergeable=true/clean at latest check. Do not merge or deploy: user explicitly requested build-first and deployment-later.
@@ -1518,3 +1518,52 @@ At exact feature HEAD `24c3cee22de86ac35682744ddafc53c2f6722642`:
 3. Review the remaining high-value gaps: official social-platform API adapters (only after current permissions/terms/quotas are verified), full collection provider onboarding/health for Apify/Decodo, PDF text extraction/OCR, and authenticated live smoke-test coverage.
 4. Keep outbound email sending, publishing and financial actions disabled. Never enable money movement.
 5. Keep PR #1 open/draft until user explicitly says build is ready for integration; then review main-only commits and merge/deployment risk separately.
+
+
+## 2026-11-29 — Decodo provenance hardening and health workflow readiness
+
+### Exact branch state and instruction
+
+- Repository: `StanLeeSTT/GiGo`; working branch `feat/universal-collection-engine`.
+- Latest verified feature HEAD: `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.
+- Main remains at last verified HEAD `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`; no main commits were made in this task.
+- Existing PR #1 remains OPEN, DRAFT and unmerged; base `main`, head feature branch, 156 changed files at last check.
+- User's latest explicit instruction: finish building first; wait before deployment. Do not merge PR #1, update main, deploy Cloudflare, apply live SQL, configure secrets, activate paid providers or run outreach.
+- The feature branch still contains hundreds of commits not integrated into main. Do not force-push/rebase or create a duplicate PR.
+
+### Decodo provenance validation
+
+- Updated `src/collection/decodo.ts`.
+- Decodo API response `first.url` is now treated as untrusted. Only credential-free public HTTPS URLs on standard port are accepted as provenance; an invalid provider-returned URL falls back to the already validated submitted URL.
+- Canonical links extracted from page HTML are also validated with the same public HTTPS rules; invalid/private/non-HTTPS canonical URLs are omitted.
+- This prevents provider/page-supplied values such as `javascript:`, loopback, local hosts or private-address literals from being stored as source/canonical links.
+- Added `tests/collection-decodo.test.mjs` coverage for malicious provider-returned URLs and unsafe canonical metadata.
+
+### Health workflow branch readiness
+
+- Updated `.github/workflows/collection-provider-health.yml` so manual health checks may run only on `feat/universal-collection-engine` or `main`, and checkout follows the selected allowed ref.
+- This retains safe manual testing on the feature branch and permits the same health workflow to be used from main after a future approved integration.
+- Updated `tests/collection-provider-secrets.test.mjs` to verify the branch guard, selected-ref checkout and absence of paid scraper credentials in the health workflow.
+- The five-minute collection recovery workflow remains gated by `GIGO_COLLECTION_WORKER_ENABLED=true`; no schedule or provider was activated.
+
+### Exact changed files and commits
+
+- `src/collection/decodo.ts` — commit `6aa599c613bef27e0bfc7b992b5030f855f41c34`.
+- `tests/collection-decodo.test.mjs` — commit `93b64897e2959b2980d84bdf4eeda9ec5fac3056`.
+- `.github/workflows/collection-provider-health.yml` — commit `883df1665da894c5ac9a840a2fa35955141788d3`.
+- `tests/collection-provider-secrets.test.mjs` — commit `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.
+- No Supabase migration was added or changed in this task.
+
+### CI verification at exact feature HEAD
+
+- Four GitHub Actions checks on `058a38cbb7d3c8cde012febbea01aa9e3f0e6557` completed successfully.
+- Both full-suite logs reported 213 tests, 213 passed, 0 failed.
+- The two paired typecheck/browser/collection checks also succeeded.
+- This is source/CI verification only. Cloudflare Workers Builds check remains failed from the earlier preview attempt; no successful preview URL was produced. The Cloudflare dashboard build log still needs inspection, and GitHub Actions success does not imply Cloudflare deployment success.
+
+### Live-state boundary and next task
+
+- No live SQL, Cloudflare deployment, Worker secret, GitHub Actions repository variable, provider activation or external message was performed.
+- Migration 0049 remains source-only. The owner already applied the older setup bundle through 0048; never ask them to rerun the updated one-file bundle. After review/approval, apply only standalone migration 0049 once.
+- Continue build-first: review the remaining collection-provider health and quota behavior, confirm retry/checkpoint and quota semantics for Decodo/Apify, add authenticated smoke-test coverage, and investigate the Cloudflare preview failure when logs are available.
+- Keep official social API connectors, PDF/OCR, email send, publishing and external commerce actions explicitly incomplete until implemented and verified. No money movement, ever.
