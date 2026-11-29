@@ -400,3 +400,12 @@ input,textarea,select{accent-color:#70d8d0}
 .job-result{margin-top:13px;border-top:1px solid var(--line);padding-top:10px;color:var(--accent)}
 .job-result summary{cursor:pointer;font-size:12px;font-weight:700}
 .job-result pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;margin:12px 0 0;padding:14px;border:1px solid var(--line);border-radius:9px;background:#101a1b;color:var(--text);font:12px/1.65 'DM Sans',sans-serif}
+/* Safe collection workspace */
+#collection-engine{margin-top:22px}
+#collection-engine .module-workbench{min-width:0}
+#collection-run-list,#collection-item-list{margin-top:14px}
+#collection-item-list details{margin-top:12px}
+#collection-item-list details summary{cursor:pointer;color:var(--accent);font-size:12px}
+#collection-item-list pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:9px;background:#101a1b;color:var(--text);font:11px/1.6 'DM Sans',sans-serif}
+#collection-provider-note{font-size:11px}
+#collection-form textarea[name="urls"]{min-height:110px}
