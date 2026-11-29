@@ -1342,3 +1342,14 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 - Updated `docs/GIGO_MASTER_PRODUCT_BLUEPRINT.md` to explicitly retain **Decode** as an unverified collection-provider research candidate, with identity, access, terms, quota, card, Nigeria availability, data rights and security verification still required.
 - Commit: `37e775a5eb619ce758ec303271d3a1042c4ffb0b`.
 - No provider was enabled or connected; no runtime or database changed.
+
+
+### Durable cross-chat handoff system — 2026-11-29
+
+- Added `docs/NEXT_SESSION_HANDOFF.md` as the short operational checkpoint for resuming work after ChatGPT context-window limits or in a fresh chat.
+- The handoff contains the repository/branch, last-known documentation commits, the user's delivery target, files to read first, the exact pending Supabase diagnostic task, high-priority implementation boundaries, a repeatable session protocol, and a copy/paste starter prompt for a new ChatGPT window.
+- `memory.md` remains the authoritative long-term record; the handoff is the quick-start pointer and must be refreshed when the immediate next task or verified branch state materially changes.
+- New-session rule: fetch the current branch HEAD and verify repository files before acting. Never assume the previous chat's context is available, never restart completed work, and never treat committed code as proof of live Supabase/deployment/provider state.
+- Commit adding the handoff: `131183cc21ee4bf0e64ef833c33e8d88c018e036`.
+- This is documentation only. No application code, SQL, Supabase state, secrets, provider activation, deployment, outreach or financial action changed.
+- Next task remains the read-only columns/triggers diagnostic for `jobs`, `approval_requests`, `notification_events` and `operation_schedules`; await the user's output if not yet supplied.
