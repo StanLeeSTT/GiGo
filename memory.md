@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-29  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest verified build checkpoint:** `058a38cbb7d3c8cde012febbea01aa9e3f0e6557` (Decodo provenance URL validation and provider health workflow branch guard); see the chronological update below.  
+**Latest verified source checkpoint:** `951e64ee9d388d7d844303501c01a4de4e69fff5` (handoff refresh after Decodo provenance and provider health workflow hardening); latest code/test checkpoint `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.  
 **Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
 ---
@@ -1456,7 +1456,7 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 ### Branch and integration state
 
 - Repository: `StanLeeSTT/GiGo`; active branch `feat/universal-collection-engine`.
-- Latest verified feature HEAD: `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`.
+- Latest verified feature HEAD: `951e64ee9d388d7d844303501c01a4de4e69fff5` (docs-only update after the latest code test checkpoint).
 - Main HEAD remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`; no commits were made to main during this task.
 - Feature branch comparison: 738 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
 - Existing PR #1 remains OPEN and DRAFT, base main, head feature branch, 156 changed files, 20,464 additions, 209 deletions, mergeable=true/clean at latest check. Do not merge or deploy: user explicitly requested build-first and deployment-later.
@@ -1567,3 +1567,11 @@ At exact feature HEAD `24c3cee22de86ac35682744ddafc53c2f6722642`:
 - Migration 0049 remains source-only. The owner already applied the older setup bundle through 0048; never ask them to rerun the updated one-file bundle. After review/approval, apply only standalone migration 0049 once.
 - Continue build-first: review the remaining collection-provider health and quota behavior, confirm retry/checkpoint and quota semantics for Decodo/Apify, add authenticated smoke-test coverage, and investigate the Cloudflare preview failure when logs are available.
 - Keep official social API connectors, PDF/OCR, email send, publishing and external commerce actions explicitly incomplete until implemented and verified. No money movement, ever.
+
+
+## 2026-11-29 — handoff checkpoint refresh
+
+- Updated `docs/NEXT_SESSION_HANDOFF.md` in commit `951e64ee9d388d7d844303501c01a4de4e69fff5` to record the Decodo source URL/canonical metadata validation, provider health workflow branch restriction, exact CI test results (213/213), Cloudflare preview failure hold, and user's explicit build-first/no-deployment instruction.
+- The handoff now records latest branch comparison: feature 745 commits ahead and 6 behind main; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`. Main HEAD remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`. PR #1 remains open/draft/unmerged, 156 changed files, 20,639 additions and 209 deletions.
+- Latest code/test checkpoint remains `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`, with four successful checks and 213 tests passed. Handoff-only commit `951e64ee9d388d7d844303501c01a4de4e69fff5` triggered new documentation-commit CI; verify its final checks separately.
+- No live SQL, secrets, provider activation, merge, main update, Cloudflare deployment, outreach or financial action occurred.
