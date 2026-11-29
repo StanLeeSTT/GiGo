@@ -1684,7 +1684,9 @@ export default {
           ? "The run, dataset and durable job are queued atomically. The trusted GitHub Actions collection runner has been dispatched; execution is asynchronous and its result will appear in this workspace."
           : dispatch.status === "not_configured"
             ? "The run is safely queued, but automatic execution is not configured. Add the server-only GITHUB_COLLECTION_DISPATCH_TOKEN Worker secret or manually run the trusted GiGo safe collection batch workflow."
-            : "The run is safely queued, but GitHub Actions could not be dispatched. Check the GitHub token permission and Actions availability, then manually run the trusted batch workflow.";
+            : dispatch.status === "failed"
+              ? "The run is safely queued, but GitHub Actions could not be dispatched. Check the GitHub token permission and Actions availability, then manually run the trusted batch workflow."
+              : "The run is safely queued; its execution state is not yet confirmed.";
         return json({ data: { ...created, execution_enabled: executionEnabled, dispatch_status: dispatch.status, note: dispatchNote } }, 202, headers);
       } catch {
         return json({ error: { code: "COLLECTION_ENQUEUE_FAILED", message: "Could not create the collection run." } }, 502, headers);
