@@ -24,6 +24,20 @@ It is designed to grow toward Apify-class breadth: reusable actors, provider ada
 - The existing Maxun integration remains available as an optional adapter scaffold; Maxun itself is not deployed.
 - No platform connector is activated by this migration. Apply the SQL migration before using the new tables.
 
+## External provider onboarding and health gates
+
+The Research Collection panel can register three reviewed providers: GiGo Safe HTTP Batch, Apify Web Scraper and Decodo Web Data API. Registration writes only a fixed owner-scoped configuration record in `collection_providers`; it never accepts or stores API credentials. Only records with status `healthy` and the `web_fetch` capability are offered in the run selector.
+
+For Apify and Decodo, the owner must:
+1. Register the provider in the Research Collection panel.
+2. Add `APIFY_API_TOKEN` or `DECODO_API_KEY` as a GitHub Actions repository secret. Do not put the key in Supabase, Worker variables, browser code or chat.
+3. Enable the provider's monthly request policy in Settings. Apify additionally requires a per-run USD ceiling.
+4. Manually run the GitHub Actions workflow `GiGo safe collection provider health check` on the reviewed feature branch or main after migration 0050 is applied.
+
+The health workflow verifies Apify using the official read-only `GET /v2/users/me` endpoint. It verifies Decodo with one official `POST /v1/scrape` request to `https://ip.decodo.com/json`; this consumes one Decodo request. Missing credentials or an unregistered provider do not trigger an external request. Provider promotion is a service-role-only RPC and checks the exact provider key, capabilities, credential reference and runner configuration. Credentials never appear in logs or API responses.
+
+Migration 0050 expands the existing service-role health RPC to support these two provider-specific checks. It is source-only until applied. The owner previously applied the older one-file bundle through 0048; do not rerun the updated bundle. After review and approval, apply standalone migrations 0049 and 0050 once each, in numeric order.
+
 ## Provider catalogue and candidates
 
 ### Verified open-source building blocks
