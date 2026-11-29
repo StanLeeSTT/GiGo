@@ -72,3 +72,25 @@ test("Decodo fails closed when monthly quota cannot be reserved", async () => {
   }), /quota exhausted/);
   assert.equal(called, 0);
 });
+
+
+test("Decodo adapter rejects unsafe provider result URLs and unsafe canonical metadata", async () => {
+  const emitted = [];
+  const adapter = createDecodoAdapter("test-key", async () => new Response(JSON.stringify({
+    results: [{
+      content: '<html><title>Example</title><link rel="canonical" href="http://127.0.0.1/admin"><body>Public content</body></html>',
+      status_code: 200,
+      url: "javascript:alert(1)"
+    }]
+  }), { status: 200 }));
+  await adapter.execute({}, { urls: ["https://example.com/page"], max_pages: 1 }, {
+    userId: "owner", runId: "run", providerKey: "decodo", signal: new AbortController().signal,
+    deadlineAt: new Date(Date.now() + 30000).toISOString(), checkpoint: {},
+    async reserveProviderUsage() { return { maxCostPerRunUsd: null }; },
+    async reportProgress() {}, async emitItem(value) { emitted.push(value); }
+  });
+  assert.equal(emitted.length, 1);
+  assert.equal(emitted[0].sourceUrl, "https://example.com/page");
+  assert.equal(emitted[0].record.url, "https://example.com/page");
+  assert.equal(emitted[0].record.canonical_url, null);
+});
