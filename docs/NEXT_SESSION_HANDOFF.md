@@ -6,7 +6,7 @@
 **Branch:** `feat/universal-collection-engine`
 **Branch URL:** https://github.com/StanLeeSTT/GiGo/tree/feat/universal-collection-engine
 **Latest checkpoint (2026-11-29):**
-- Current feature HEAD: `24c3cee22de86ac35682744ddafc53c2f6722642` (Research collection workspace and trusted runner dispatch).
+- Current feature HEAD: `4b881e1f0909d1ddb916b77bebcc860bad6ff38f` (docs checkpoint after Decodo provenance and health workflow hardening).
 - `memory.md` and this handoff were updated after the collection workspace build and CI verification; fetch current HEAD before acting.
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
@@ -32,10 +32,10 @@ The user explicitly instructed: continue building GiGo; if PR #1 is not ready, f
 
 - Repository: `StanLeeSTT/GiGo`.
 - Working branch: `feat/universal-collection-engine`.
-- Latest verified feature HEAD: `24c3cee22de86ac35682744ddafc53c2f6722642`.
+- Latest verified feature HEAD: `4b881e1f0909d1ddb916b77bebcc860bad6ff38f`.
 - Main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
-- Branch comparison: feature 738 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
-- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature, 156 changed files, 20,464 additions, 209 deletions, mergeable=true/clean at last check.
+- Branch comparison: feature 745 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature, 156 changed files, 20,639 additions, 209 deletions, mergeable=true/clean at last check.
 - Main remains unchanged. Recent feature work remains absent from main. Do not create a duplicate PR.
 
 ### Latest build completed: Research Collection workspace
@@ -48,6 +48,17 @@ The user explicitly instructed: continue building GiGo; if PR #1 is not ready, f
 - Missing worker actor/provider adapters now fail deterministically with a clear error rather than wasting repeated retry attempts.
 - Docs updated to correct previous stale claims about module placeholders and assistant tool calling.
 
+### Latest incremental hardening (2026-11-29)
+
+- Feature code head tested: `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`; docs-only checkpoint afterward: `4b881e1f0909d1ddb916b77bebcc860bad6ff38f`.
+- `src/collection/decodo.ts`: validate provider-returned source URLs and HTML canonical URLs as public HTTPS; unsafe values are dropped/fall back to the validated submitted URL.
+- `tests/collection-decodo.test.mjs`: added malicious provider URL/canonical URL regression test.
+- `.github/workflows/collection-provider-health.yml`: manual health check is restricted to feature branch or main and checks out the selected allowed branch.
+- `tests/collection-provider-secrets.test.mjs`: asserts the health workflow branch restriction, checkout ref and absence of paid scraper credentials.
+- Four GitHub Actions checks on code HEAD `058a38cbb7d3c8cde012febbea01aa9e3f0e6557` succeeded; both full-suite logs reported 213 passed, 0 failed. The later memory/handoff-only commits are docs-only; fetch and verify fresh checks for the latest docs head before any future integration.
+- The Cloudflare Workers Builds check remains failed from an earlier preview build. No preview URL, deployment or production change is confirmed. Inspect the Cloudflare dashboard build log; do not claim this issue fixed.
+- PR #1 remains open/draft and unmerged. User instruction remains build-first; no merge, deployment, live SQL, secrets or provider activation.
+
 ### Exact files changed in this build
 
 - New: `src/collection/dispatch.ts`, `tests/collection-dispatch.test.mjs`, `tests/collection-dispatch-route.test.mjs`, `tests/collection-ui.test.mjs`.
@@ -56,7 +67,7 @@ The user explicitly instructed: continue building GiGo; if PR #1 is not ready, f
 
 ### CI at exact feature HEAD
 
-For `24c3cee22de86ac35682744ddafc53c2f6722642`:
+For `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`:
 - Full CI run 46288270432: success (typecheck, bundle parity, full tests).
 - Typecheck/browser/collection run 46288270451: success.
 - Corresponding other branch/PR runs 46288265662 and 46288265640: success.
