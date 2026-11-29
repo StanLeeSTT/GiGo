@@ -116,5 +116,5 @@ test("worker store promotes only the fixed supported provider health versions", 
   assert.equal(calls.length, 2);
   assert.deepEqual(calls.map(call => JSON.parse(call.init.body).p_check_version), ["apify-web-scraper-v1", "decodo-web-data-api-v1"]);
   assert.equal(calls.every(call => call.url.endsWith("/gigo_set_collection_provider_health")), true);
-  await assert.rejects(() => store.promoteProviderHealth("provider-3", "unknown-v1"), /unsupported/i);
+  assert.throws(() => store.promoteProviderHealth("provider-3", "unknown-v1"), /unsupported/i);
 });
