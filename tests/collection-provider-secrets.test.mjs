@@ -17,10 +17,10 @@ test("Apify and Decodo credentials are passed only to the trusted batch runner",
   assert.match(batchWorkflow, /node --experimental-strip-types scripts\/collection-batch-worker\.mjs/);
 });
 
-test("provider health workflow runs only on the reviewed feature or main branch and receives no paid scraper credentials", () => {
+test("provider health workflow runs only on reviewed branches and receives optional provider secrets only for credential verification", () => {
   assert.ok(healthWorkflow.includes("github.ref == 'refs/heads/feat/universal-collection-engine' || github.ref == 'refs/heads/main'"));
   assert.ok(healthWorkflow.includes("ref: ${{ github.ref }}"));
-  assert.doesNotMatch(healthWorkflow, /APIFY_API_TOKEN|DECODO_API_KEY/);
+  assert.match(healthWorkflow, /APIFY_API_TOKEN:\\s*\\$\\{\\{\\s*secrets\\.APIFY_API_TOKEN\\s*\\}\\}/);\n  assert.match(healthWorkflow, /DECODO_API_KEY:\\s*\\$\\{\\{\\s*secrets\\.DECODO_API_KEY\\s*\\}\\}/);\n  assert.ok(healthWorkflow.includes("node scripts/collection-batch-worker.mjs --health-check"));
 });
 
 
