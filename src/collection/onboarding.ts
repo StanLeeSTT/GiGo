@@ -27,6 +27,7 @@ export function isSafeHttpProviderRegistrationRequest(input: Record<string, unkn
 
 
 export type ExternalCollectionProviderKey = "apify" | "decodo";
+export type SupportedCollectionProviderKey = typeof SAFE_HTTP_PROVIDER_KEY | ExternalCollectionProviderKey;
 
 const externalProviderDefinitions = {
   apify: {
@@ -73,7 +74,7 @@ export function buildExternalCollectionProviderRegistration(
 
 export function isCollectionProviderRegistrationRequest(
   input: Record<string, unknown> | null
-): input is { provider_key: string } {
+): input is { provider_key: SupportedCollectionProviderKey } {
   return Boolean(input && Object.keys(input).length === 1
     && (input.provider_key === SAFE_HTTP_PROVIDER_KEY
       || input.provider_key === "apify"
