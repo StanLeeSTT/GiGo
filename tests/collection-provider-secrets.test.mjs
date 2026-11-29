@@ -7,6 +7,10 @@ const healthWorkflow = readFileSync(new URL("../.github/workflows/collection-pro
 
 test("Apify and Decodo credentials are passed only to the trusted feature-branch batch runner", () => {
   assert.match(batchWorkflow, /workflow_dispatch:/);
+  assert.ok(batchWorkflow.includes('schedule:'));
+  assert.ok(batchWorkflow.includes('cron: "*/5 * * * *"'));
+  assert.ok(batchWorkflow.includes("github.ref == 'refs/heads/main'"));
+  assert.ok(batchWorkflow.includes("ref: ${{ github.ref }}"));
   assert.match(batchWorkflow, /github\.ref == 'refs\/heads\/feat\/universal-collection-engine'/);
   assert.match(batchWorkflow, /APIFY_API_TOKEN:\s*\$\{\{\s*secrets\.APIFY_API_TOKEN\s*\}\}/);
   assert.match(batchWorkflow, /DECODO_API_KEY:\s*\$\{\{\s*secrets\.DECODO_API_KEY\s*\}\}/);
@@ -15,4 +19,11 @@ test("Apify and Decodo credentials are passed only to the trusted feature-branch
 
 test("provider health workflow does not need or receive paid scraper credentials", () => {
   assert.doesNotMatch(healthWorkflow, /APIFY_API_TOKEN|DECODO_API_KEY/);
+});
+
+
+test("collection workflow keeps the server dispatch token out of the runner and supports main recovery", () => {
+  assert.ok(batchWorkflow.includes("github.ref == 'refs/heads/feat/universal-collection-engine' || github.ref == 'refs/heads/main'"));
+  assert.equal(batchWorkflow.includes("GITHUB_COLLECTION_DISPATCH_TOKEN"), false);
+  assert.ok(batchWorkflow.includes("timeout-minutes: 5"));
 });
