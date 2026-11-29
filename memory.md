@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-29  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest verified task commits:** `c4d8060cf06d8036ad8e9c75826862eaaf9d5864` (operations security test assertion correction); see the chronological update below.  
+**Latest verified task commits:** `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` (final Operations Centre security test correction); see the chronological update below.  
 **Main branch:** integration is tracked by existing draft PR #1 to `main`; the user explicitly requested that recent feature work be integrated. Merge only after a reviewed diff and green CI; never treat merge as deployment.
 
 ---
@@ -1403,7 +1403,18 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 
 ### Next concrete tasks
 
-1. Fetch current feature/main HEADs and PR #1 again; check CI on the latest feature head. Fix any remaining test or SQL issues and keep memory/handoff current.
-2. Once typecheck, browser syntax, full tests and bundle parity are green, inspect the latest PR #1 diff and main-only commits. Update the PR description to include migration 0049 and the live-SQL warning.
-3. The user explicitly requested integration into main: mark PR #1 ready and merge it only after the green checks and diff review. Verify main contains the current code, migrations 0010–0049, tests, bundle and docs.
-4. Do not deploy. Then provide the user the standalone migration 0049 instructions; never rerun the previous one-file bundle.
+1. CI at feature HEAD `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3`: GitHub Actions typecheck, browser syntax, full Node suite and bundle parity are green. The separate Cloudflare Workers Builds preview failed; its Cloudflare dashboard log is not available through the GitHub connector.
+2. PR #1 body has been updated with the complete feature list, migration 0049 and the no-rerun warning. It remains OPEN and DRAFT, base `main`, head `feat/universal-collection-engine`; 149 changed files, 700 commits, 20,066 additions, 178 deletions. Main still does not contain these recent features.
+3. Cloudflare's PR bot labels the feature-branch builds as previews. Cloudflare documentation states that commits on the configured production branch trigger the build and deploy command; the default production branch is usually `main`, but can be changed in Worker Settings → Build → Branch control. Because merge may trigger production deployment and the user has not authorized deployment, **do not merge PR #1 yet**. Ask the user to confirm the production-branch setting and explicitly authorize the merge/deployment, or have them disable automatic production deployment first.
+4. Inspect the Cloudflare preview failure logs from the dashboard if the user can provide them. Do not claim preview or production deployment succeeded.
+5. Once the owner authorizes a safe merge path, verify current main/feature refs and PR diff again, then integrate PR #1 (do not create a duplicate PR). Verify main contents afterward.
+6. Do not run live SQL. After source review and owner approval, provide only the standalone migration 0049 for one-time application. Never rerun the previous one-file bundle.
+
+
+### Cloudflare deployment hold — 2026-11-29
+
+- GitHub PR #1's Cloudflare bot comment explicitly labels feature-branch builds as **Preview Deployments**. The preview build for commit `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` failed and did not produce a preview URL. The Cloudflare dashboard build log is the only place with details; GitHub connector cannot retrieve it.
+- Cloudflare Workers documentation states that pushes to the configured production branch run the production build/deploy command; branches not configured as production can run preview builds. The default production branch is usually `main`, but settings can change it.
+- Therefore merging PR #1 could trigger a production deployment. User requested integration into `main`, but has not authorized production deployment. Keep PR #1 draft/open and do not merge until the owner confirms the Cloudflare production branch setting and explicitly authorizes the merge/deployment or disables automatic production deployment.
+- PR #1 body was updated at head `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` with 149-file scope, migration 0049, CI status and deployment gate. PR remains draft and unmerged.
+- Latest GitHub Actions checks passed: typecheck, browser JS syntax, full Node suite (203 tests), and bundle parity (40 migrations, 0010–0049). Cloudflare Workers Builds preview failed; this is separate from GitHub Actions.
