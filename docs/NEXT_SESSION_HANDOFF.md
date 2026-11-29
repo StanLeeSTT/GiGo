@@ -27,19 +27,36 @@ The user is working from a Free ChatGPT account and regularly hits context-windo
 
 ## Exact next task
 
-The current active task is a read-only Supabase security review of four tables:
-- `jobs`
-- `approval_requests`
-- `notification_events`
-- `operation_schedules`
+The user explicitly asked to verify whether recent feature-branch work is present on `main` and integrate it if missing. The current integration path is the existing draft PR #1:
+- PR: https://github.com/StanLeeSTT/GiGo/pull/1
+- Base: `main`
+- Head: `feat/universal-collection-engine`
+- At the last review, the PR head was the latest feature commit and GitHub reported it mergeable, but CI was failing. Do not merge while CI is red.
 
-The user was already given a read-only SQL diagnostic to return:
-- column definitions from `information_schema.columns`
-- non-internal trigger definitions from `pg_trigger`
+The feature branch contains the substantial recent product work absent from `main`: Research Engine evidence/document workflows, Universal Collection Engine, migrations 0010–0049, one-file SQL bundle, Apify/Decodo quota enforcement, Whop read-only sales ledger, autonomy governance, outreach safeguards, new workspace modules, tests, CI and project handoff docs. The four commits unique to main at the first comparison were add/remove pairs for `tests/collection-apify.test.mjs` and `src/outreach/providers.ts`; inspect the current diff again because refs have moved since that comparison.
 
-**Wait for the user's results if they have not supplied them.** Do not ask them to repeat previous grants/RLS audits. After receiving results, inspect the corresponding API routes, worker handlers, SQL function definitions and source migrations. Only make a narrowly targeted change if a concrete privilege/policy gap is demonstrated. Preserve service-role worker operations and owner isolation.
+### Operations Centre security hardening (source committed, SQL unapplied)
 
-Do not rerun `supabase/GIGO_ONE_FILE_SETUP.sql`. The user reported it was successfully run in Supabase SQL Editor. SQL Editor execution does not necessarily update `supabase_migrations.schema_migrations`. Keep canonical migration files; do not delete them. Distinguish live Supabase facts reported by the user from GitHub source state.
+- Live Supabase diagnostic supplied by the owner confirmed RLS enabled on `jobs`, `approval_requests`, `notification_events`, and `operation_schedules`, with owner policies and authenticated CRUD grants. This allows direct same-owner table writes to bypass API-level restrictions.
+- Added `supabase/migrations/0049_operations_mutation_rpc_and_privileges.sql`. It creates `gigo_operations_mutate`, a SECURITY DEFINER RPC bound to `auth.uid()`; supports only bounded job creation/cancellation, schedule create/update with full resulting-row validation, approval create/one-way decision, and in-app notification creation.
+- Migration 0049 replaces owner ALL policies with owner SELECT-only policies, revokes direct authenticated writes, retains authenticated SELECT, and narrows service_role table grants to SELECT/INSERT/UPDATE.
+- `src/index.ts` routes protected Operations Centre POST/PATCH writes through the RPC and verifies the caller session for mutations. Operation event insertion remains on the existing owner-scoped authenticated path.
+- Added `tests/operations-security.test.mjs`.
+- Updated `scripts/build-supabase-bundle.mjs`, bundle parity test and `supabase/GIGO_ONE_FILE_SETUP.sql` through migration 0049.
+- The user already ran the prior one-file bundle through 0048. **Never ask them to rerun it.** Migration 0049 must be reviewed and applied separately once. It has not been applied or deployed.
+
+### CI status to verify
+
+At feature HEAD `fa887001946e42e60e5ad421497822f65c2d4d2e`, TypeScript typecheck passed, but the collection test failed because the embedded 0043 SQL block was stale; `db:bundle:check` failed for the same parity drift. The bundle was regenerated and 0049 added after that run. Fetch the latest branch HEAD and latest PR workflow runs; verify the new operations security test, full Node suite, browser syntax, typecheck and bundle parity. A Cloudflare Workers Builds check also reported failure; inspect if possible and do not assume a deployment succeeded.
+
+### Integration sequence
+
+1. Fetch current `main`, feature branch HEAD, PR #1 state, and compare refs again.
+2. Verify all latest CI checks are green and inspect any remaining failure logs.
+3. Review PR #1's current diff for unintended files/conflicts and ensure the latest main-only changes are preserved.
+4. Because the user explicitly requested integrating recent work into `main`, merge the existing PR #1 only after all checks are green and the diff is reviewed. Do not create a duplicate PR.
+5. Verify `main` contains the expected latest feature commit/files and update this handoff plus `memory.md`.
+6. Do not deploy, run SQL, configure secrets, activate providers, send outreach or perform financial actions.
 
 ## Current high-priority known boundaries
 
