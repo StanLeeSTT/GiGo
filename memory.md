@@ -1427,3 +1427,25 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 - Confirmed on `main` that `src/collection/registry.ts`, `supabase/migrations/0049_operations_mutation_rpc_and_privileges.sql`, `docs/GIGO_MASTER_PRODUCT_BLUEPRINT.md`, and `memory.md` are absent. The recent feature work is therefore not integrated into main.
 - PR #1 remains open/draft/unmerged, base main, head final feature HEAD; 149 changed files, 700 commits, 20,077 additions and 178 deletions. PR description updated to accurately document features, migration 0049, CI status and deployment gate.
 - Final GitHub Actions checks at the final branch head passed. Cloudflare preview for code commit 2378bbb failed with no preview URL. Do not merge until owner authorizes any production deployment risk and Cloudflare preview failure is investigated.
+
+
+## 2026-11-29 — Main-branch integration verification and deployment hold
+
+- User explicitly asked to verify that recent GiGo work is present on `main` and add it if absent.
+- Repository: `StanLeeSTT/GiGo`; branch reviewed: `feat/universal-collection-engine`.
+- Verified `main` HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
+- Verified feature HEAD before this documentation checkpoint: `68687001c826c24d418da2db16fc421a32efb2b3`.
+- Verified existing PR #1 is OPEN, DRAFT, base `main`, head `feat/universal-collection-engine`, mergeable=true, mergeable_state=`unstable`.
+- Branch comparison reports feature 702 commits ahead and 6 commits behind main; the feature PR comparison lists 149 changed files. Recent product capabilities and migrations 0010–0049 are not on main. In particular, migration 0049 exists on the feature branch and is absent from main.
+- The six main-only commits are primarily temporary add/remove pairs for a collection test, an outbound provider contract and migration 0049. Main's latest two commits added and then removed migration 0049; do not treat the temporary addition as a deployed or live migration.
+- Confirmed main `src/index.ts` does not call `gigo_operations_mutate`; feature branch does. Main has no migration 0049. Feature branch includes the matching RPC source and migration.
+- Latest CI at feature HEAD `68687001c826c24d418da2db16fc421a32efb2b3` is GREEN:
+  - GitHub Actions run 46242969689, `GiGo checks`, push: success; typecheck, `db:bundle:check`, full `npm test`.
+  - Run 46242969685, `TypeScript typecheck`, push: success; typecheck, browser JavaScript syntax, collection tests.
+  - PR runs 46242971834 (`GiGo checks`) and 46242971836 (`TypeScript typecheck`): both success.
+- PR #1 remains draft. Prior Cloudflare Workers Builds preview failed and no preview URL was produced; dashboard log not accessible through GitHub connector.
+- `wrangler.toml` on main identifies Worker `gigo-api`, production APP_ENV and the workers.dev production origin, but does not establish the Cloudflare Git build production-branch setting. Cloudflare Workers Builds may automatically deploy a push to the configured production branch (often `main`). This setting is not verified.
+- **Do not merge PR #1 or push to main yet.** The user asked to integrate features, but has not explicitly authorized a possible production deployment. Ask the owner to verify Cloudflare Dashboard → Workers & Pages → `gigo-api` → Settings → Builds → Branch control and explicitly authorize merge/deployment, or confirm automatic production deployment is disabled. Keep PR #1 open/draft.
+- Do not claim Cloudflare deployment success. Do not run live SQL or deploy manually. The prior SQL bundle through 0048 was already run by the user; never rerun it. Migration 0049 is source-only, requires separate review and owner-approved application.
+- Documentation updated: `docs/NEXT_SESSION_HANDOFF.md` now records the verified heads, green CI, branch comparison and Cloudflare merge gate. The new documentation commit will trigger CI again; verify the resulting head/checks before any future merge.
+- Next task: ask the owner to verify the Cloudflare production branch / automatic deployment setting and provide the preview failure log if possible. After explicit deployment authorization or confirmation automatic deployment is disabled, re-fetch refs and PR diff, merge existing PR #1, verify main, and update this file.
