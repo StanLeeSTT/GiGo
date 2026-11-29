@@ -972,7 +972,7 @@ async function handleOperationsResource(request: Request, env: Env, headers: Hea
   if (!["GET","POST","PATCH"].includes(method)) return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Method not allowed." } }, 405, headers);
   if (method === "PATCH" && (!id || !/^[0-9a-f-]{36}$/i.test(id))) return json({ error: { code: "INVALID_ID", message: "A valid record ID is required." } }, 400, headers);
   let ownerId: string | null = null;
-  if (method === "POST") {
+  if (method !== "GET") {
     try { ownerId = await verifiedUserId(token, env); }
     catch { return json({ error: { code: "AUTH_PROVIDER_UNAVAILABLE", message: "Could not verify your account." } }, 502, headers); }
     if (!ownerId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
@@ -992,9 +992,11 @@ async function handleOperationsResource(request: Request, env: Env, headers: Hea
   }
   let endpoint = "/rest/v1/" + resource + "?" + filters.toString();
   let body: JsonRecord | undefined;
+  let mutationInput: JsonRecord | undefined;
   if (method === "POST" || method === "PATCH") {
     const input = await readJson(request);
     if (!input) return json({ error: { code: "INVALID_BODY", message: "A valid JSON body is required." } }, 400, headers);
+    mutationInput = input;
     const allowed: Record<OperationsResource, string[]> = {
       jobs: ["job_type","input","run_after","idempotency_key"],
       operation_schedules: ["name","schedule_type","schedule_config","job_type","job_input","is_enabled","next_run_at"],
