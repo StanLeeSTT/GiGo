@@ -25,7 +25,7 @@ export async function dispatchCollectionBatch(
           "x-github-api-version": "2022-11-28",
           "user-agent": "GiGo-Collection-Dispatcher"
         },
-        body: JSON.stringify({ ref: "feat/universal-collection-engine" }),
+        body: JSON.stringify({ ref: "main" }),
         signal: AbortSignal.timeout(8000)
       }
     );
