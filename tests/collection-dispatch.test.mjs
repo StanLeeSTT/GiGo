@@ -9,7 +9,7 @@ test("collection dispatch is inert when its optional server token is absent", as
   assert.equal(calls, 0);
 });
 
-test("collection dispatch invokes only the fixed trusted workflow and feature ref", async () => {
+test("collection dispatch invokes only the fixed trusted workflow on main", async () => {
   let captured;
   const result = await dispatchCollectionBatch("test-token", async (url, init) => {
     captured = { url, init };
