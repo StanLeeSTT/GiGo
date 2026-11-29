@@ -1712,7 +1712,14 @@ export default {
         const connected = await providerResponse.json() as ConnectedCollectionProvider[];
         const candidates = planCollectionProviders(actor.requiredCapabilities, listCollectionProviders(), Array.isArray(connected) ? connected : []);
         const selected = candidates.find((candidate) => candidate.ready);
-        return json({ data: { actor: { key: actor.key, version: actor.version }, valid: true, required_capabilities: actor.requiredCapabilities, candidates, selected_provider: selected ?? null, can_execute: false, reason: selected ? "A healthy provider is available, but execution remains disabled until the durable collection worker is implemented." : "No connected healthy provider currently satisfies this actor's requirements." } }, 200, headers);
+        const dispatchConfigured = Boolean(env.GITHUB_COLLECTION_DISPATCH_TOKEN?.trim());
+        const canExecute = Boolean(selected && dispatchConfigured);
+        const reason = !selected
+          ? "No connected healthy provider currently satisfies this actor's requirements."
+          : dispatchConfigured
+            ? "A healthy provider and server-side GitHub dispatch credential are configured. Run creation will attempt to dispatch the trusted batch workflow; the actual dispatch result is reported separately."
+            : "A healthy provider is available, but automatic execution requires the optional server-only GITHUB_COLLECTION_DISPATCH_TOKEN Worker secret.";
+        return json({ data: { actor: { key: actor.key, version: actor.version }, valid: true, required_capabilities: actor.requiredCapabilities, candidates, selected_provider: selected ?? null, dispatch_configured: dispatchConfigured, can_execute: canExecute, reason } }, 200, headers);
       } catch {
         return json({ error: { code: "COLLECTION_PLAN_FAILED", message: "Could not build the collection plan." } }, 502, headers);
       }
