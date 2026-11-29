@@ -37,12 +37,14 @@ export async function runCollectionWorkerBatch(
     const actor = getCollectionActor(claim.actor_key, claim.actor_version);
     const adapter = getCollectionAdapter(claim.provider_key);
     if (!actor || !adapter) {
-      const outcome = await store.retry(claim.job_id, claim.lease_token, {
+      // These are deterministic configuration/catalogue errors, not transient
+      // network failures. Retrying five times cannot create a missing adapter.
+      const finished = await store.finish(claim.job_id, claim.lease_token, "failed", {
         code: !actor ? "UNKNOWN_ACTOR" : "ADAPTER_NOT_REGISTERED",
-        message: !actor ? "The claimed job references an unregistered actor version." : "No verified adapter is registered for the selected provider."
-      }, 900);
-      if (outcome === "retry_scheduled") result.retried++;
-      else if (outcome === "failed") result.failed++;
+        message: !actor ? "The claimed job references an unregistered actor version." : "No verified adapter is registered for the selected provider. Check runner credentials and provider support, then create a new run."
+      });
+      if (finished) result.failed++;
+      else result.retried++;
       continue;
     }
 
