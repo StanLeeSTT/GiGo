@@ -230,14 +230,12 @@ async function handleResource(request: Request, env: Env, headers: Headers, reso
     accept: "application/json",
   };
   let body: JsonRecord | undefined;
-  let mutationInput: JsonRecord | undefined;
   if (method === "GET") {
     endpoint += "&order=updated_at.desc&limit=100";
     if (resource === "tasks") endpoint = endpoint.replace("order=updated_at.desc", "order=created_at.desc");
   } else if (method === "POST" || method === "PATCH") {
     const input = await readJson(request);
     if (!input) return json({ error: { code: "INVALID_BODY", message: "A valid JSON body is required." } }, 400, headers);
-    mutationInput = input;
     const issue = validateResourceBody(resource, input, method === "PATCH");
     if (issue) return json({ error: { code: "INVALID_BODY", message: issue } }, 400, headers);
     body = { ...input };
