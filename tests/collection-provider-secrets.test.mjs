@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const batchWorkflow = readFileSync(new URL("../.github/workflows/collection-batch.yml", import.meta.url), "utf8");
 const healthWorkflow = readFileSync(new URL("../.github/workflows/collection-provider-health.yml", import.meta.url), "utf8");
 
-test("Apify and Decodo credentials are passed only to the trusted feature-branch batch runner", () => {
+test("Apify and Decodo credentials are passed only to the trusted batch runner", () => {
   assert.match(batchWorkflow, /workflow_dispatch:/);
   assert.ok(batchWorkflow.includes('schedule:'));
   assert.ok(batchWorkflow.includes('cron: "*/5 * * * *"'));
@@ -17,7 +17,9 @@ test("Apify and Decodo credentials are passed only to the trusted feature-branch
   assert.match(batchWorkflow, /node --experimental-strip-types scripts\/collection-batch-worker\.mjs/);
 });
 
-test("provider health workflow does not need or receive paid scraper credentials", () => {
+test("provider health workflow runs only on the reviewed feature or main branch and receives no paid scraper credentials", () => {
+  assert.ok(healthWorkflow.includes("github.ref == 'refs/heads/feat/universal-collection-engine' || github.ref == 'refs/heads/main'"));
+  assert.ok(healthWorkflow.includes("ref: ${{ github.ref }}"));
   assert.doesNotMatch(healthWorkflow, /APIFY_API_TOKEN|DECODO_API_KEY/);
 });
 
