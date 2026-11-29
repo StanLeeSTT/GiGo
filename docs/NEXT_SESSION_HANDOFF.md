@@ -26,37 +26,40 @@ The user is working from a Free ChatGPT account and regularly hits context-windo
 
 ## Exact next task
 
-The user explicitly asked to verify whether recent feature-branch work is present on `main` and integrate it if missing. The current integration path is the existing draft PR #1:
+The user explicitly asked to verify whether recent feature-branch work is present on `main` and integrate it if missing. **Verified: the recent work is not on `main`.** Keep using the existing PR #1; do not create a duplicate PR.
+
 - PR: https://github.com/StanLeeSTT/GiGo/pull/1
-- Base: `main`
-- Head: `feat/universal-collection-engine`
-- At the last review, the PR head was the latest feature commit and GitHub reported it mergeable, but CI was failing. Do not merge while CI is red.
+- Base: `main`; latest verified main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`
+- Head: `feat/universal-collection-engine`; latest verified feature HEAD: `68687001c826c24d418da2db16fc421a32efb2b3`
+- PR #1 is OPEN and DRAFT, reported mergeable=true, mergeable_state=`unstable`.
+- Branch comparison: feature is 702 commits ahead and 6 commits behind main; 149 files differ in the PR comparison.
+- The latest main-only commits are mostly temporary add/remove pairs for a test, provider contract and migration 0049. Main does not contain migration 0049. The feature branch does.
+- Feature branch includes the Research Engine evidence/document workflows, Universal Collection Engine, Apify/Decodo adapters and quota controls, Whop read-only sales ledger, autonomy governance, outreach safeguards, workspace modules, migrations 0010–0049, one-file SQL bundle, tests, CI and project handoff documents.
+- The feature README now explicitly warns the owner not to rerun the old SQL bundle through 0048; apply migration 0049 separately only after review.
 
-The feature branch contains the substantial recent product work absent from `main`: Research Engine evidence/document workflows, Universal Collection Engine, migrations 0010–0049, one-file SQL bundle, Apify/Decodo quota enforcement, Whop read-only sales ledger, autonomy governance, outreach safeguards, new workspace modules, tests, CI and project handoff docs. The four commits unique to main at the first comparison were add/remove pairs for `tests/collection-apify.test.mjs` and `src/outreach/providers.ts`; inspect the current diff again because refs have moved since that comparison.
+### Latest CI verification
 
-### Operations Centre security hardening (source committed, SQL unapplied)
+For exact feature HEAD `68687001c826c24d418da2db16fc421a32efb2b3`, all four GitHub Actions runs completed successfully:
+- `GiGo checks` push run 46242969689: success (typecheck, SQL bundle parity, full Node tests).
+- `TypeScript typecheck` push run 46242969685: success (typecheck, browser JavaScript syntax, collection tests).
+- `GiGo checks` pull-request run 46242971834: success.
+- `TypeScript typecheck` pull-request run 46242971836: success.
+The previous 0043 bundle drift and Operations test issue are corrected. GitHub Actions are green for this exact head. This does **not** establish Cloudflare deployment success.
 
-- Live Supabase diagnostic supplied by the owner confirmed RLS enabled on `jobs`, `approval_requests`, `notification_events`, and `operation_schedules`, with owner policies and authenticated CRUD grants. This allows direct same-owner table writes to bypass API-level restrictions.
-- Added `supabase/migrations/0049_operations_mutation_rpc_and_privileges.sql`. It creates `gigo_operations_mutate`, a SECURITY DEFINER RPC bound to `auth.uid()`; supports only bounded job creation/cancellation, schedule create/update with full resulting-row validation, approval create/one-way decision, and in-app notification creation.
-- Migration 0049 replaces owner ALL policies with owner SELECT-only policies, revokes direct authenticated writes, retains authenticated SELECT, and narrows service_role table grants to SELECT/INSERT/UPDATE.
-- `src/index.ts` routes protected Operations Centre POST/PATCH writes through the RPC and verifies the caller session for mutations. Operation event insertion remains on the existing owner-scoped authenticated path.
-- Added `tests/operations-security.test.mjs`.
-- Updated `scripts/build-supabase-bundle.mjs`, bundle parity test and `supabase/GIGO_ONE_FILE_SETUP.sql` through migration 0049.
-- The user already ran the prior one-file bundle through 0048. **Never ask them to rerun it.** Migration 0049 must be reviewed and applied separately once. It has not been applied or deployed.
+### Deployment gate — do not merge yet
 
-### CI status to verify
+- The PR is still draft. Its feature-branch Cloudflare Workers Build was previously reported as a failed Preview Deployment with no preview URL; the detailed build log is available only in the Cloudflare dashboard.
+- Cloudflare Workers Builds can deploy automatically when the configured production branch receives a push. The default is commonly `main`, but the repository's actual production branch setting has not been verified.
+- Merging PR #1 could therefore trigger a production deployment. The user has not explicitly authorized that deployment. **Do not merge, push to main, or change production-branch settings until the user confirms the Cloudflare production branch and explicitly authorizes the merge/deployment, or confirms automatic deployment has been disabled.**
+- Keep PR #1 open and draft while waiting. Do not force-push, rebase destructively, or bypass checks.
 
-At feature HEAD `fa887001946e42e60e5ad421497822f65c2d4d2e`, TypeScript typecheck passed, but the collection test failed because the embedded 0043 SQL block was stale; `db:bundle:check` failed for the same parity drift. The bundle was regenerated and 0049 added after that run. Fetch the latest branch HEAD and latest PR workflow runs; verify the new operations security test, full Node suite, browser syntax, typecheck and bundle parity. A Cloudflare Workers Builds check also reported failure; inspect if possible and do not assume a deployment succeeded.
+### Next steps
 
-### Integration sequence
-
-1. Fetch current `main`, feature branch HEAD, PR #1 state, and compare refs again.
-2. Verify all latest CI checks are green and inspect any remaining failure logs.
-3. Review PR #1's current diff for unintended files/conflicts and ensure the latest main-only changes are preserved.
-4. PR #1 body is updated; keep it open and draft. GitHub Actions are green (typecheck, browser syntax, full Node suite and bundle parity), but the Cloudflare Workers Builds preview for head `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` failed and produced no preview URL. Inspect the Cloudflare dashboard log if the owner can provide it.
-5. Cloudflare's Workers Builds docs say pushes to the configured production branch trigger build/deploy; `main` is usually the default production branch but can be changed. A merge may deploy. The user has not authorized deployment. Do not merge PR #1 until the owner confirms the production-branch setting and explicitly authorizes the merge/deployment or disables automatic production deployment.
-6. Once authorized, re-fetch main/feature refs and PR diff, then merge the existing PR #1 (no duplicate PR) and verify main contains the latest files. Update memory and handoff.
-7. Do not run live SQL, configure secrets, activate providers, send outreach or perform financial actions. The owner already applied the old one-file bundle through 0048; apply only standalone migration 0049 after review, never rerun the updated bundle.
+1. Ask the owner to check Cloudflare Dashboard → Workers & Pages → `gigo-api` → Settings → Builds → Branch control and report the configured production branch / whether automatic deployment is enabled. Also request the failed Preview Deployment build log if available.
+2. If production deployment is enabled on `main`, obtain explicit authorization before merging; alternatively the owner may disable automatic deployment first.
+3. Once authorized, re-fetch both refs, PR state and diff; preserve any main-only changes, then merge existing PR #1 and verify `main` contains the latest feature files.
+4. Update `memory.md` and this handoff after integration.
+5. Do not deploy manually, run live SQL, configure secrets, activate providers, send outreach or perform financial actions without explicit authorization. The old one-file SQL bundle was already run through 0048; never rerun it. Migration 0049 remains source-only and requires separate owner-approved application.
 
 ## Current high-priority known boundaries
 
