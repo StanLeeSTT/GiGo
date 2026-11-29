@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const migration = await readFile(new URL("../supabase/migrations/0015_collection_provider_health.sql", import.meta.url), "utf8");
+const externalMigration = await readFile(new URL("../supabase/migrations/0050_external_collection_provider_health.sql", import.meta.url), "utf8");
 const store = await readFile(new URL("../src/collection/store.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../scripts/collection-batch-worker.mjs", import.meta.url), "utf8");
 test("health RPCs are service-role only and require fixed check version", () => {
@@ -22,4 +23,14 @@ test("health mode is a separate zero-claim operation", () => {
   assert.match(worker, /jobs_claimed: 0/);
   assert.match(worker, /safeHttpsGet\("https:\/\/example\.com\/robots\.txt"/);
   assert.match(worker, /egress_probe: "passed"/);
+});
+
+
+test("external provider health promotion is restricted to the exact Apify and Decodo configurations", () => {
+  assert.match(externalMigration, /p_check_version = 'apify-web-scraper-v1'/);
+  assert.match(externalMigration, /p_check_version = 'decodo-web-data-api-v1'/);
+  assert.match(externalMigration, /credential_ref":"APIFY_API_TOKEN"/);
+  assert.match(externalMigration, /credential_ref":"DECODO_API_KEY"/);
+  assert.match(externalMigration, /revoke all on function public\.gigo_set_collection_provider_health\(uuid, text\) from public, anon, authenticated/i);
+  assert.match(externalMigration, /grant execute on function public\.gigo_set_collection_provider_health\(uuid, text\) to service_role/i);
 });
