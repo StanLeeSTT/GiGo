@@ -27,7 +27,14 @@ function metadata(html: string, url: string) {
   const description = html.match(/<meta\b[^>]*(?:name|property)=["'](?:description|og:description)["'][^>]*content=["']([^"']*)["']/i)?.[1] ?? null;
   const canonical = html.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1] ?? null;
   let canonicalUrl: string | null = null;
-  if (canonical) { try { canonicalUrl = new URL(canonical, url).toString(); } catch {} }
+  if (canonical) {
+    try {
+      const candidate = new URL(canonical, url).toString();
+      canonicalUrl = safePublicHttpsUrl(candidate).toString();
+    } catch {
+      // Canonical metadata is untrusted page content; retain no unsafe URL.
+    }
+  }
   return { title, description, canonical_url: canonicalUrl };
 }
 
@@ -75,7 +82,12 @@ export function createDecodoAdapter(apiKey: string, fetcher: typeof fetch = fetc
           await context.reportProgress({ pages, items, requests, checkpoint: { completed_urls: [...completed], pages, requests, blocked } });
           continue;
         }
-        const finalUrl = typeof first.url === "string" ? first.url : url.toString();
+        // Provider response fields and page metadata are untrusted. A proxy
+        // result must never inject a non-HTTPS/private URL into provenance.
+        let finalUrl = url.toString();
+        if (typeof first.url === "string") {
+          try { finalUrl = safePublicHttpsUrl(first.url).toString(); } catch { /* Keep the validated submitted URL. */ }
+        }
         const content = plainText(html);
         const info = metadata(html, finalUrl);
         const itemKey = await hashUrl(finalUrl);
