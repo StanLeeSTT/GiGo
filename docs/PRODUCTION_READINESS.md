@@ -17,7 +17,7 @@ This checklist separates committed source code from a working deployment. Comple
 
 ## 2. Reconcile the Supabase migration history
 
-There are 48 ordered migration files, from `0001_initial_schema.sql` through `0048_collection_provider_quota_ledger.sql`. The repository files are source-of-truth proposals, not proof of database state.
+There are 49 ordered migration files, from `0001_initial_schema.sql` through `0049_operations_mutation_rpc_and_privileges.sql`. The repository files are source-of-truth proposals, not proof of database state.
 
 1. Open the intended GiGo Supabase project and inspect its migration history.
 2. If using Supabase CLI history, inspect `supabase_migrations.schema_migrations` (if present) and compare each version against the filenames in `supabase/migrations/`.
@@ -36,6 +36,7 @@ Later migration groups include:
 - 0046: Decodo Web Data API provider controls.
 - 0047: Server-only Whop read-only sales event ledger.
 - 0048: Durable monthly Apify and Decodo quota policies, usage reservations and Apify run charge caps.
+- 0049: Operations Centre mutation RPC and privilege hardening for jobs, approvals, notifications and schedules.
 
 Do not disable RLS to make an API request work. Fix the owner-scoped policy or RPC boundary.
 
@@ -53,8 +54,9 @@ Required Worker variables/secrets:
 | `OWNER_EMAIL` | Variable | Exact owner email allowed to create the single owner account |
 | `ALLOWED_ORIGINS` | Variable | Exact deployed GiGo frontend origin(s) |
 | `AI_PROVIDER_POOL` | Secret, optional | JSON array of approved free-only model providers |
+| `GITHUB_COLLECTION_DISPATCH_TOKEN` | Secret, optional | Fine-grained GitHub token scoped only to `StanLeeSTT/GiGo` with Actions: write; dispatches the fixed collection workflow from the Worker. Never expose it to the browser or runner logs. |
 
-Optional AI secrets: `NVIDIA_NIM_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`. Optional collection secrets: `DECODO_API_KEY` and `APIFY_API_TOKEN` must be configured as GitHub Actions repository secrets; `.github/workflows/collection-batch.yml` passes them only to the trusted feature-branch runner. They are not Cloudflare Worker or browser secrets. Do not add these tokens to Cloudflare frontend variables, Supabase rows or browser storage. Both paid-provider adapters fail closed unless migration 0048 is applied and the owner has enabled a monthly quota policy; Apify also requires a per-run USD cap. Optional Maxun settings remain scaffolding and must not be enabled without a deployed, reviewed service.
+Optional AI secrets: `NVIDIA_NIM_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`. Optional collection secrets: `DECODO_API_KEY` and `APIFY_API_TOKEN` must be configured as GitHub Actions repository secrets; `.github/workflows/collection-batch.yml` passes them only to the trusted runner. `GITHUB_COLLECTION_DISPATCH_TOKEN` is a separate optional Cloudflare Worker secret used only to dispatch that workflow; it must never be added to the GitHub runner environment. They are not Cloudflare Worker or browser secrets. Do not add these tokens to Cloudflare frontend variables, Supabase rows or browser storage. Both paid-provider adapters fail closed unless migration 0048 is applied and the owner has enabled a monthly quota policy; Apify also requires a per-run USD cap. Optional Maxun settings remain scaffolding and must not be enabled without a deployed, reviewed service.
 
 Use Cloudflare Dashboard or `wrangler secret put NAME`. Keep secrets out of `wrangler.toml`, `.env.example`, frontend files and GitHub source. Check `docs/PROVIDER_CONFIGURATION_CHECKLIST.md` before adding models. Only free-tier entries explicitly enabled by the owner may be used; never use key rotation to bypass quotas.
 
@@ -103,7 +105,7 @@ Confirm each record is owner-scoped, persists after refresh, and cannot be acces
 
 ## 7. Universal Collection Engine
 
-The manual GitHub Actions batch workflow registers the reviewed `gigo_safe_http_batch` adapter. It uses DNS A-record resolution and pins the selected public IPv4 address, rejects non-public IPv4 ranges, validates each redirect, checks robots policy, caps response bytes, request time, redirects, pages and batch size, and persists progress through lease-protected RPCs.
+The GitHub Actions batch workflow registers the reviewed `gigo_safe_http_batch` adapter. The Research workspace now provides owner-facing provider registration, run planning/creation, status refresh, cancellation and collected-item inspection. When `GITHUB_COLLECTION_DISPATCH_TOKEN` is configured, run creation attempts to dispatch the fixed workflow immediately. A five-minute scheduled recovery run is also defined for `main` after the workflow is integrated there. Until then, a queued run can be started manually from Actions. It uses DNS A-record resolution and pins the selected public IPv4 address, rejects non-public IPv4 ranges, validates each redirect, checks robots policy, caps response bytes, request time, redirects, pages and batch size, and persists progress through lease-protected RPCs.
 
 Before using it:
 
@@ -184,3 +186,14 @@ Whop checkout and partner payouts remain outside GiGo. Do not request payout, wi
 Apify and Decodo adapters are registered by the trusted batch worker only when their respective server-side tokens are configured. Migration `0048_collection_provider_quota_ledger.sql` adds owner-controlled monthly request policies and an atomic reservation RPC bound to the active job lease. Both policies are disabled by default. Decodo reserves one request before each scrape call. Apify reserves one Actor run and passes the configured per-run `maxTotalChargeUsd` and `maxItems` limits to Apify. The owner can review and set both policies in Settings → Collection provider quotas after migration 0048 is applied. Both are disabled by default. The UI only configures request ceilings; it does not add API credentials, mark a provider healthy or activate a runner. Check each provider account's actual free allowance and cost settings before enabling.
 
 The owner-authenticated API `GET/POST /api/v1/collection/quotas` reads and saves these policies under Supabase owner RLS. Migrations 0047-0048 are included in `supabase/GIGO_ONE_FILE_SETUP.sql`; canonical migration files remain the source of truth. Run `npm run db:bundle` after every migration and `npm run db:bundle:check` to verify exact parity. Applying the SQL and configuring Whop/Apify/Decodo are owner-side actions and have not been performed by this code change.
+
+
+## Collection workflow dispatch — feature branch implementation
+
+The Research workspace now includes a bounded public-page collection panel. It can register the built-in safe provider, display healthy supported providers, validate 1–10 HTTPS URLs, ask the server to plan the provider, create a durable run/dataset/job, inspect run counters and view stored metadata, and request cooperative cancellation.
+
+The run API attempts to dispatch only the fixed workflow StanLeeSTT/GiGo/.github/workflows/collection-batch.yml on feat/universal-collection-engine. The optional Cloudflare Worker secret is GITHUB_COLLECTION_DISPATCH_TOKEN. Use a fine-grained personal access token scoped to this repository with Actions: write; do not grant Contents: write or other repository permissions. The token is never sent to the browser, passed to the runner, logged or returned by the API. The workflow remains constrained to the feature branch for manual dispatch and main for scheduled recovery.
+
+**Important integration dependency:** GitHub's workflow-dispatch API requires the workflow file to exist on the repository's default branch. The default branch is currently main, and this feature workflow is not yet integrated there. Therefore automatic dispatch may return failed until the reviewed PR is merged. The API leaves the durable run queued and reports the dispatch result honestly; it never claims execution merely because a queue row was created. The workflow also defines a five-minute scheduled recovery on main after integration. No live token has been configured and no collection run has been started by this source change.
+
+The current worker executes one bounded job per batch. The database lease/claim RPCs prevent duplicate claims; the scheduled recovery is a backstop for missed dispatches and retryable jobs. Paid Apify/Decodo requests remain disabled unless the owner separately configures their GitHub runner secrets and enables the database monthly quota policy and (for Apify) per-run USD cap.
