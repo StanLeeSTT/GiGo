@@ -5,8 +5,8 @@
 **Last updated:** 2026-11-29  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest handover/scope commits:** `f6b93532fc7ad722a698194bca0092a858debb82` (memory refresh), `37e775a5eb619ce758ec303271d3a1042c4ffb0b` (Decode candidate restored to blueprint)  
-**Main branch:** do not merge into it unless explicitly requested.
+**Latest verified task commits:** `c4d8060cf06d8036ad8e9c75826862eaaf9d5864` (operations security test assertion correction); see the chronological update below.  
+**Main branch:** integration is tracked by existing draft PR #1 to `main`; the user explicitly requested that recent feature work be integrated. Merge only after a reviewed diff and green CI; never treat merge as deployment.
 
 ---
 
@@ -1352,4 +1352,58 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 - New-session rule: fetch the current branch HEAD and verify repository files before acting. Never assume the previous chat's context is available, never restart completed work, and never treat committed code as proof of live Supabase/deployment/provider state.
 - Commit adding the handoff: `131183cc21ee4bf0e64ef833c33e8d88c018e036`.
 - This is documentation only. No application code, SQL, Supabase state, secrets, provider activation, deployment, outreach or financial action changed.
-- Next task remains the read-only columns/triggers diagnostic for `jobs`, `approval_requests`, `notification_events` and `operation_schedules`; await the user's output if not yet supplied.
+- Superseded by the 2026-11-29 Operations Centre security and main-branch integration update below.
+
+## Operations Centre security review, branch integration and CI recovery — 2026-11-29
+
+### Branch/main verification
+
+- Repository: `StanLeeSTT/GiGo`; active work remains on `feat/universal-collection-engine`.
+- Latest verified feature HEAD at this checkpoint: `c4d8060cf06d8036ad8e9c75826862eaaf9d5864`.
+- `main` is still missing the substantial recent feature-branch implementation. The latest comparison reported feature branch 697 commits ahead and 6 behind, with merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- The recent work absent from `main` includes the Universal Collection Engine, Research evidence/document workflows, migrations 0010–0049, SQL bundle, Apify/Decodo quota ledger, Whop read-only sales ledger, autonomy governance, outreach safeguards, newer workspace modules, tests, CI workflows, README/product blueprint and handoff docs.
+- The six main-only commits include add/remove pairs for `tests/collection-apify.test.mjs` and `src/outreach/providers.ts`, plus two temporary add/remove commits from a migration-placement correction. The final feature tree has the current versions of both product files; verify the exact merge diff again before integration.
+- Main HEAD at the latest comparison: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`. Feature HEAD: `c4d8060cf06d8036ad8e9c75826862eaaf9d5864`.
+- Existing PR #1 is the correct integration path: https://github.com/StanLeeSTT/GiGo/pull/1. It is open, draft, base `main`, head `feat/universal-collection-engine`, mergeable reported true but mergeable_state `unstable`. Do not create a duplicate PR.
+- The user explicitly requested that recent work be added to `main`. Merge PR #1 only after current CI is green and its full diff is reviewed. Do not deploy.
+
+### Live Supabase Operations Centre audit (owner supplied)
+
+- The user supplied successful live diagnostics for `jobs`, `approval_requests`, `notification_events`, and `operation_schedules`.
+- All four have RLS enabled, owner policies and automatic `set_updated_at()` triggers.
+- Authenticated had SELECT, INSERT, UPDATE and DELETE table grants on all four, and the owner ALL policies permitted same-owner direct writes. This meant a caller could bypass API-only restrictions such as one-way approval decisions, restricted job cancellation and schedule PATCH validation. This was a same-owner integrity/authorization gap, not evidence of cross-user access.
+- service_role had broad table grants including TRUNCATE, TRIGGER and REFERENCES; worker needs only read/insert/update on these four tables based on source inspection. Worker uses SECURITY DEFINER scheduler/claim RPCs and direct service REST reads/writes; no DELETE use was found in the reviewed worker path.
+
+### Security implementation committed on feature branch
+
+- Added `supabase/migrations/0049_operations_mutation_rpc_and_privileges.sql`.
+- It creates `public.gigo_operations_mutate(text,text,uuid,jsonb)`, SECURITY DEFINER with empty search_path, deriving owner from `auth.uid()`.
+- Supported mutations are restricted to: create job; cancel eligible pending/paused/waiting jobs; create/update schedules with validation of the complete resulting schedule (job-type allowlist, interval bounds, HH:MM, weekly day, IANA timezone, JSON object shapes); create approval; one-way approve/reject of pending non-expired approval; create in-app notification with same-owner linked job/approval checks.
+- It drops the permissive owner ALL policies on the four tables and replaces them with owner SELECT-only policies. Authenticated retains SELECT only; authenticated mutations use the narrow RPC. Service_role receives SELECT, INSERT and UPDATE only; no DELETE/TRUNCATE/TRIGGER/REFERENCES.
+- Updated `src/index.ts`: Operations Centre POST/PATCH routes verify the signed-in user for every mutation and route the four protected resources through the RPC. `operation_events` remains on its existing owner-scoped authenticated insert path. GET remains on the authenticated/RLS path.
+- Added `tests/operations-security.test.mjs` to assert route/RPC wiring, owner checks, grants, one-way transitions and full schedule validation.
+- Updated `scripts/build-supabase-bundle.mjs` and `tests/supabase-one-file-bundle.test.mjs` to canonical migration range 0010–0049.
+- Updated `supabase/GIGO_ONE_FILE_SETUP.sql`: repaired the stale embedded 0043 section and added the exact 0049 migration block. Parity was checked in the editing script (40 blocks; 0043 and 0049 exact).
+- Updated `README.md` and `docs/NEXT_SESSION_HANDOFF.md` to state the new migration range and correct application instructions.
+- All these source changes are on `feat/universal-collection-engine`; no live SQL was executed, no deployment occurred, and no production permission changed.
+
+### SQL application warning
+
+- The user already reported running the previous one-file bundle through migration 0048 successfully. **Never tell the user to rerun the updated bundle.**
+- Migration 0049 is new, committed source only, not yet applied to Supabase. After review and green CI, provide only `supabase/migrations/0049_operations_mutation_rpc_and_privileges.sql` for one-time application. Verify live grants/RLS/function privileges after the user runs it.
+- Do not alter the live database from this chat.
+
+### CI investigation and latest status
+
+- At earlier feature HEAD `fa887001946e42e60e5ad421497822f65c2d4d2e`, typecheck passed but full tests failed because embedded migration 0043 differed from canonical source; `db:bundle:check` failed for the same stale bundle. This was corrected by syncing 0043 and adding 0049.
+- After adding the security tests, typecheck passed and bundle parity passed, but one new test failed because the SQL comment wrapped “Every update validates the complete resulting row” across two lines. All other 202 tests passed.
+- Corrected the test regex in commit `c4d8060cf06d8036ad8e9c75826862eaaf9d5864`.
+- CI for `c4d8060cf06d8036ad8e9c75826862eaaf9d5864` was queued at last check. Re-fetch its check-runs and workflow logs. Previous Cloudflare Workers Builds status was still in progress; do not infer deployment from it.
+- Latest known relevant files: `src/index.ts`, `supabase/migrations/0049_operations_mutation_rpc_and_privileges.sql`, `supabase/GIGO_ONE_FILE_SETUP.sql`, `scripts/build-supabase-bundle.mjs`, `tests/operations-security.test.mjs`, `tests/supabase-one-file-bundle.test.mjs`, `README.md`, `docs/NEXT_SESSION_HANDOFF.md`.
+
+### Next concrete tasks
+
+1. Fetch current feature/main HEADs and PR #1 again; check CI on the latest feature head. Fix any remaining test or SQL issues and keep memory/handoff current.
+2. Once typecheck, browser syntax, full tests and bundle parity are green, inspect the latest PR #1 diff and main-only commits. Update the PR description to include migration 0049 and the live-SQL warning.
+3. The user explicitly requested integration into main: mark PR #1 ready and merge it only after the green checks and diff review. Verify main contains the current code, migrations 0010–0049, tests, bundle and docs.
+4. Do not deploy. Then provide the user the standalone migration 0049 instructions; never rerun the previous one-file bundle.
