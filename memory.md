@@ -1359,7 +1359,7 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 ### Branch/main verification
 
 - Repository: `StanLeeSTT/GiGo`; active work remains on `feat/universal-collection-engine`.
-- Latest verified feature HEAD at this checkpoint: `c4d8060cf06d8036ad8e9c75826862eaaf9d5864`.
+- Latest feature HEAD at this checkpoint: `68687001c826c24d418da2db16fc421a32efb2b3`. Last code-affecting commit: `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3`; later commits updated only memory/handoff docs.
 - `main` is still missing the substantial recent feature-branch implementation. The latest comparison reported feature branch 697 commits ahead and 6 behind, with merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
 - The recent work absent from `main` includes the Universal Collection Engine, Research evidence/document workflows, migrations 0010–0049, SQL bundle, Apify/Decodo quota ledger, Whop read-only sales ledger, autonomy governance, outreach safeguards, newer workspace modules, tests, CI workflows, README/product blueprint and handoff docs.
 - The six main-only commits include add/remove pairs for `tests/collection-apify.test.mjs` and `src/outreach/providers.ts`, plus two temporary add/remove commits from a migration-placement correction. The final feature tree has the current versions of both product files; verify the exact merge diff again before integration.
@@ -1398,7 +1398,7 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 - At earlier feature HEAD `fa887001946e42e60e5ad421497822f65c2d4d2e`, typecheck passed but full tests failed because embedded migration 0043 differed from canonical source; `db:bundle:check` failed for the same stale bundle. This was corrected by syncing 0043 and adding 0049.
 - After adding the security tests, typecheck passed and bundle parity passed, but one new test failed because the SQL comment wrapped “Every update validates the complete resulting row” across two lines. All other 202 tests passed.
 - Corrected the test regex in commit `c4d8060cf06d8036ad8e9c75826862eaaf9d5864`.
-- CI for `c4d8060cf06d8036ad8e9c75826862eaaf9d5864` was queued at last check. Re-fetch its check-runs and workflow logs. Previous Cloudflare Workers Builds status was still in progress; do not infer deployment from it.
+- Final feature-head GitHub Actions checks completed successfully: TypeScript typecheck, browser JavaScript syntax, full Node test suite and SQL bundle parity. Runs: `46242971836`, `46242971834`, `46242969689`, `46242969685`. The preview build for code commit `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` failed; inspect Cloudflare dashboard logs.
 - Latest known relevant files: `src/index.ts`, `supabase/migrations/0049_operations_mutation_rpc_and_privileges.sql`, `supabase/GIGO_ONE_FILE_SETUP.sql`, `scripts/build-supabase-bundle.mjs`, `tests/operations-security.test.mjs`, `tests/supabase-one-file-bundle.test.mjs`, `README.md`, `docs/NEXT_SESSION_HANDOFF.md`.
 
 ### Next concrete tasks
@@ -1418,3 +1418,12 @@ The owner explicitly asked that Decode remain among the scraping/collection tool
 - Therefore merging PR #1 could trigger a production deployment. User requested integration into `main`, but has not authorized production deployment. Keep PR #1 draft/open and do not merge until the owner confirms the Cloudflare production branch setting and explicitly authorizes the merge/deployment or disables automatic production deployment.
 - PR #1 body was updated at head `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3` with 149-file scope, migration 0049, CI status and deployment gate. PR remains draft and unmerged.
 - Latest GitHub Actions checks passed: typecheck, browser JS syntax, full Node suite (203 tests), and bundle parity (40 migrations, 0010–0049). Cloudflare Workers Builds preview failed; this is separate from GitHub Actions.
+
+
+### Final branch verification — 2026-11-29
+
+- Final feature branch HEAD after docs-only handoff updates: `68687001c826c24d418da2db16fc421a32efb2b3`. Last code-affecting commit: `2378bbb8dd3162badcf39b1bb43ccb4dca98ecd3`.
+- Final branch comparison: feature is 702 commits ahead and 6 behind `main`; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`. Main HEAD remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
+- Confirmed on `main` that `src/collection/registry.ts`, `supabase/migrations/0049_operations_mutation_rpc_and_privileges.sql`, `docs/GIGO_MASTER_PRODUCT_BLUEPRINT.md`, and `memory.md` are absent. The recent feature work is therefore not integrated into main.
+- PR #1 remains open/draft/unmerged, base main, head final feature HEAD; 149 changed files, 700 commits, 20,077 additions and 178 deletions. PR description updated to accurately document features, migration 0049, CI status and deployment gate.
+- Final GitHub Actions checks at the final branch head passed. Cloudflare preview for code commit 2378bbb failed with no preview URL. Do not merge until owner authorizes any production deployment risk and Cloudflare preview failure is investigated.
