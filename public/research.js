@@ -199,7 +199,7 @@ const collectionProviderNote=document.querySelector("#collection-provider-note")
 const collectionRunList=document.querySelector("#collection-run-list");
 const collectionItemList=document.querySelector("#collection-item-list");
 const collectionForm=document.querySelector("#collection-form");
-const registerSafeCollector=document.querySelector("#register-safe-collector");
+const collectionProviderRegistration=document.querySelector("#collection-provider-registration");
 let collectionRuns=[];
 let selectedCollectionRunId=null;
 const supportedBatchProviders=new Set(["gigo_safe_http_batch","apify","decodo"]);
@@ -210,17 +210,17 @@ function collectionCounters(run){
 async function loadCollectionProviders(){
  const providers=await api.request("/api/v1/collection/providers");
  const rows=Array.isArray(providers)?providers:[];
- const safeProvider=rows.find(row=>row.provider_key==="gigo_safe_http_batch");
  const ready=rows.filter(row=>supportedBatchProviders.has(row.provider_key)&&row.status==="healthy"&&Array.isArray(row.capabilities)&&row.capabilities.includes("web_fetch"));
  collectionProvider.innerHTML=ready.length?ready.map(row=>'<option value="'+esc(row.provider_key)+'">'+esc(row.display_name||row.provider_key)+' · healthy</option>').join(""):'<option value="">No verified provider is ready</option>';
  collectionProvider.disabled=ready.length===0;
- registerSafeCollector.hidden=Boolean(safeProvider);
- if(safeProvider?.status==="healthy"){
-  collectionProviderNote.textContent="GiGo Safe HTTP is healthy. The owner-approved batch runner can collect public page metadata.";
- }else if(safeProvider){
-  collectionProviderNote.textContent="The safe provider is registered but not healthy yet. Run the manual “GiGo safe collection provider health check” workflow in GitHub Actions after configuring the repository database secrets.";
+ collectionProviderRegistration?.querySelectorAll("[data-register-collection-provider]").forEach(button=>{
+  button.hidden=rows.some(row=>row.provider_key===button.dataset.registerCollectionProvider);
+ });
+ if(!rows.length){
+  collectionProviderNote.textContent="Register one or more providers. Registration stores no API keys. Add any required GitHub Actions secrets, enable the provider's monthly quota in Settings, then run the manual health check.";
  }else{
-  collectionProviderNote.textContent="Register the built-in public HTTPS collector, then run its GitHub Actions health check. Registration alone does not activate collection.";
+  const status=rows.filter(row=>supportedBatchProviders.has(row.provider_key)).map(row=>(row.display_name||row.provider_key)+": "+row.status).join(" · ");
+  collectionProviderNote.textContent=status+". Only healthy providers appear in the run selector. Apify/Decodo require their GitHub Actions secret and an enabled monthly quota; the Decodo credential check uses one API request.";
  }
 }
 async function loadCollectionItems(runId){
@@ -257,13 +257,16 @@ collectionRunList?.addEventListener("click",async event=>{
   await loadCollectionRuns();
  }catch(error){collectionStatus.textContent=error.message||"Could not cancel the collection run.";cancel.disabled=false;}
 });
-registerSafeCollector?.addEventListener("click",async()=>{
- registerSafeCollector.disabled=true;collectionStatus.textContent="Registering the built-in safe collector…";
+collectionProviderRegistration?.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-register-collection-provider]");
+ if(!button)return;
+ const providerKey=button.dataset.registerCollectionProvider;
+ button.disabled=true;collectionStatus.textContent="Registering "+providerKey+" without storing credentials…";
  try{
-  const result=await api.request("/api/v1/collection/providers/register",{method:"POST",body:JSON.stringify({provider_key:"gigo_safe_http_batch"})});
-  collectionStatus.textContent=result?.next_step||"Provider registered. Run the separate health check before use.";
+  const result=await api.request("/api/v1/collection/providers/register",{method:"POST",body:JSON.stringify({provider_key:providerKey})});
+  collectionStatus.textContent=result?.data?.next_step||"Provider registered. Complete the separate health check before use.";
   await loadCollectionProviders();
- }catch(error){collectionStatus.textContent=error.message||"Could not register the safe collector.";registerSafeCollector.disabled=false;}
+ }catch(error){collectionStatus.textContent=error.message||"Could not register the provider.";button.disabled=false;}
 });
 collectionForm?.addEventListener("submit",async event=>{
  event.preventDefault();
