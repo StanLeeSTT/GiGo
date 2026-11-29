@@ -102,3 +102,19 @@ test("worker store preserves cooperative cancellation heartbeat outcomes", async
   assert.equal(await store.heartbeat("job-1", "lease-1"), "cancel_requested");
   assert.equal(await store.heartbeat("job-1", "lease-1"), "lease_lost");
 });
+
+
+test("worker store promotes only the fixed supported provider health versions", async () => {
+  const calls = [];
+  const store = createCollectionWorkerStore({
+    supabaseUrl: "https://project.supabase.co",
+    serviceKey: "sb_secret_example",
+    fetcher: async (url, init) => { calls.push({ url, init }); return new Response("true", { status: 200 }); }
+  });
+  assert.equal(await store.promoteProviderHealth("provider-1", "apify-web-scraper-v1"), true);
+  assert.equal(await store.promoteProviderHealth("provider-2", "decodo-web-data-api-v1"), true);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map(call => JSON.parse(call.init.body).p_check_version), ["apify-web-scraper-v1", "decodo-web-data-api-v1"]);
+  assert.equal(calls.every(call => call.url.endsWith("/gigo_set_collection_provider_health")), true);
+  await assert.rejects(() => store.promoteProviderHealth("provider-3", "unknown-v1"), /unsupported/i);
+});
