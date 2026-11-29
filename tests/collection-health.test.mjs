@@ -13,7 +13,7 @@ test("health RPCs are service-role only and require fixed check version", () => 
 });
 test("store exposes health verification and provider promotion", () => {
   assert.match(store, /healthCheck\(\): Promise<string>/);
-  assert.match(store, /promoteSafeHttpProvider\(providerId: string\): Promise<boolean>/);
+  assert.match(store, /promoteProviderHealth\(providerId: string\): Promise<boolean>/);
   assert.match(store, /gigo_set_collection_provider_health/);
 });
 test("health mode is a separate zero-claim operation", () => {
