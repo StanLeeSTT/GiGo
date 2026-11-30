@@ -488,3 +488,22 @@ The run endpoint attempts an immediate dispatch to the fixed GitHub Actions work
 The batch workflow also defines a five-minute scheduled recovery path on main once it is integrated there. The default branch is currently main; GitHub requires the workflow file to exist on the default branch for REST workflow dispatch. Since this feature workflow is not yet on main, the immediate-dispatch path may fail until integration. This is a documented integration prerequisite, not a live activation. No GitHub token, provider secret or new SQL migration was configured/applied by this change.
 
 This UI currently supports the reviewed public_page_metadata actor only. It is not a general social scraper. Platform-specific connectors remain dependent on official API permissions, tokens, provider quotas and policy review.
+
+
+## External provider request safeguards (2026-11-30)
+
+The Apify and Decodo batch adapters now apply additional controls before and during provider calls:
+
+- Every submitted page URL is checked against `robots.txt` using GiGo's pinned, public-IPv4 HTTPS client before the URL is forwarded to the external provider. A disallowed URL is checkpointed and is not sent to Apify or Decodo. If the robots policy cannot be fetched or interpreted safely, the job fails closed and can retry; it does not proceed with the third-party request.
+- The adapter records robots preflight requests and blocked URLs in the run checkpoint/counters. A run with any robots-blocked URL is reported as partial, not completed.
+- Provider result URLs must remain on an origin explicitly submitted by the owner for Apify. Decodo's provider-supplied result URL and page canonical URL are treated as untrusted and validated before becoming source provenance; unsafe values fall back to the validated submitted URL or null.
+- Apify and Decodo JSON responses are streamed with a hard 2 MiB byte limit before parsing. This bounds memory use even when a provider returns an unexpectedly large payload.
+- The runner's abort signal is passed to external provider fetch calls. Owner cancellation and the actor deadline can therefore abort the outstanding provider request instead of only stopping subsequent work. The public-page actor execution deadline is 90 seconds to accommodate the fixed Apify synchronous run timeout while remaining below the 120-second job lease; the heartbeat renews the lease during execution.
+
+These controls do not turn external providers into unrestricted scrapers. Their credentials and quotas remain owner-configured; the provider's own terms, the destination site's terms and robots rules still apply. The only exposed actor remains `public_page_metadata`.
+
+## YouTube Data API integration hold
+
+The provider catalogue lists YouTube Data API as an official API candidate, but no YouTube actor or credential adapter is active. Current Google documentation describes a separate 100-calls/day `search.list` bucket and 10,000 units/day for other methods by default; quota rules are changing and must be checked against the owner's Google Cloud project. API data also has refresh/deletion and privacy requirements: non-authorized API data generally must be refreshed or deleted within 30 days, and the API client must provide a privacy policy and a way to request data deletion. GiGo must implement enforceable retention/refresh and deletion controls before storing YouTube API data. Do not use unofficial scraping as a substitute.
+
+References: https://developers.google.com/youtube/data/determine_quota_cost and https://developers.google.com/youtube/terms/developer-policies
