@@ -117,7 +117,7 @@ The research website should become a working research desk, not a decorative das
 - charts only from cited datasets or clearly labeled estimates; every chart states units, period and source;
 - no fake citations, invented statistics or unsupported causal claims.
 
-The current Research module already stores evidence and claims and has an initial Markdown export. PDF binary text extraction/OCR, vector/semantic retrieval, automated line-level verification and multi-format export remain future work until implemented and tested.
+The current Research module stores evidence and claims and now exports Markdown, JSON and CSV, plus a print-ready HTML report that the owner can save as PDF through the browser print dialog. This is not a server-side PDF renderer. PDF binary text extraction/OCR, vector/semantic retrieval and automated line-level verification remain future work until implemented and tested. These research exports are evidence reports, not yet the full partner-specific sellable Product Factory package.
 
 ## 8. Website experience
 
