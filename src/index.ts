@@ -1403,7 +1403,7 @@ export default {
       try {
         const textValue = message.text;
         if (textValue.startsWith("/start")) {
-          const pairingCode = textValue.split(/\\s+/, 2)[1] ?? "";
+          const pairingCode = textValue.split(/\s+/, 2)[1] ?? "";
           if (!/^[0-9a-f]{48}$/.test(pairingCode)) {
             await sendTelegramMessage(env.TELEGRAM_BOT_TOKEN, message.chatId, "This is GiGo's private bot. To connect it, create a pairing code in GiGo Settings → Telegram, then send /start followed by that code.");
             return json({ ok: true }, 200, headers);
@@ -1447,7 +1447,7 @@ export default {
           await serviceRest(env, "/rest/v1/telegram_update_receipts?update_id=eq." + message.updateId, "PATCH", { status, error_code: errorCode ?? null, processed_at: new Date().toISOString() });
         };
         await serviceRest(env, "/rest/v1/telegram_connections?user_id=eq." + encodeURIComponent(ownerId), "PATCH", { last_seen_at: new Date().toISOString(), username: message.username, first_name: message.firstName });
-        const command = textValue.split(/\\s+/, 1)[0].split("@")[0].toLowerCase();
+        const command = textValue.split(/\s+/, 1)[0].split("@")[0].toLowerCase();
         if (command === "/help") {
           await sendTelegramMessage(env.TELEGRAM_BOT_TOKEN, message.chatId, "GiGo private assistant commands:\n/status — current jobs and system activity\n/briefing — latest saved morning briefing\n/research <topic> — queue an internal research scan\n/pause — pause Telegram notifications\n/resume — resume Telegram notifications\n\nYou can also send a normal text message. This first Telegram release shares your saved conversation history; workspace-changing tool actions remain available in the GiGo website.");
           await completeReceipt("completed");
@@ -1485,7 +1485,7 @@ export default {
           return json({ ok: true }, 200, headers);
         }
         if (command === "/research") {
-          const query = textValue.replace(/^\\/research(?:@\\w+)?\\s*/i, "").trim();
+          const query = textValue.replace(/^\/research(?:@\w+)?\s*/i, "").trim();
           if (query.length < 5 || query.length > 2000) {
             await sendTelegramMessage(env.TELEGRAM_BOT_TOKEN, message.chatId, "Send /research followed by a specific research question (5–2,000 characters).");
             await completeReceipt("completed");
