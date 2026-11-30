@@ -41,11 +41,15 @@ Official documentation:
 
 ### 3. Real telephone call — separate provider and likely paid
 
-A normal phone call to a Nigerian mobile number is not a free background-browser feature. Twilio's published Nigeria pricing currently lists mobile outbound calls at approximately USD 0.2349 per minute. Basic text-to-speech is listed as free on that page, but the call itself is billable. Trial access is not a reliable production free tier.
+A normal phone call to a Nigerian mobile number is not a free background-browser feature. Twilio's published Nigeria pricing currently lists mobile outbound calls at approximately USD 0.2349 per minute. Basic text-to-speech is listed as free on that page, but the call itself is billable. Trial access is not a reliable production free tier. Africa's Talking confirms its Voice product is available in Nigeria, but its current number-acquisition process requires a voice-service request, KYC/contract and payment; the exact 2026 Nigeria rate card is a separate PDF and must be confirmed before choosing it. Plivo's Nigeria rate page shows USD 0.1630/min for mobile, but its Professional pay-as-you-go plan only allows US/India calling; other destinations require Enterprise, so the lower Nigeria rate is not an accessible low-budget option.
 
-Official pricing: https://www.twilio.com/en-us/voice/pricing/ng
+Official pricing and provider eligibility:
+- Twilio Nigeria: https://www.twilio.com/en-us/voice/pricing/ng
+- Africa's Talking Nigeria Voice availability: https://help.africastalking.com/en/articles/11532624-countries-offering-voice-product
+- Africa's Talking Nigeria number acquisition: https://help.africastalking.com/en/articles/13762314-voice-number-request-acquisition
+- Plivo Professional plan country restrictions: https://www.plivo.com/docs/voice/concepts/geo-permissions
 
-Do not activate a phone-call provider until the owner approves a monthly budget cap, call duration cap, quiet hours, retry policy and the provider's current Nigeria routing/number requirements. Store provider credentials as Worker secrets only. The owner phone number should be entered in authenticated Settings and must never appear in source code, client logs or GitHub.
+The first phone-call version should be a one-way spoken morning briefing (text-to-speech), not an interactive AI phone conversation. Real-time voice-to-voice conversation is a later, more expensive phase. Do not activate a phone-call provider until the owner approves a monthly budget cap, call duration cap, quiet hours, retry policy and the provider's current Nigeria routing/number requirements. Store provider credentials as Worker secrets only. The owner phone number should be entered in authenticated Settings and must never appear in source code, client logs or GitHub.
 
 ### WhatsApp voice-call restriction for Nigerian business numbers
 
