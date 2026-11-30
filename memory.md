@@ -1919,3 +1919,16 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - No Supabase SQL was applied; no Worker or GitHub secret was configured; no provider registered/activated; no Decodo request/health probe run; no WhatsApp message, push notification or phone call sent.
 - PR #1 remains open/draft/unmerged. No main update or deployment.
 - Next: finish runtime-level tests for the 50 tools in a safe staging harness; add conversation history restore UI and a diagnosable end-to-end recovery test; verify daily schedule idempotency and owner settings; implement Web Push; then prepare Decodo connection steps and wait for approval before live migrations/secret/provider health check. WhatsApp and telephony remain opt-in, cost-aware later phases.
+
+
+## Assistant conversation restore UI and daily schedule clarification — 2026-11-30
+
+- Latest source implementation checkpoint: `9d39f8ad12709da9af5a6575664eb51de1d11645`.
+- Latest paired design clarification: `0dc66aadc51a61cb896d02bef6c2f06bb579956c`.
+- Added a History button and saved-conversation panel to `public/assistant.html`; `public/assistant.js` loads owner-scoped conversations from `GET /api/v1/conversations` and restores message history from `GET /api/v1/messages?conversation_id=...`; `public/styles.css` styles the panel and selectable history rows.
+- Added `tests/assistant-history-ui.test.mjs` to check the UI and authenticated API route wiring.
+- CI at implementation SHA `9d39f8ad12709da9af5a6575664eb51de1d11645`: GiGo checks run `46385718693` passed; full Node suite **237 passed, 0 failed**. TypeScript typecheck run `46385718286` was in progress when checked; a separate typecheck run `46385710108` had succeeded. Recheck the final latest typecheck status before claiming both workflows green.
+- No deployment or live Supabase test. The history panel is source/CI verified, not yet verified against the owner's live workspace.
+- Existing Operations Centre UI already supports daily schedule creation: schedule_type=daily, time in 24-hour HH:MM, timezone Africa/Lagos. The owner can schedule a daily_briefing job now, subject to the Worker scheduler's server-only Supabase credential being configured. Completed jobs still only create in-app notification_events; no WhatsApp, push or phone-call sender exists.
+- Updated `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md` to reflect that the daily schedule UI already exists. The new work is channel delivery, not a second scheduler UI.
+- Next: recheck current CI, run end-to-end conversation restore against a safe test workspace, then build Web Push delivery and secure subscription settings. Continue the 50-tool runtime audit. Decodo adapter currently supports /scrape; provider activation remains blocked pending DECODO_API_KEY, owner quota, migrations 0049/0050 and a successful health probe.
