@@ -33,7 +33,7 @@ async function loadRelated(){
  document.querySelector("#link-passage").innerHTML=(passages||[]).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.passage_text.slice(0,120))+'</option>').join("");
  document.querySelector("#claim-evidence-list").innerHTML=(links||[]).map(link=>'<p class="welcome-copy">'+esc(link.relationship)+' · claim '+esc(link.claim_id)+' ↔ passage '+esc(link.passage_id)+'</p>').join("")||'<p class="welcome-copy">No claim/evidence links yet.</p>';
  const docs=await api.request("/api/v1/research/documents?research_run_id="+encodeURIComponent(selected.id));
- document.querySelector("#research-document-list").innerHTML=(docs||[]).map(doc=>'<article class="module-workbench"><strong>'+esc(doc.original_filename)+'</strong><p>'+esc(doc.content_type)+' · '+esc(Math.ceil(doc.byte_size/1024))+' KB · '+esc(doc.ingestion_status)+'</p><small>SHA-256: '+esc(doc.content_sha256)+'</small><div class="form-actions"><button class="secondary-button" type="button" data-download-document="'+esc(doc.id)+'" data-filename="'+esc(doc.original_filename)+'">Download file</button><button class="secondary-button" type="button" data-extract-document="'+esc(doc.id)+'" '+(!["text/plain","text/html","text/csv"].includes(doc.content_type)?"disabled":"")+'>Extract evidence</button></div></article>').join("")||'<p class="welcome-copy">No private documents uploaded yet.</p>';
+ document.querySelector("#research-document-list").innerHTML=(docs||[]).map(doc=>'<article class="module-workbench"><strong>'+esc(doc.original_filename)+'</strong><p>'+esc(doc.content_type)+' · '+esc(Math.ceil(doc.byte_size/1024))+' KB · '+esc(doc.ingestion_status)+'</p><small>SHA-256: '+esc(doc.content_sha256)+'</small><div class="form-actions"><button class="secondary-button" type="button" data-download-document="'+esc(doc.id)+'" data-filename="'+esc(doc.original_filename)+'">Download file</button><button class="secondary-button" type="button" data-extract-document="'+esc(doc.id)+'" '+(!["text/plain","text/html","text/csv"].includes(doc.content_type)?"disabled":"")+'>Extract evidence</button><button class="secondary-button" type="button" data-delete-document="'+esc(doc.id)+'">Delete file</button></div></article>').join("")||'<p class="welcome-copy">No private documents uploaded yet.</p>';
  }catch(error){showError(error);}
 }
 
@@ -120,6 +120,15 @@ document.querySelector("#research-document-form").addEventListener("submit",asyn
  finally{button.disabled=false;}
 });
 
+
+document.querySelector("#research-document-list").addEventListener("click",async event=>{
+ const button=event.target.closest("[data-delete-document]");if(!button)return;
+ if(!window.confirm("Permanently delete this private research document?"))return;
+ button.disabled=true;status.textContent="Deleting private research document…";
+ try{await api.request("/api/v1/research/documents?id="+encodeURIComponent(button.dataset.deleteDocument),{method:"DELETE"});status.textContent="Private research document deleted.";await loadRelated();}
+ catch(error){showError(error);}
+ finally{button.disabled=false;}
+});
 
 document.querySelector("#research-document-list").addEventListener("click",async event=>{
  const button=event.target.closest("[data-download-document]");if(!button)return;
