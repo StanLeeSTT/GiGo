@@ -2056,3 +2056,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Verification at time of this entry: exact Wrangler TOML structure matches Cloudflare's documented `previews = {}` syntax. No local Wrangler command was run and no CI result for the new commit was yet available at the time of this update. Cloudflare Workers Builds may automatically run its configured Preview pipeline after the branch push; its result/URL is not yet verified. No production `wrangler deploy`, live Supabase SQL, migration, secret mutation, PR merge or main-branch update was performed.
 - PR #1 remains OPEN, DRAFT and UNMERGED. Keep it that way until the user explicitly authorizes integration. The user's later report that migrations 0049–0051 and Telegram/Decode secrets were completed is owner-reported and not independently verified in this task; earlier stale handoff statements saying those items were unapplied must be rechecked before any subsequent integration work.
 - Next: inspect the new commit's GitHub Actions results and Cloudflare Workers Builds result. If Preview still fails, obtain the exact new Cloudflare build log and diagnose it; do not add paid resources or change production settings. After Preview succeeds, continue build-first work without merging/deploying production.
+
+
+### Verification update — 2026-11-30
+
+- GitHub Actions for configuration commit `5be4cbf46dfbbde6bba7956fb4f26cc784afb7ca` completed successfully: GiGo checks run `46485117264` and TypeScript typecheck run `46485116310`.
+- GiGo checks completed `npm run typecheck`, `npm run build` (Wrangler 4.166.0 dry-run; output explicitly reported `--dry-run: exiting now.`), `npm run db:bundle:check`, and `npm test`. Test log summary: **257 tests, 257 passed, 0 failed**.
+- TypeScript workflow also passed typecheck, browser JavaScript syntax check and collection engine tests.
+- These are GitHub Actions/local-build validations only. They do not validate the remote Cloudflare Workers Builds Preview command or create proof of a Preview URL. Cloudflare's separate Preview build result remains unverified; obtain the latest Cloudflare build result/log before claiming the original preview issue is resolved.
+- Paired documentation update commit `153f1f6e6d22321fd02a9ccd19b8a6f4b5732f9e` records the change in `memory.md` and `docs/NEXT_SESSION_HANDOFF.md`. No application or SQL changes were made by that docs commit.

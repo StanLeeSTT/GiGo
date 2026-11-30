@@ -434,3 +434,12 @@ Then ask it to read the two handoff files before continuing.
 - PR #1 is still OPEN, DRAFT and UNMERGED. Do not merge, deploy production, run live SQL, or configure/copy secrets without explicit authorization.
 - Owner has since reported migrations 0049, 0050 and 0051 and Telegram/Decode secrets are complete; treat that as owner-reported, not independently verified here. Reconcile stale historical status notes before any later integration work.
 - Next action: check CI and Cloudflare Workers Builds for commit `5be4cbf46dfbbde6bba7956fb4f26cc784afb7ca`. If Preview still fails, request/read the exact build log and diagnose from evidence rather than creating paid resources.
+
+
+### Verification update — 2026-11-30
+
+- GitHub Actions for configuration commit `5be4cbf46dfbbde6bba7956fb4f26cc784afb7ca` completed successfully: GiGo checks run `46485117264` and TypeScript typecheck run `46485116310`.
+- GiGo checks completed `npm run typecheck`, `npm run build` (Wrangler 4.166.0 dry-run; output explicitly reported `--dry-run: exiting now.`), `npm run db:bundle:check`, and `npm test`. Test log summary: **257 tests, 257 passed, 0 failed**.
+- TypeScript workflow also passed typecheck, browser JavaScript syntax check and collection engine tests.
+- These are GitHub Actions/local-build validations only. They do not validate the remote Cloudflare Workers Builds Preview command or create proof of a Preview URL. Cloudflare's separate Preview build result remains unverified; obtain the latest Cloudflare build result/log before claiming the original preview issue is resolved.
+- Paired documentation update commit `153f1f6e6d22321fd02a9ccd19b8a6f4b5732f9e` records the change in `memory.md` and `docs/NEXT_SESSION_HANDOFF.md`. No application or SQL changes were made by that docs commit.
