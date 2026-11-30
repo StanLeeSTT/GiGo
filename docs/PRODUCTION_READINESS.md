@@ -36,7 +36,7 @@ Later migration groups include:
 - 0046: Decodo Web Data API provider controls.
 - 0047: Server-only Whop read-only sales event ledger.
 - 0048: Durable monthly Apify and Decodo quota policies, usage reservations and Apify run charge caps.
-- 0049: Operations Centre mutation RPC and privilege hardening for jobs, approvals, notifications and schedules.
+- 0049: Operations Centre mutation RPC and privilege hardening for jobs, approvals, notifications and schedules. Operation-event history is authenticated read-only; only the trusted service-role Worker can append audit entries.
 - 0050: Provider-specific, service-role-only health promotion for Apify and Decodo after official credential verification.
 
 Do not disable RLS to make an API request work. Fix the owner-scoped policy or RPC boundary.
