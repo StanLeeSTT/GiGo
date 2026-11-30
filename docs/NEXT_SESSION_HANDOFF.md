@@ -421,3 +421,16 @@ Then ask it to read the two handoff files before continuing.
 - Telegram remains inactive pending approved standalone migrations 0049→0050→0051, approved deployment, webhook registration and one-time private pairing. No migration or deployment was performed in this clarification task.
 - “Decode” has not been verified as Decodo. Do not map its credential to `DECODO_API_KEY` without the official product/API URL.
 - Documentation-only update; no source, schema, live service or external account was changed.
+
+
+## Latest update — Cloudflare Preview configuration fix (2026-11-30)
+
+- Current branch: `feat/universal-collection-engine`.
+- Configuration commit: `5be4cbf46dfbbde6bba7956fb4f26cc784afb7ca` (parent `bc1d9a69a63f2640ff2e2781920b156588068e3a`).
+- Only `wrangler.toml` changed in that commit. Added documented top-level `previews = {}` to satisfy the required Preview configuration without creating an R2 bucket or copying production bindings/secrets. This is the minimum safe no-cost approach documented by Cloudflare.
+- Production configuration remains intact: production `APP_ENV`, production `ALLOWED_ORIGINS`, assets, cron and R2 bucket `gigo-research-private` were not changed. Preview deliberately has no R2, Supabase credentials, Telegram credentials or other production secrets. Research document operations should return the existing controlled `PRIVATE_STORAGE_NOT_CONFIGURED` response; Telegram webhook setup requires a separately configured Preview HTTPS origin and is not expected to work in this isolated Preview.
+- Source inspection confirmed the Worker checks for missing `RESEARCH_FILES` before upload/extraction. No source code or SQL was changed.
+- Verification state when recorded: Cloudflare TOML syntax follows the official documented empty Preview block. GitHub Actions and Cloudflare Workers Builds for this new head had not yet returned a result. A branch push may automatically trigger the configured Preview pipeline; no manual `wrangler preview` or production deploy was run.
+- PR #1 is still OPEN, DRAFT and UNMERGED. Do not merge, deploy production, run live SQL, or configure/copy secrets without explicit authorization.
+- Owner has since reported migrations 0049, 0050 and 0051 and Telegram/Decode secrets are complete; treat that as owner-reported, not independently verified here. Reconcile stale historical status notes before any later integration work.
+- Next action: check CI and Cloudflare Workers Builds for commit `5be4cbf46dfbbde6bba7956fb4f26cc784afb7ca`. If Preview still fails, request/read the exact build log and diagnose from evidence rather than creating paid resources.
