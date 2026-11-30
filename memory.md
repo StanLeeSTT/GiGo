@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-30  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Current feature branch HEAD (2026-11-30):** `5d3d9436968681435cd5585c93d4467381a6ac01` (paired documentation checkpoint; both current-head GitHub Actions workflows passed).  
+**Last verified source/test checkpoint (2026-11-30):** `5d3d9436968681435cd5585c93d4467381a6ac01` (both workflows passed; 230/230 tests). Later documentation-only commits update provider onboarding and session recovery; fetch the actual branch HEAD before the next edit.  
 **Latest verified source/build checkpoint:** `01fc377a266691a67d40c39eee88bb12f509f0ef` (strict wildcard robots preflight, actor page-limit enforcement and fully passing 229-test CI).  
 **Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
@@ -1856,3 +1856,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 2. For Decodo, provide the owner the exact secret/setup instructions; wait for explicit authorization before quota enablement or health workflow (one request is consumed).
 3. Ask for Decode's exact official website/API documentation before research can identify its real service and free-tier suitability.
 4. After the Cloudflare issue is understood and build-first priority is met, implement YouTube Data API retention/refresh/deletion, privacy disclosure and quota controls before any YouTube actor.
+
+
+### Documentation sync commit references — 2026-11-30
+
+- `memory.md` recovery/provider note commit: `2fcc2bd4a8cce43c1d863abb812ffebed92e755d`.
+- `docs/NEXT_SESSION_HANDOFF.md` recovery/provider note commit: `9553e7d2ea7bd675e312d86165cfc84c61d6edba`.
+- `docs/WHOP_APIFY_INTEGRATION.md` provider credential clarification commit: `4d9351a400583c470c88dc05a70f2ff566b203bd`.
+- All three files were fetched again and their expected updates verified. No GitHub Actions run/status was returned for the final documentation-only commit `4d9351a`; do not claim CI on that docs commit. The underlying source/test checkpoint `5d3d943` is CI-green (230/230).
+- Fetch the actual branch HEAD before the next edit; do not assume the source checkpoint SHA is still the current ref.
