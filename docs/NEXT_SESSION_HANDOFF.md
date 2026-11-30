@@ -455,3 +455,14 @@ Then ask it to read the two handoff files before continuing.
 - Owner reported migrations 0049–0051 completed and Telegram secrets configured; not independently verified. Do not rerun migrations or ask for secret values.
 - Main branch currently has six commits after the PR's common ancestor, including a deliberate revert of the Operations Centre security migration from main. PR #1 is still open/draft/unmerged. Do not force-push; merge only after new CI and Preview for the corrected head succeed.
 - No merge, Production deploy, live SQL, secret mutation, Telegram webhook/pairing, collection provider request or outbound message has occurred.
+
+
+## 2026-11-30 — R2 replaced with private Supabase Storage
+
+- Owner requested a no-card alternative and asked for code on main.
+- Replaced Worker R2 document operations with Supabase Storage REST API using the signed-in user's JWT.
+- Added migration 0052: private bucket `gigo-research-private`, 5 MiB size cap, allowed MIME types and owner-folder select/insert/delete policies.
+- Updated research document tests, bundle generator, consolidated SQL bundle and production readiness documentation.
+- Migration 0052 is not applied to live Supabase yet. Verify 0051, then apply 0052 once. Do not rerun the historical one-file bundle.
+- Supabase Storage free-tier/project quota limits still apply; no Cloudflare R2 or payment card is needed for this design.
+- CI and runtime upload verification pending. No live SQL, secret change, or deployment occurred.

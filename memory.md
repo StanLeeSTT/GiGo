@@ -2079,3 +2079,15 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Main has six commits beyond the common ancestor, including an explicit commit reverting the Operations Centre security migration from main. PR merge must preserve latest main history and re-evaluate the merge base; do not force-push.
 - No production deploy, merge, live SQL, secret changes, Telegram webhook registration/pairing, external collection run, outreach or financial action was performed in this task.
 - Next: run CI on this exact updated feature head, verify Cloudflare Preview auto-deploys, then merge PR #1 with an expected-head guard only if CI and Preview succeed. Confirm Production deployment and health after Cloudflare's automatic main-branch deployment.
+
+
+## Private Supabase Storage replacement for R2 — 2026-11-30
+
+- Owner asked for a no-card alternative after repeated Cloudflare R2 card failures, and requested code committed to main.
+- Reviewed main at `975675275ab841b540cf6df27521986b2629220f`, current Worker document handlers, migration 0044, tests and SQL bundle generator.
+- Replaced R2 object upload/download/delete with Supabase Storage REST calls using the authenticated owner's Supabase JWT and publishable/anon key. No service-role credential is sent to Storage; no Cloudflare R2 binding is required.
+- Added migration 0052 to create/update private bucket `gigo-research-private`, enforce 5 MiB maximum and supported MIME types, and scope object select/insert/delete policies to the authenticated user's first folder segment.
+- Existing metadata owner/run RLS and integrity trigger remain unchanged. Worker still verifies file signature, type, size, SHA-256 and extraction integrity; cleanup uses Storage delete if metadata save fails.
+- Updated tests, bundle generator, consolidated SQL bundle and readiness docs. Migration 0052 is not yet applied live; owner must verify 0051 then apply 0052 exactly once. Do not rerun historical bootstrap SQL.
+- Supabase Storage quota is governed by the existing project's plan/usage. This avoids Cloudflare's card requirement but does not bypass Supabase quotas.
+- CI pending. No live SQL, secrets, upload or deployment action was performed.

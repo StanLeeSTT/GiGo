@@ -17,7 +17,7 @@ This checklist separates committed source code from a working deployment. Comple
 
 ## 2. Reconcile the Supabase migration history
 
-There are 51 ordered migration files, from `0001_initial_schema.sql` through `0051_telegram_owner_connection.sql`. The repository files are source-of-truth proposals, not proof of database state.
+There are 52 ordered migration files, from `0001_initial_schema.sql` through `0052_supabase_private_research_storage.sql`. The repository files are source-of-truth proposals, not proof of database state.
 
 1. Open the intended GiGo Supabase project and inspect its migration history.
 2. If using Supabase CLI history, inspect `supabase_migrations.schema_migrations` (if present) and compare each version against the filenames in `supabase/migrations/`.
@@ -161,16 +161,18 @@ Migration `0043_research_evidence_traceability.sql` adds owner-scoped exact pass
 This schema does not itself upload or extract PDF/HTML/CSV files, perform OCR, create embeddings, or verify claims automatically. Those remain future application/worker work. A saved passage is traceable evidence, not an automatic truth determination. Apply migration 0043 only after reconciling and applying all earlier migrations in order.
 
 
-## 11. Private research documents (migration 0044 + optional R2)
+## 11. Private research documents (migrations 0044 and 0052 — Supabase Storage)
 
-Research document metadata and extraction are implemented, but private object storage is **not currently provisioned**. The owner previously reported that creating the Cloudflare R2 bucket required a payment method, which is outside the zero-budget constraint. Therefore the production Worker configuration intentionally does not declare a `RESEARCH_FILES` binding.
+Research document binaries use a private bucket in the existing GiGo Supabase project. Cloudflare R2 is not required.
 
-- With no R2 binding, upload and extraction endpoints fail closed with the controlled `PRIVATE_STORAGE_NOT_CONFIGURED` response. Other GiGo modules do not depend on R2.
-- Do not create a paid resource or copy another environment's storage binding to make the deployment pass.
-- If a private R2 bucket becomes available later, create/bind `gigo-research-private` as `RESEARCH_FILES` in the intended Cloudflare account, then restore the binding in `wrangler.toml` and verify it appears in the production deployment before enabling uploads.
-- Migration `0044_private_research_documents.sql` and migration 0045 provide owner-scoped metadata and passage provenance; their presence does not make uploads operational without R2.
-- When R2 is available, verify authenticated owner upload, listing and download; test a second account; enforce the existing 5 MiB limit and supported MIME types (TXT, HTML, CSV and PDF). PDF binary extraction/OCR is not implemented.
-- Until then, keep the UI's storage-unavailable state honest and do not report successful document upload or extraction.
+- Migration `0052_supabase_private_research_storage.sql` creates/updates private bucket `gigo-research-private`, with a 5 MiB limit and TXT, HTML, CSV and PDF MIME types.
+- Storage policies allow authenticated users to read, upload and delete only objects whose first path segment is their own Supabase user ID.
+- The Worker uses the signed-in owner's JWT and Supabase publishable/anon key for Storage operations. No service-role key is sent to Storage.
+- Metadata remains owner/run scoped under migration 0044. Object keys use `user_id/research_run_id/document_id`; SHA-256 and byte size are checked before extraction.
+- Do not make the bucket public or widen its object policies.
+- Supabase Storage quotas and project-plan limits still apply. The 5 MiB cap is per file, not unlimited storage. Check current project quota before bulk uploads.
+- Migration 0052 has not yet been applied to the live project. Verify migration 0051 first, then apply 0052 exactly once. Never rerun the historical one-file bootstrap bundle.
+- PDF binary text extraction/OCR is not implemented; TXT, HTML and CSV extraction remains supported.
 
 
 ## 12. Whop sales monitoring and collection provider quotas (migrations 0047-0048)

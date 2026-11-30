@@ -40,7 +40,6 @@ export interface Env {
   TELEGRAM_BOT_USERNAME?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   ASSETS?: Fetcher;
-  RESEARCH_FILES?: R2Bucket;
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -278,11 +277,35 @@ async function handleResource(request: Request, env: Env, headers: Headers, reso
 
 
 
+const RESEARCH_STORAGE_BUCKET = "gigo-research-private";
+
+function supabaseStorageObjectUrl(env: Env, objectKey: string): URL {
+  const encodedPath = objectKey.split("/").map(segment => encodeURIComponent(segment)).join("/");
+  return new URL("/storage/v1/object/" + RESEARCH_STORAGE_BUCKET + "/" + encodedPath, env.SUPABASE_URL!);
+}
+
+async function fetchSupabaseResearchObject(env: Env, token: string, objectKey: string, init: RequestInit = {}): Promise<Response> {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) throw new Error("SUPABASE_STORAGE_NOT_CONFIGURED");
+  const headers = new Headers(init.headers);
+  headers.set("apikey", env.SUPABASE_ANON_KEY);
+  headers.set("authorization", "Bearer " + token);
+  if (init.method === "POST") headers.set("cache-control", "no-store");
+  return fetch(supabaseStorageObjectUrl(env, objectKey), { ...init, headers, signal: AbortSignal.timeout(20000) });
+}
+
+async function deleteSupabaseResearchObject(env: Env, token: string, objectKey: string): Promise<void> {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return;
+  const headers = { apikey: env.SUPABASE_ANON_KEY, authorization: "Bearer " + token, "content-type": "application/json" };
+  const response = await fetch(new URL("/storage/v1/object/" + RESEARCH_STORAGE_BUCKET, env.SUPABASE_URL), {
+    method: "DELETE", headers, body: JSON.stringify({ prefixes: [objectKey] }), signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok && response.status !== 404) throw new Error("SUPABASE_STORAGE_DELETE_FAILED");
+}
+
 async function handleResearchDocuments(request: Request, env: Env, headers: Headers): Promise<Response> {
   let pendingObjectKey: string | null = null;
   let metadataPersisted = false;
   if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
-  if (!env.RESEARCH_FILES) return json({ error: { code: "PRIVATE_STORAGE_NOT_CONFIGURED", message: "Create and bind the private GiGo research R2 bucket before uploading files." } }, 503, headers);
   const token = bearerToken(request);
   if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to manage research documents." } }, 401, headers);
   try {
@@ -301,8 +324,9 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
       const rows = await result.json() as Array<JsonRecord>;
       if (id) {
         if (!rows.length) return json({ error: { code: "DOCUMENT_NOT_FOUND", message: "Document not found." } }, 404, headers);
-        const object = await env.RESEARCH_FILES.get(String(rows[0].object_key));
-        if (!object) return json({ error: { code: "DOCUMENT_OBJECT_MISSING", message: "The private document object is missing." } }, 404, headers);
+        const object = await fetchSupabaseResearchObject(env, token, String(rows[0].object_key));
+        if (!object.ok) return json({ error: { code: object.status === 404 ? "DOCUMENT_OBJECT_MISSING" : "DOCUMENT_OBJECT_READ_FAILED", message: object.status === 404 ? "The private document object is missing." : "The private document could not be retrieved from Supabase Storage." } }, object.status === 404 ? 404 : 502, headers);
+        const objectBody = await object.arrayBuffer();
         const safeName = String(rows[0].original_filename).replace(/[\r\n"\\]/g,"_");
         const responseHeaders = new Headers(headers);
         responseHeaders.set("content-type", String(rows[0].content_type));
@@ -310,7 +334,7 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
         responseHeaders.set("content-disposition", "attachment; filename=\""+safeName+"\"");
         responseHeaders.set("x-content-type-options","nosniff");
         responseHeaders.set("cache-control","private, no-store");
-        return new Response(object.body,{status:200,headers:responseHeaders});
+        return new Response(objectBody,{status:200,headers:responseHeaders});
       }
       return json({ data: rows.map(({object_key: _privateKey,...row})=>row) },200,headers);
     }
@@ -340,11 +364,12 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
     const originalName = file.name.replace(/[\\/\r\n\0]/g,"_").slice(0,255) || "research-upload";
     const objectKey = ownerId+"/"+runId+"/"+id;
     pendingObjectKey = objectKey;
-    await env.RESEARCH_FILES.put(objectKey,bytes,{httpMetadata:{contentType:type},customMetadata:{owner_id:ownerId,research_run_id:runId,document_id:id,sha256:hash}});
+    const stored = await fetchSupabaseResearchObject(env, token, objectKey, { method: "POST", body: bytes, headers: { "content-type": type, "x-upsert": "false" } });
+    if (!stored.ok) throw new Error("SUPABASE_STORAGE_UPLOAD_FAILED");
     const record = {id,user_id:ownerId,research_run_id:runId,object_key:objectKey,original_filename:originalName,content_type:type,byte_size:file.size,content_sha256:hash,ingestion_status:"uploaded"};
     const saved = await fetch(new URL("/rest/v1/research_documents?select=id,research_run_id,original_filename,content_type,byte_size,content_sha256,ingestion_status,created_at",env.SUPABASE_URL!),{method:"POST",headers:{...dbHeaders,prefer:"return=representation"},body:JSON.stringify(record),signal:AbortSignal.timeout(10000)});
     if (!saved.ok) {
-      await env.RESEARCH_FILES.delete(objectKey).catch(()=>undefined);
+      await deleteSupabaseResearchObject(env, token, objectKey).catch(()=>undefined);
       pendingObjectKey = null;
       return json({ error: { code: "DOCUMENT_METADATA_SAVE_FAILED", message: "The file was not registered. Confirm migration 0044 is applied; temporary object cleanup was attempted." } },502,headers);
     }
@@ -352,7 +377,7 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
     const rows = await saved.json();
     return json({data:Array.isArray(rows)?rows[0]:rows},201,headers);
   } catch {
-    if (pendingObjectKey && !metadataPersisted) await env.RESEARCH_FILES?.delete(pendingObjectKey).catch(()=>undefined);
+    if (pendingObjectKey && !metadataPersisted) await deleteSupabaseResearchObject(env, token, pendingObjectKey).catch(()=>undefined);
     return json({ error: { code: "DOCUMENT_STORAGE_FAILED", message: "Could not safely store the private research document. Temporary object cleanup was attempted when metadata was not saved." } },502,headers);
   }
 }
@@ -360,7 +385,7 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
 
 async function handleResearchDocumentExtraction(request: Request, env: Env, headers: Headers): Promise<Response> {
   if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use POST to extract a private research document." } }, 405, headers);
-  if (!configured(env) || !env.RESEARCH_FILES) return json({ error: { code: "PRIVATE_STORAGE_NOT_CONFIGURED", message: "Research database and private R2 storage must be configured." } }, 503, headers);
+  if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
   const token = bearerToken(request);
   if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to extract research documents." } }, 401, headers);
   const body = await readJson(request);
@@ -379,8 +404,8 @@ async function handleResearchDocumentExtraction(request: Request, env: Env, head
     if (!document) return json({ error: { code: "DOCUMENT_NOT_FOUND", message: "Document not found in your workspace." } }, 404, headers);
     const contentType = String(document.content_type);
     if (!["text/plain","text/html","text/csv"].includes(contentType)) return json({ error: { code: "DOCUMENT_FORMAT_NOT_EXTRACTABLE", message: "PDF files are stored privately but binary PDF text extraction is not available yet. TXT, HTML and CSV are supported." } }, 415, headers);
-    const object = await env.RESEARCH_FILES.get(String(document.object_key));
-    if (!object) return json({ error: { code: "DOCUMENT_OBJECT_MISSING", message: "The private document object is missing." } }, 404, headers);
+    const object = await fetchSupabaseResearchObject(env, token, String(document.object_key));
+    if (!object.ok) return json({ error: { code: object.status === 404 ? "DOCUMENT_OBJECT_MISSING" : "DOCUMENT_OBJECT_READ_FAILED", message: object.status === 404 ? "The private document object is missing." : "The private document could not be retrieved from Supabase Storage." } }, object.status === 404 ? 404 : 502, headers);
     const bytes = await object.arrayBuffer();
     if (bytes.byteLength < 1 || bytes.byteLength > 5 * 1024 * 1024) return json({ error: { code: "DOCUMENT_SIZE_INVALID", message: "The stored document size is outside the accepted limit." } }, 413, headers);
     const digest = await crypto.subtle.digest("SHA-256", bytes);
