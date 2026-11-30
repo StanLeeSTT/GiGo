@@ -86,7 +86,7 @@ test("Marketing Assistant tools can only read or save owner-private drafts", () 
   assert.ok(runtime.includes('name: "marketing_list_assets"'));
   assert.ok(runtime.includes('name: "marketing_create_asset"'));
   assert.ok(runtime.includes("published: false, sent: false"));
-  assert.ok(registry.includes('id:"marketing.write_assets"'));
+  assert.ok(registry.includes('id:"marketing.create_asset"'));
   assert.ok(registry.includes('state:"available"'));
   assert.ok(!runtime.includes('name: "marketing_publish"'));
 });
@@ -118,7 +118,7 @@ test("Creative Studio Assistant tools save private briefs and track outputs with
   assert.ok(runtime.includes('name: "creative_update_brief"'));
   assert.ok(runtime.includes("media_generated: false, published: false"));
   assert.ok(runtime.includes("media_published: false"));
-  assert.ok(registry.includes('id:"creative.generate_assets"'));
+  assert.ok(registry.includes('id:"creative.create_brief"'));
   assert.ok(registry.includes('state:"available"'));
 });
 
