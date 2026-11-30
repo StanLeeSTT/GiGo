@@ -7,15 +7,15 @@ const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
 const bundlePath = join(root, 'supabase', 'GIGO_ONE_FILE_SETUP.sql');
 
-test('one-file Supabase bundle contains canonical migrations 0010-0050 exactly once and in order', () => {
+test('one-file Supabase bundle contains canonical migrations 0010-0051 exactly once and in order', () => {
   const bundle = readFileSync(bundlePath, 'utf8');
   const expectedFiles = readdirSync(migrationsDir)
-    .filter((name) => /^00(?:1[0-9]|2[0-9]|3[0-9]|4[0-9]|50)_.*\.sql$/.test(name))
+    .filter((name) => /^00(?:1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[01])_.*\.sql$/.test(name))
     .sort();
   const marker = /-- BEGIN CANONICAL MIGRATION ([^\r\n]+)\r?\n-- =+\r?\n\r?\n([\s\S]*?)\r?\n\r?\n-- END CANONICAL MIGRATION \1/g;
   const embedded = [...bundle.matchAll(marker)];
 
-  assert.equal(expectedFiles.length, 41, 'expected canonical migration range 0010-0050');
+  assert.equal(expectedFiles.length, 42, 'expected canonical migration range 0010-0051');
   assert.deepEqual(embedded.map((match) => match[1]), expectedFiles);
   for (const match of embedded) {
     const canonical = readFileSync(join(migrationsDir, match[1]), 'utf8');
@@ -42,4 +42,5 @@ test('canonical migration files remain the source of truth', () => {
   assert.match(bundle, /Do NOT delete them/i);
   assert.ok(readdirSync(migrationsDir).includes('0048_collection_provider_quota_ledger.sql'));
   assert.ok(readdirSync(migrationsDir).includes('0050_external_collection_provider_health.sql'));
+  assert.ok(readdirSync(migrationsDir).includes('0051_telegram_owner_connection.sql'));
 });
