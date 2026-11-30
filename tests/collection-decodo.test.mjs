@@ -15,13 +15,15 @@ test("Decodo client uses the official bearer-authenticated Web Data API", async 
 
 test("Decodo adapter persists bounded public-page evidence", async () => {
   const emitted = [], progress = [];
+  const controller = new AbortController();
   const adapter = createDecodoAdapter("test-key", async (_url, init) => {
+    assert.equal(init.signal, controller.signal);
     const body = JSON.parse(init.body);
     assert.equal(body.headless, "html");
     return new Response(JSON.stringify({ results: [{ content: "<html><title>Example</title><meta name='description' content='A test'><body>Useful page content</body></html>", status_code: 200 }] }), { status: 200 });
   });
   const result = await adapter.execute({}, { urls: ["https://example.com"], max_pages: 1 }, {
-    userId: "owner", runId: "run", providerKey: "decodo", signal: new AbortController().signal,
+    userId: "owner", runId: "run", providerKey: "decodo", signal: controller.signal,
     deadlineAt: new Date(Date.now()+30000).toISOString(), checkpoint: {},
     async reserveProviderUsage() { return { maxCostPerRunUsd: null }; },
     async reportProgress(v) { progress.push(v); }, async emitItem(v) { emitted.push(v); }
