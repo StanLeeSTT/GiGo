@@ -10,6 +10,7 @@
 - `memory.md` and this handoff are updated together in one documentation commit; fetch current HEAD before acting.
 
 **Latest paired documentation checkpoint:** `791d475c256658ab11d5ec4eca0300c15bdb605a` — all four GitHub Actions checks passed. Cloudflare Workers Builds preview for this exact head failed (build `36c90511-880e-4df6-8d46-bc917959a9e6`); owner log excerpt is required.  
+**Current feature branch HEAD (2026-11-30):** `4cee24f593db1d971a459a79ddb1c184fed1c1f3` — Operations audit-log hardening committed; corrected-head CI pending.  
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
 
@@ -112,7 +113,7 @@ The user explicitly instructed: continue building; if PR #1 is not ready, finish
 
 ### Next engineering priorities
 
-1. Continue source-level MVP hardening on feature branch. Fetch current HEAD and inspect relevant source before edits.
+1. Operations event audit-log integrity hardening is implemented in code (commit `4cee24f593db1d971a459a79ddb1c184fed1c1f3`); verify the two corrected-head Actions runs before marking it complete. The first intermediate CI failure was a misplaced guard and has been corrected.
 2. Ask owner for the Cloudflare Workers Builds failure excerpt and diagnose the actual error; do not guess.
 3. Build YouTube API retention/refresh/deletion and privacy-policy controls before implementing any YouTube Data API actor.
 4. Add authenticated end-to-end smoke tests only against a safe staging/test Supabase project after owner authorizes test credentials; never touch production DB from chat.
@@ -155,3 +156,15 @@ Open a new ChatGPT chat and paste the prompt above. If the new chat cannot acces
 https://github.com/StanLeeSTT/GiGo/tree/feat/universal-collection-engine
 
 Then ask it to read the two handoff files before continuing.
+
+
+## Continuation update — Operations audit-log integrity — 2026-11-30
+
+- Actual branch HEAD at this update: 4cee24f593db1d971a459a79ddb1c184fed1c1f3.
+- Found that authenticated clients could append forged operation_events through both the API route and the migration-0008 insert policy. The Operations Centre UI only reads events, and trusted Worker code appends them using service_role.
+- Updated src/index.ts to reject authenticated POST/PATCH for operation_events; GET remains owner-scoped. Updated migration 0049 to drop the authenticated insert policy, preserve owner SELECT, revoke all table privileges from public/anon/authenticated/service_role and grant authenticated SELECT plus service_role SELECT/INSERT only. Added regression coverage in tests/operations-security.test.mjs.
+- Regenerated the 0049 block inside supabase/GIGO_ONE_FILE_SETUP.sql so it exactly matches the canonical migration. Corrected the bundle script's stale completion message from 0010-0049 to 0010-0050. Updated docs/PRODUCTION_READINESS.md.
+- Commit sequence: 75bd1bec (initial API edit), f1d2a7e (migration), f9e9eee (tests), bf9d3b5 (bundle), ef18e3b (bundle script), 7803e1b (readiness docs), 4cee24f (correct API guard placement).
+- Verification of fetched files: API guard is inside handleOperationsResource; canonical 0049 SQL is byte-for-byte matched by the embedded bundle block; tests include API and SQL assertions. Intermediate CI for 7803e1b failed with TS2367 because the first broad text replacement placed the guard in a Research handler. This was fixed in 4cee24f; corrected-head runs 46361203881 and 46361203885 were pending at handoff time.
+- Migration 0049 remains unapplied. The old setup bundle was previously applied only through 0048; do not rerun the updated bundle. If separately approved, apply standalone 0049 then 0050 once each in order. No deployment, merge, secrets, provider activation, collection, outreach or financial action occurred. PR #1 remains open/draft.
+- Next: verify corrected-head CI; then obtain the actual Cloudflare preview failure log excerpt (build 36c90511-880e-4df6-8d46-bc917959a9e6) and continue YouTube API retention/refresh/deletion/privacy controls before building an actor.
