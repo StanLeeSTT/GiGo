@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildSafeHttpProviderRegistration, buildExternalCollectionProviderRegistration, isSafeHttpProviderRegistrationRequest, isCollectionProviderRegistrationRequest } from "../src/collection/onboarding.ts";
+
+test("safe HTTP provider registration is fixed, non-secret and starts non-healthy", () => {
+  const row = buildSafeHttpProviderRegistration("owner-uuid");
+  assert.equal(row.provider_key, "gigo_safe_http_batch");
+  assert.equal(row.status, "configured");
+  assert.deepEqual(row.capabilities, ["web_fetch"]);
+  assert.equal(row.configuration.runner, "github_actions");
+  assert.equal(JSON.stringify(row).includes("secret"), false);
+  assert.equal("api_key" in row.configuration, false);
+});
+
+test("provider registration accepts only the exact supported provider key", () => {
+  assert.equal(isSafeHttpProviderRegistrationRequest({ provider_key: "gigo_safe_http_batch" }), true);
+  assert.equal(isSafeHttpProviderRegistrationRequest({ provider_key: "crawlee" }), false);
+  assert.equal(isSafeHttpProviderRegistrationRequest({ provider_key: "gigo_safe_http_batch", status: "healthy" }), false);
+  assert.equal(isSafeHttpProviderRegistrationRequest(null), false);
+});
+
+
+test("Apify and Decodo registrations contain only fixed non-secret runner configuration", () => {
+  for (const [key, credentialRef] of [["apify", "APIFY_API_TOKEN"], ["decodo", "DECODO_API_KEY"]]) {
+    const row = buildExternalCollectionProviderRegistration("owner-uuid", key);
+    assert.equal(row.provider_key, key);
+    assert.equal(row.status, "configured");
+    assert.equal(row.access_mode, "external_service");
+    assert.deepEqual(row.capabilities, ["web_fetch"]);
+    assert.equal(row.configuration.runner, "github_actions");
+    assert.equal(row.configuration.credential_ref, credentialRef);
+    assert.equal(row.configuration.authentication, "bearer_secret");
+    assert.equal(JSON.stringify(row).includes("test-token"), false);
+    assert.equal(JSON.stringify(row).includes("api_key"), false);
+  }
+});
+
+test("provider registration accepts only a one-key allowlisted request", () => {
+  assert.equal(isCollectionProviderRegistrationRequest({ provider_key: "gigo_safe_http_batch" }), true);
+  assert.equal(isCollectionProviderRegistrationRequest({ provider_key: "apify" }), true);
+  assert.equal(isCollectionProviderRegistrationRequest({ provider_key: "decodo" }), true);
+  assert.equal(isCollectionProviderRegistrationRequest({ provider_key: "instagram" }), false);
+  assert.equal(isCollectionProviderRegistrationRequest({ provider_key: "apify", status: "healthy" }), false);
+  assert.equal(isCollectionProviderRegistrationRequest(null), false);
+});

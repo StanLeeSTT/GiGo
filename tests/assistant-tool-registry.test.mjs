@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const runtime = readFileSync(new URL("../src/assistant/runtime.ts", import.meta.url), "utf8");
+const registry = readFileSync(new URL("../src/assistant/registry.ts", import.meta.url), "utf8");
+
+function registryEntries() {
+  return registry.split("\n").flatMap((line) => {
+    const match = line.match(/id:"([^"]+)".*state:"(available|planned)"/);
+    return match ? [{ id: match[1], state: match[2] }] : [];
+  });
+}
+
+function runtimeToolNames() {
+  const lines = runtime.split("\n").filter((line) => line.includes('function: { name: "'));
+  return lines.map((line) => line.match(/function: \{ name: "([^"]+)"/)?.[1]).filter(Boolean);
+}
+
+test("every available assistant capability maps to one real runtime tool", () => {
+  const entries = registryEntries();
+  const available = entries.filter((entry) => entry.state === "available");
+  const names = runtimeToolNames();
+  const expected = available.map((entry) => entry.id.replaceAll(".", "_")).sort();
+
+  assert.equal(new Set(entries.map((entry) => entry.id)).size, entries.length, "registry IDs must be unique");
+  assert.deepEqual(expected, [...names].sort(), "available registry entries and model-exposed runtime tools must match exactly");
+
+  const executeToolStart = runtime.indexOf("async function executeTool");
+  const gateStart = runtime.indexOf("async function durableAutonomyGate");
+  assert.ok(executeToolStart >= 0 && gateStart > executeToolStart, "tool execution dispatcher must exist");
+  const dispatcher = runtime.slice(executeToolStart, gateStart);
+
+  for (const name of names) {
+    assert.ok(dispatcher.includes(`if (name === "${name}")`), `runtime tool ${name} must have an execution handler`);
+  }
+});
+
+test("planned external capabilities are not advertised as callable runtime tools", () => {
+  const planned = registryEntries().filter((entry) => entry.state === "planned");
+  const names = new Set(runtimeToolNames());
+  for (const entry of planned) {
+    assert.equal(names.has(entry.id.replaceAll(".", "_")), false, `${entry.id} must remain clearly planned`);
+  }
+});
+
+test("conversation creation capability description matches the implemented runtime", () => {
+  const entry = registryEntries().find((item) => item.id === "conversations.create");
+  assert.ok(entry, "conversation creation must be present in the capability registry");
+  assert.ok(runtime.includes('name: "conversations_create"'));
+  assert.ok(runtime.includes('if (name === "conversations_create")'));
+  assert.doesNotMatch(registry, /conversations\.create[^\n]*not yet callable/i);
+});
+
+test("assistant capability guidance matches the implemented document and workspace workflows", () => {
+  assert.ok(runtime.includes("Private research documents support uploads and text extraction for supported plain-text, HTML and CSV files"));
+  assert.ok(runtime.includes("PDFs may be stored privately, but binary PDF text extraction and OCR are not implemented"));
+  assert.ok(runtime.includes("Internal creative briefs, customer support cases, analytics snapshots and learning plans/milestones are executable through tools"));
+  assert.ok(runtime.includes("Media generation, customer messaging, outbound outreach delivery and public launch publishing are not enabled"));
+  assert.doesNotMatch(runtime, /It does not currently ingest uploaded PDFs, HTML or CSV files/);
+});
+
+test("GiGo operating prompt enforces single-owner always-on and product-factory standards", () => {
+  assert.ok(runtime.includes("private assistant for one configured owner only"));
+  assert.ok(runtime.includes("scheduled triggers, durable queues, bounded jobs, checkpoints, retries and event-driven notifications"));
+  assert.ok(runtime.includes("A cron heartbeat or queued job is not proof of completed work"));
+  assert.ok(runtime.includes("a saved product brief or outline is not a finished sellable product"));
+  assert.ok(runtime.includes("A 40-page guide is a possible target for substantial products, never a page-count quota"));
+  assert.ok(runtime.includes("website and any approved Telegram bot must share the same configured owner identity"));
+  assert.ok(runtime.includes("Deduplicate by event and date, respect quiet hours and pause settings"));
+});

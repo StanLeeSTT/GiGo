@@ -1,0 +1,202 @@
+# GiGo Production Readiness and Owner Handover
+
+This checklist separates committed source code from a working deployment. Complete it in order. Do not paste credentials into chat, GitHub issues, source files or browser storage.
+
+## 1. Current verified state
+
+- Repository: `StanLeeSTT/GiGo`.
+- Working branch: `feat/universal-collection-engine`.
+- Cloudflare Worker name: `gigo-api`.
+- Supabase project URL currently recorded in project context: `https://evluebrvgleewebddhjl.supabase.co`.
+- Worker source and frontend are in this repository.
+- CI typechecks TypeScript, runs Node tests and syntax-checks browser JavaScript.
+- The development branch `feat/universal-collection-engine` contains the latest reviewed collection and Whop changes; it has not been merged to `main` or deployed from this commit.
+- The owner reported on 2026-11-30 that migrations 0049–0051 were completed. This is owner-reported, not independently verified against the live database. The earlier migration history (including 0002–0003 and the contiguous state before 0049) must still be reconciled in Supabase; do not infer that every migration is applied.
+- No outbound email provider or social-network adapter is enabled. No external message or post has been sent by this work.
+- GiGo must never execute money movement or financial commitments.
+
+## 2. Reconcile the Supabase migration history
+
+There are 51 ordered migration files, from `0001_initial_schema.sql` through `0051_telegram_owner_connection.sql`. The repository files are source-of-truth proposals, not proof of database state.
+
+1. Open the intended GiGo Supabase project and inspect its migration history.
+2. If using Supabase CLI history, inspect `supabase_migrations.schema_migrations` (if present) and compare each version against the filenames in `supabase/migrations/`.
+3. Confirm whether 0002 and 0003 were applied.
+4. Identify the highest contiguous migration version applied. Investigate gaps rather than blindly applying later files.
+5. Review each pending migration for compatibility with the live schema and data. Back up/export the database before applying schema changes.
+6. Apply missing migrations in numeric order, one controlled batch at a time. Run the SQL from the repository exactly once per version and record the result.
+7. Verify the resulting tables, RLS policies, grants and RPC functions before proceeding.
+
+Later migration groups include:
+
+- 0010–0021: Universal Collection Engine, worker leases, persistence, intelligence and lead evidence.
+- 0022–0036: Outreach campaigns, approvals, recipient eligibility, templates, queue preparation, inbound safety and final send guards.
+- 0037–0039: Durable autonomy governance, owner initialization, exact approval consumption and outbound signature/partnership rules.
+- 0040–0042: Marketing assets, Customer Support cases and Creative Studio briefs.\n- 0043–0045: Research evidence traceability, private research document metadata and passage provenance.
+- 0046: Decodo Web Data API provider controls.
+- 0047: Server-only Whop read-only sales event ledger.
+- 0048: Durable monthly Apify and Decodo quota policies, usage reservations and Apify run charge caps.
+- 0049: Operations Centre mutation RPC and privilege hardening for jobs, approvals, notifications and schedules. Operation-event history is authenticated read-only; only the trusted service-role Worker can append audit entries.
+- 0050: Provider-specific, service-role-only health promotion for Apify and Decodo after official credential verification.
+- 0051: Private, single-owner Telegram connection, one-time pairing, webhook idempotency and durable briefing delivery receipts.
+
+Do not disable RLS to make an API request work. Fix the owner-scoped policy or RPC boundary.
+
+## 3. Configure the Cloudflare Worker
+
+Set exact browser origins. Never use wildcard CORS for this authenticated application.
+
+Required Worker variables/secrets:
+
+| Name | Kind | Purpose |
+|---|---|---|
+| `SUPABASE_URL` | Variable | Supabase project URL |
+| `SUPABASE_ANON_KEY` | Variable/secret | Supabase publishable/anon key used for Auth and owner-scoped API calls |
+| `SUPABASE_SECRET_KEY` | Secret | Server-only service access for controlled worker/RPC operations |
+| `OWNER_EMAIL` | Variable | Exact owner email allowed to create the single owner account |
+| `ALLOWED_ORIGINS` | Variable | Exact deployed GiGo frontend origin(s) |
+| `AI_PROVIDER_POOL` | Secret, optional | JSON array of approved free-only model providers |
+| `GITHUB_COLLECTION_DISPATCH_TOKEN` | Secret, optional | Fine-grained GitHub token scoped only to `StanLeeSTT/GiGo` with Actions: write; dispatches the fixed collection workflow on the reviewed main branch from the Worker. Never expose it to the browser or runner logs. |
+
+Optional AI secrets: `NVIDIA_NIM_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`. Optional collection secrets: `DECODO_API_KEY` and `APIFY_API_TOKEN` must be configured as GitHub Actions repository secrets; the batch workflow passes them only to the trusted runner, and the manual provider health workflow uses them only for official credential checks. Register providers in the Research Collection panel; credentials are never stored in Supabase or browser code. Apify health uses read-only `GET /v2/users/me`; Decodo health uses one `/scrape` probe request to `https://ip.decodo.com/json` and consumes one request. `GITHUB_COLLECTION_DISPATCH_TOKEN` is a separate optional Cloudflare Worker secret used only to dispatch that workflow; it must never be added to the GitHub runner environment. They are not Cloudflare Worker or browser secrets. Do not add these tokens to Cloudflare frontend variables, Supabase rows or browser storage. Both provider adapters fail closed unless migrations 0048 and 0050 are applied, the owner has enabled a monthly quota policy, and the provider-specific health check has succeeded; Apify also requires a per-run USD cap. Optional Maxun settings remain scaffolding and must not be enabled without a deployed, reviewed service.
+
+Use Cloudflare Dashboard or `wrangler secret put NAME`. Keep secrets out of `wrangler.toml`, `.env.example`, frontend files and GitHub source. Check `docs/PROVIDER_CONFIGURATION_CHECKLIST.md` before adding models. Only free-tier entries explicitly enabled by the owner may be used; never use key rotation to bypass quotas.
+
+## 4. Verify authentication and owner isolation
+
+- Configure the exact `OWNER_EMAIL` allowlist before public exposure.
+- Create the single owner account and complete any email confirmation.
+- Verify login, session refresh, `GET /api/v1/me` and logout.
+- Verify a second unrelated account cannot sign up or read/write owner records.
+- Verify unauthenticated and malformed requests fail closed.
+- Verify browser origins match the deployed frontend exactly.
+- Verify service credentials are never returned by provider status or API responses.
+
+## 5. Initialize safety controls and signature
+
+Only after the corresponding migrations are verified applied:
+
+1. Sign in as the owner.
+2. Initialize autonomy defaults. The database must create a globally paused state; external execution remains disabled.
+3. Confirm the global pause, observe/analyse/draft/internal policy states and audit record.
+4. Test pause/resume and policy changes. A missing autonomy row must remain paused/fail closed.
+5. In Settings, save the exact outbound signature `STANLEE`.
+6. Read the signature back from the authenticated settings API and verify it is the single final line appended by database rendering.
+7. Never create an arbitrary owner ID or bypass owner-authenticated RPCs.
+
+## 6. Verify core owner workflows
+
+Run an authenticated smoke test for each page/API:
+
+- Projects and tasks
+- Assistant conversations and AI provider status
+- Research runs, source URLs and evidence review
+- Product and Partner Studio
+- Leads and CRM
+- Offers
+- Marketing assets
+- Creative briefs
+- Outreach campaign draft, recipient staging, eligibility and template preparation
+- Customer support cases and unsent response drafts
+- Learning plans and milestones
+- Analytics snapshot
+- Operations and durable jobs
+- Settings and autonomy audit
+
+Confirm each record is owner-scoped, persists after refresh, and cannot be accessed by a different user. Confirm error states do not claim success.
+
+## 7. Universal Collection Engine
+
+The GitHub Actions batch workflow registers the reviewed `gigo_safe_http_batch` adapter. The Research workspace now provides owner-facing provider registration, run planning/creation, status refresh, cancellation and collected-item inspection. When `GITHUB_COLLECTION_DISPATCH_TOKEN` is configured, run creation attempts to dispatch the fixed workflow immediately. A five-minute scheduled recovery run is also defined for `main` after the workflow is integrated there. It remains dormant unless the owner sets the GitHub Actions repository variable `GIGO_COLLECTION_WORKER_ENABLED=true`. Until then, a queued run can be started manually from Actions. It uses DNS A-record resolution and pins the selected public IPv4 address, rejects non-public IPv4 ranges, validates each redirect, checks robots policy, caps response bytes, request time, redirects, pages and batch size, and persists progress through lease-protected RPCs.
+
+Before using it:
+
+1. Confirm migrations 0010–0021 are applied.
+2. Add GitHub Actions secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` to the repository. Never add these as repository variables or source.
+3. Create exactly one owner-scoped `gigo_safe_http_batch` provider registration using the onboarding route and inspect its configuration.
+4. Run the manual `GiGo safe collection provider health check` workflow. It probes public HTTPS egress and the database worker RPC, then promotes provider health only if checks pass.
+5. Create a small test run with public pages that permit automated access.
+6. Manually dispatch `GiGo safe collection batch` and inspect the dataset, provenance, counters, checkpoint and audit results.
+7. Verify cancellation, lease loss, retry and duplicate item behaviour.
+
+This adapter collects only metadata from explicitly supplied public HTTPS URLs. It is not a general social scraper. YouTube, Meta and other social connectors require their official API permissions, owner tokens, quotas and platform-policy checks. Candidate providers remain disabled until independently verified.
+
+## 8. Outreach and external communications
+
+Outreach currently supports campaign drafting, partner 50/50 net-revenue terms, contact eligibility review, approved templates and DB-side queue preparation. Queue preparation is not delivery. A guarded Resend adapter now exists as code only: it validates message limits/signature/idempotency, keeps promotional outreach on the marketing channel for registered contacts, and can verify Svix webhook signatures. It remains deliberately unregistered; no sender worker or inbound webhook route invokes it, and no sender credentials are configured.
+
+Do not enable live sending until all of the following exist and pass end-to-end tests:
+
+- Register and integrate the code-only provider adapter into a durable send worker, with authenticated sender identity and exact pre-send campaign/recipient checks. The adapter itself is not an activation gate.
+- Current provider terms and lawful marketing basis confirmed for the target audience and region.
+- Provider marketing contact registration verified.
+- Approved campaign/template and final recipient eligibility recheck immediately before the network call.
+- Suppression, unsubscribe, bounce and complaint enforcement.
+- Signed inbound webhook validation, provider-account verification and message correlation.
+- Idempotent send/retry semantics, audit events, rate limits, quiet hours and emergency pause.
+- Explicit owner approval to activate the sender.
+
+GiGo cannot negotiate binding counteroffers, sign agreements, promise earnings or make financial commitments.
+
+## 9. Deployment and rollback
+
+1. Confirm the latest CI run on the exact commit intended for deployment is green.
+2. Review the diff and ensure no secrets or generated artifacts are committed.
+3. Confirm migrations and secrets are correct.
+4. Deploy only the reviewed branch/commit with Wrangler.
+5. Verify `/healthz`, `/api/v1/status`, login, static asset loading and all smoke tests.
+6. Keep the previous Worker version available for rollback.
+7. Monitor Worker errors, Supabase logs, quota and scheduled job outcomes.
+8. Do not activate external sends, publishing or financial integrations as part of the deployment.
+
+## 10. Owner action boundary
+
+GiGo can prepare budgets, estimates, invoices, payment instructions and reports. The owner alone performs all payments, purchases, subscriptions, transfers, investments, trading, payouts, charges, deposits and withdrawals. No future approval or policy setting may override this permanent financial deny.
+
+
+## Research evidence traceability (migration 0043)
+
+Migration `0043_research_evidence_traceability.sql` adds owner-scoped exact passages, source locators, optional content hashes, atomic claims and claim-to-passage support/contradiction/context links. Claims default to `unverified`. Database triggers require every linked claim, passage and source to belong to the same owner and research run, and RLS protects all new tables.
+
+This schema does not itself upload or extract PDF/HTML/CSV files, perform OCR, create embeddings, or verify claims automatically. Those remain future application/worker work. A saved passage is traceable evidence, not an automatic truth determination. Apply migration 0043 only after reconciling and applying all earlier migrations in order.
+
+
+## 11. Private research documents (migration 0044 + optional R2)
+
+Research document metadata and extraction are implemented, but private object storage is **not currently provisioned**. The owner previously reported that creating the Cloudflare R2 bucket required a payment method, which is outside the zero-budget constraint. Therefore the production Worker configuration intentionally does not declare a `RESEARCH_FILES` binding.
+
+- With no R2 binding, upload and extraction endpoints fail closed with the controlled `PRIVATE_STORAGE_NOT_CONFIGURED` response. Other GiGo modules do not depend on R2.
+- Do not create a paid resource or copy another environment's storage binding to make the deployment pass.
+- If a private R2 bucket becomes available later, create/bind `gigo-research-private` as `RESEARCH_FILES` in the intended Cloudflare account, then restore the binding in `wrangler.toml` and verify it appears in the production deployment before enabling uploads.
+- Migration `0044_private_research_documents.sql` and migration 0045 provide owner-scoped metadata and passage provenance; their presence does not make uploads operational without R2.
+- When R2 is available, verify authenticated owner upload, listing and download; test a second account; enforce the existing 5 MiB limit and supported MIME types (TXT, HTML, CSV and PDF). PDF binary extraction/OCR is not implemented.
+- Until then, keep the UI's storage-unavailable state honest and do not report successful document upload or extraction.
+
+
+## 12. Whop sales monitoring and collection provider quotas (migrations 0047-0048)
+
+Whop integration now has a signed webhook receiver at `POST /api/v1/webhooks/whop`, an owner-only read endpoint at `GET /api/v1/whop/sales`, and a server-only event ledger in migration `0047_whop_readonly_sales_ledger.sql`. The receiver stores allow-listed payment/refund/dispute facts and deduplicates by webhook message ID. It does not store customer contact details or raw payloads. Configure `WHOP_WEBHOOK_SECRET` and `WHOP_OWNER_USER_ID` as Worker secrets, and `WHOP_ACCOUNT_ID` as a Worker variable. The receiver checks the signed message ID and rejects events whose account/company ID does not match `WHOP_ACCOUNT_ID`. The database server secret must already be configured.
+
+Whop checkout and partner payouts remain outside GiGo. Do not request payout, withdrawal, transfer, balance-management or broad account-administration permissions. No 50/50 commission amount is reported until Whop's actual affiliate configuration, fee treatment, refund handling and gross-versus-net basis have been confirmed. The current sales report reflects webhook events only (latest 500), not a historical API reconciliation.
+
+Apify and Decodo adapters are registered by the trusted batch worker only when their respective server-side tokens are configured. Migration `0048_collection_provider_quota_ledger.sql` adds owner-controlled monthly request policies and an atomic reservation RPC bound to the active job lease. Both policies are disabled by default. Decodo reserves one request before each scrape call. Apify reserves one Actor run and passes the configured per-run `maxTotalChargeUsd` and `maxItems` limits to Apify. The owner can review and set both policies in Settings → Collection provider quotas after migration 0048 is applied. Both are disabled by default. The UI only configures request ceilings; it does not add API credentials, mark a provider healthy or activate a runner. Check each provider account's actual free allowance and cost settings before enabling.
+
+The owner-authenticated API `GET/POST /api/v1/collection/quotas` reads and saves these policies under Supabase owner RLS. Migrations 0047-0048 are included in `supabase/GIGO_ONE_FILE_SETUP.sql`; canonical migration files remain the source of truth. Run `npm run db:bundle` after every migration and `npm run db:bundle:check` to verify exact parity. Applying the SQL and configuring Whop/Apify/Decodo are owner-side actions and have not been performed by this code change.
+
+
+## Collection workflow dispatch — feature branch implementation
+
+The Research workspace now includes a bounded public-page collection panel. It can register the built-in safe provider, display healthy supported providers, validate 1–10 HTTPS URLs, ask the server to plan the provider, create a durable run/dataset/job, inspect run counters and view stored metadata, and request cooperative cancellation.
+
+The run API attempts to dispatch only the fixed workflow StanLeeSTT/GiGo/.github/workflows/collection-batch.yml on main. The optional Cloudflare Worker secret is GITHUB_COLLECTION_DISPATCH_TOKEN. Use a fine-grained personal access token scoped to this repository with Actions: write; do not grant Contents: write or other repository permissions. The token is never sent to the browser, passed to the runner, logged or returned by the API. The workflow remains constrained to the feature branch for manual dispatch and main for scheduled recovery.
+
+**Important integration dependency:** GitHub's workflow-dispatch API requires the workflow file to exist on the repository's default branch. The default branch is currently main, and this feature workflow is not yet integrated there. Therefore automatic dispatch may return failed until the reviewed PR is merged. The API leaves the durable run queued and reports the dispatch result honestly; it never claims execution merely because a queue row was created. The workflow also defines a five-minute scheduled recovery on main after integration. No live token has been configured and no collection run has been started by this source change.
+
+The current worker executes one bounded job per batch. The database lease/claim RPCs prevent duplicate claims; the scheduled recovery is a backstop for missed dispatches and retryable jobs. Paid Apify/Decodo requests remain disabled unless the owner separately configures their GitHub runner secrets and enables the database monthly quota policy and (for Apify) per-run USD cap.
+
+
+## Collection provider safeguards — source checkpoint 2026-11-30
+
+Apify and Decodo adapters now run a robots.txt preflight with GiGo's pinned public-HTTPS client before submitting page URLs to the third-party provider. Disallowed URLs are skipped and recorded. Since the third-party crawler's exact user-agent may differ from GiGo's, external-provider preflight requires an explicit `User-agent: *` group; absent wildcard groups, unsupported wildcard/end-anchor syntax, or robots retrieval failures fail closed. Provider JSON responses are limited to 2 MiB, Apify result provenance is constrained to submitted origins, Decodo provider/canonical URLs are validated, and external requests receive the worker cancellation signal. These safeguards are covered by the collection test suite. They do not replace the provider/site terms review or prove that any provider is live/healthy.
+
+YouTube Data API remains catalogue-only. Before enabling it, implement and test its data refresh/deletion retention policy (non-authorized API data generally must be refreshed or deleted within 30 days), clear API-data disclosures/privacy policy, and a user deletion workflow. Do not use unofficial scraping as a workaround. See Google's current quota and developer policy docs: https://developers.google.com/youtube/data/determine_quota_cost and https://developers.google.com/youtube/terms/developer-policies.

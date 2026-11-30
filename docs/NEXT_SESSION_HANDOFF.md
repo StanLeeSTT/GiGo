@@ -1,0 +1,457 @@
+# GiGo — Next ChatGPT Session Handoff
+
+> Read this file and `memory.md` before doing any work. Then inspect the live GitHub branch and relevant source files. This document is a checkpoint, not a substitute for verification.
+
+**Repository:** https://github.com/StanLeeSTT/GiGo
+**Branch:** `feat/universal-collection-engine`
+**Branch URL:** https://github.com/StanLeeSTT/GiGo/tree/feat/universal-collection-engine
+**Latest checkpoint (2026-11-29):**
+- Last verified code/test checkpoint before this paired update: `2f11c06e4ed3a7930a16ef110d8f1ca97e353a87` (Apify/Decodo onboarding, credential verification and migration 0050).
+- `memory.md` and this handoff are updated together in one documentation commit; fetch current HEAD before acting.
+
+**Latest paired documentation checkpoint:** `791d475c256658ab11d5ec4eca0300c15bdb605a` — all four GitHub Actions checks passed. Cloudflare Workers Builds preview for this exact head failed (build `36c90511-880e-4df6-8d46-bc917959a9e6`); owner log excerpt is required.  
+**Last verified source/test checkpoint (2026-11-30):** `5d3d9436968681435cd5585c93d4467381a6ac01` — both GitHub Actions workflows passed; 230/230 tests. Subsequent commits are documentation-only; fetch the actual branch HEAD before the next edit.  
+
+**Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
+
+## User's immediate goal
+
+The user wants GiGo brought to a safe, usable MVP by tomorrow or the following day (2026-11-30/2026-12-01), with no extension beyond that. Work autonomously where safe; don't ask routine questions. Do not sacrifice security or claim unfinished work is complete to meet the deadline.
+
+The user is working from a Free ChatGPT account and regularly hits context-window limits. This handoff system exists so a fresh chat can continue without relying on the previous chat's context.
+
+## Read first
+
+1. `memory.md` — authoritative long-term product, architecture, decisions, safety constraints, database state, integration status and chronological work log.
+2. `docs/GIGO_MASTER_PRODUCT_BLUEPRINT.md` — full product scope and intended capabilities.
+3. `README.md` — setup, current implementation boundaries and user-facing instructions.
+4. Then inspect actual source/tests/migrations for the task at hand. Never assume documentation alone proves runtime state.
+
+## Exact next task — finish build first; no integration or deployment
+
+The user explicitly instructed: continue building; if PR #1 is not ready, finish the build first and wait before deployment. **Do not merge PR #1, push to main, deploy a Worker preview, or deploy production.** Keep PR #1 open and draft until the user explicitly says the build is ready.
+
+### Verified branch state (2026-11-30)
+
+- Repository: `StanLeeSTT/GiGo`.
+- Working branch: `feat/universal-collection-engine`.
+- Latest verified source/test head: `01fc377a266691a67d40c39eee88bb12f509f0ef`.
+- Main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
+- Feature comparison: 812 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature; last verified 159 changed files, 21,654 additions, 209 deletions.
+- Main has not been updated by this work. Do not create a duplicate PR.
+- `memory.md` and this handoff are paired. Fetch the actual branch HEAD and both files again before the next task; this checkpoint SHA may be superseded by the paired docs update.
+
+### Latest collection safety hardening
+
+- Apify result URLs are accepted only when their origin matches a URL explicitly submitted by the owner. Unrelated provider-returned origins are ignored.
+- Decodo provider-returned result URLs and HTML canonical URLs are validated as public HTTPS before becoming provenance; unsafe values fall back to the submitted URL or null.
+- Apify and Decodo provider JSON responses are streamed with a hard 2 MiB byte limit before JSON parsing.
+- External provider adapters receive the collection runner's AbortSignal. Cancellation/deadline can abort an in-flight provider request.
+- Public-page actor execution deadline is 90 seconds to accommodate Apify's fixed synchronous-run timeout. The job lease is 120 seconds and is renewed by the existing heartbeat.
+- Apify/Decodo are wrapped by `createRobotsPreflightAdapter` in `scripts/collection-batch-worker.mjs`. GiGo checks robots.txt with its DNS-pinned public-HTTPS client before forwarding URLs to a third-party provider.
+- **External crawler identity is not guaranteed to match GiGo's own user-agent.** The external preflight therefore requires an explicit `User-agent: *` robots group. Named-agent-only robots files, unsupported wildcard/end-anchor rules, or robots retrieval failures fail closed. The original Safe HTTP adapter retains its own GiGo user-agent policy check.
+- Only URLs within the actor's requested `max_pages` limit are preflighted. Blocked URLs are checkpointed, never sent to the provider, and make the run partial. Robots requests are counted.
+- New tests cover blocked URLs, fail-closed behavior, wildcard group parsing, requested page limits, Apify provenance, provider response caps and cancellation propagation.
+
+### Wrangler dry-run in CI
+
+- `package.json`: `npm run build` executes `wrangler deploy --dry-run --outdir .wrangler/deploy`; it builds but does not upload/deploy.
+- `.github/workflows/ci.yml`: runs the Wrangler dry-run after TypeScript typecheck.
+- `README.md`: documents the dry-run command.
+- The exact source head passed Wrangler 4.166.0 dry-run; log reported 353.28 KiB / 71.53 KiB gzip estimate, then `--dry-run: exiting now`. Nothing was uploaded.
+- This does not validate remote Cloudflare preview deployment, Worker secrets, live bindings or production.
+
+### YouTube Data API decision
+
+- The catalogue lists `youtube_data_api` as an official-API candidate, but no YouTube adapter/actor or key is active.
+- Current Google quota docs report a separate default `search.list` bucket of 100 calls/day (1 quota per call) and 10,000 units/day for other methods by default. Check the actual Google Cloud project; allocations/rules may change.
+- Google developer policy generally requires non-authorized API data to be refreshed or deleted within 30 days and requires clear privacy disclosures and a data deletion path.
+- Do not implement/enable YouTube lead discovery until enforceable retention/refresh/deletion controls, privacy disclosures and quota accounting exist. No unofficial scraping fallback.
+- References: https://developers.google.com/youtube/data/determine_quota_cost and https://developers.google.com/youtube/terms/developer-policies.
+
+### Exact files changed in the latest collection hardening/build
+
+- `src/collection/apify.ts`
+- `src/collection/decodo.ts`
+- `src/collection/actors.ts`
+- `scripts/collection-batch-worker.mjs`
+- `tests/collection-apify.test.mjs`
+- `tests/collection-decodo.test.mjs`
+- New `tests/collection-robots-preflight.test.mjs`
+- `package.json`
+- `.github/workflows/ci.yml`
+- `README.md`
+- `docs/UNIVERSAL_COLLECTION_ENGINE.md`
+- `docs/PRODUCTION_READINESS.md`
+- `memory.md` and this handoff.
+
+### CI verification at exact source/test head 01fc377
+
+- Full CI run `46359009819`: success — TypeScript, Wrangler dry-run, SQL bundle parity and **229 tests passed, 0 failed**.
+- TypeScript/browser/collection run `46359009888`: success.
+- Corresponding earlier checks `46359004885` and `46359004937`: success.
+- SQL bundle parity: 41 canonical migrations 0010–0050.
+- The first two runs for this robots parser failed due to over-escaped line breaks in the source parser/test fixture; both were corrected and the final exact source head is green. Do not hide the earlier failure; use only the latest green checkpoint for readiness claims.
+
+### Cloudflare preview — still failed at latest source head
+
+- Workers Builds preview for exact source head `01fc377a266691a67d40c39eee88bb12f509f0ef` failed. Build ID `7ae8ad5b-ec99-4596-957b-329ed712a5bc`.
+- Dashboard log: https://dash.cloudflare.com/b6de1b53e37fcd468e78440b22bbf113/workers/services/view/gigo-api/production/builds/7ae8ad5b-ec99-4596-957b-329ed712a5bc
+- No preview URL was produced. The Cloudflare dashboard log is inaccessible through GitHub integration/public web. Ask owner to inspect it and paste the actual error excerpt; do not guess root cause.
+- Wrangler dry-run success does not resolve the Cloudflare preview failure.
+- Do not run `wrangler preview`, `wrangler deploy`, or any remote Cloudflare deployment without explicit authorization.
+
+### Live state — do not assume
+
+- No live Supabase SQL was run.
+- Migrations 0049 and 0050 remain source-only.
+- Owner previously applied older one-file bundle through 0048. **Never rerun the updated bundle.** After review and separate explicit approval, apply only standalone migrations 0049 then 0050, once each and in order.
+- No Cloudflare Worker secret, GitHub PAT, repository variable, provider credential, provider activation or scheduled recovery was configured.
+- No collection run was created/executed. No external outreach, publishing, commerce or financial action occurred.
+- PR #1 remains open/draft/unmerged; no main update or deployment.
+
+### Next engineering priorities
+
+1. **Current exact next task:** ask owner for the actual Cloudflare Workers Builds failure excerpt for build `36c90511-880e-4df6-8d46-bc917959a9e6` and diagnose the error from its log. No dashboard log access is available through GitHub; do not guess or deploy.
+2. Operations audit-log integrity hardening is complete at source level; current head CI is green (230/230 tests). Migration 0049 remains unapplied.
+3. Build YouTube API retention/refresh/deletion and privacy-policy controls before implementing any YouTube Data API actor.
+4. Add authenticated end-to-end smoke tests only against a safe staging/test Supabase project after owner authorizes test credentials; never touch production DB from chat.
+5. Evaluate bounded PDF text extraction/OCR separately; distinguish stored PDFs from searchable extracted text.
+6. Preserve safeguards: no login/CAPTCHA/access-control/rate-limit bypass; no real outreach; no email sending; no publishing; no external commerce; no money movement.
+7. Keep PR #1 open/draft. Integration and deployment are separate later decisions and require explicit user authorization.
+
+## Current high-priority known boundaries
+
+- GiGo is a unified personal AI/business operating system, not just a scraper or CRM. Preserve the scope in the master blueprint.
+- The current collection engine is not universal social scraping. Authorized platform APIs/public data only; no bypassing login, CAPTCHA, access controls, rate limits or terms.
+- Decodo has a real adapter (`src/collection/decodo.ts`) and a monthly quota ledger in migration 0048; expected Actions secret is `DECODO_API_KEY`. Its health check consumes one request and health promotion requires migration 0050. No key or health status is confirmed.
+- Apify has a real adapter (`src/collection/apify.ts`); owner reports adding its Actions secret, but exact name and credential validity are unverified. Workflow expects `APIFY_API_TOKEN`; provider quota and per-run USD cap remain required.
+- Decode is a separate user-requested research candidate, not Decodo. No exact product URL/API docs or pricing/free-tier details are available; do not invent a credential name or adapter.
+- Whop is intended for read-only purchase/refund/dispute monitoring. Never handle checkout, payouts, withdrawals or settlements.
+- Outreach must remain disabled until sender/provider/webhook, contact eligibility, suppression, approved templates, consent, pre-send rechecks and audit controls are verified. No real outreach during tests.
+- Financial actions/money movement are permanently prohibited.
+- AI provider keys stay server-side; no paid fallback and no key rotation to evade rate limits.
+- User wants free/no-card solutions. Do not silently introduce paid dependencies.
+- No deployment, merge, production activation, secret changes or new live SQL execution without appropriate explicit authorization.
+
+## Work protocol for every session
+
+1. Fetch latest branch head and inspect repository state before editing.
+2. Read the relevant source, tests and migration files. Do not trust stale memory over code.
+3. Make one coherent, verifiable implementation change at a time.
+4. Run the most relevant checks; for broad changes run typecheck, full tests, browser syntax checks and SQL bundle parity checks where available.
+5. Update `memory.md` with exact paths, changes, commit(s), tests/CI, live-vs-source status, risks and next action.
+6. Update this handoff checkpoint whenever the immediate next task or verified branch state changes materially.
+7. Fetch both updated files from GitHub to verify their contents and record the commit SHA.
+8. Give the user concise, Android-friendly instructions only when their action is required. Never claim success before verification.
+9. Preserve previous decisions and safeguards. If context is missing, recover it from GitHub before asking the user to repeat it.
+
+## Copy/paste prompt for a new ChatGPT window
+
+> Continue my GiGo project from the existing GitHub repository. I use the Free ChatGPT account and may have lost the previous chat's context. First read `memory.md`, `docs/NEXT_SESSION_HANDOFF.md`, `docs/GIGO_MASTER_PRODUCT_BLUEPRINT.md`, and `README.md` on branch `feat/universal-collection-engine`. Fetch the current branch HEAD and verify the actual code/database documentation before making assumptions. Follow the exact next task in NEXT_SESSION_HANDOFF.md. Do not restart completed work or ask me to repeat facts already recorded. Work step by step, prefer free/no-card options, keep GiGo's full business-operating-system scope, preserve all security/approval/consent/financial-action safeguards, and update memory.md after every meaningful GitHub task. Distinguish committed code from SQL applied in Supabase, configured providers, and deployed/live features. Do not merge, deploy, run live SQL, activate providers, send outreach, or perform financial actions without the required explicit authorization. If something is uncertain, verify it rather than guessing.
+
+## How to resume
+
+Open a new ChatGPT chat and paste the prompt above. If the new chat cannot access the repository automatically, provide this repository/branch URL:
+https://github.com/StanLeeSTT/GiGo/tree/feat/universal-collection-engine
+
+Then ask it to read the two handoff files before continuing.
+
+
+## Continuation update — Operations audit-log integrity — 2026-11-30
+
+- Actual branch HEAD at this update: 4cee24f593db1d971a459a79ddb1c184fed1c1f3.
+- Found that authenticated clients could append forged operation_events through both the API route and the migration-0008 insert policy. The Operations Centre UI only reads events, and trusted Worker code appends them using service_role.
+- Updated src/index.ts to reject authenticated POST/PATCH for operation_events; GET remains owner-scoped. Updated migration 0049 to drop the authenticated insert policy, preserve owner SELECT, revoke all table privileges from public/anon/authenticated/service_role and grant authenticated SELECT plus service_role SELECT/INSERT only. Added regression coverage in tests/operations-security.test.mjs.
+- Regenerated the 0049 block inside supabase/GIGO_ONE_FILE_SETUP.sql so it exactly matches the canonical migration. Corrected the bundle script's stale completion message from 0010-0049 to 0010-0050. Updated docs/PRODUCTION_READINESS.md.
+- Commit sequence: 75bd1bec (initial API edit), f1d2a7e (migration), f9e9eee (tests), bf9d3b5 (bundle), ef18e3b (bundle script), 7803e1b (readiness docs), 4cee24f (correct API guard placement).
+- Verification of fetched files: API guard is inside handleOperationsResource; canonical 0049 SQL is byte-for-byte matched by the embedded bundle block; tests include API and SQL assertions. Intermediate CI for 7803e1b failed with TS2367 because the first broad text replacement placed the guard in a Research handler. This was fixed in 4cee24f; corrected-head runs 46361203881 and 46361203885 were pending at handoff time.
+- Migration 0049 remains unapplied. The old setup bundle was previously applied only through 0048; do not rerun the updated bundle. If separately approved, apply standalone 0049 then 0050 once each in order. No deployment, merge, secrets, provider activation, collection, outreach or financial action occurred. PR #1 remains open/draft.
+- Next: verify corrected-head CI; then obtain the actual Cloudflare preview failure log excerpt (build 36c90511-880e-4df6-8d46-bc917959a9e6) and continue YouTube API retention/refresh/deletion/privacy controls before building an actor.
+
+
+### SQL bundle parity correction — 2026-11-30
+
+- The corrected API code at 4cee24f passed typecheck and build, but CI caught that the 0049 block embedded in the one-file bundle was missing the canonical migration's final newline. The bundle equality test and bundle check failed; the full test run had 229/230 passing, with only the canonical bundle equality test failing.
+- Fixed the bundle in commit f264457f8253d48de3ad6288aa0b583b796389ab. A fresh fetch confirms the embedded 0049 migration is byte-for-byte identical to the canonical migration.
+- Fresh Actions runs on f264457: GiGo checks 46361327663 and TypeScript typecheck 46361327664; both were in progress at this checkpoint. Re-check these before marking the task complete.
+- Current branch HEAD at this checkpoint: f264457f8253d48de3ad6288aa0b583b796389ab. Do not rerun the setup bundle against the existing Supabase project; migration 0049 remains unapplied.
+
+
+### Source checkpoint CI passed — 2026-11-30
+
+- Implementation checkpoint f264457f8253d48de3ad6288aa0b583b796389ab passed both Actions workflows: 46361327663 and 46361327664.
+- TypeScript, browser JavaScript syntax, Wrangler dry-run, SQL bundle parity (0010-0050) and all 230 Node tests passed. Wrangler ran with --dry-run and did not upload/deploy.
+- Current branch HEAD at this paired-doc update: 00a4d14c8fc2df9159e643dcaa78d0067eac2723. Documentation-head runs 46361383214 and 46361383364 were in progress; check those before declaring the docs head green.
+- Migration 0049 remains unapplied; do not rerun the one-file bundle. PR #1 remains open/draft; no merge/deployment/live SQL/secrets/provider activation/outreach/financial action.
+
+## Recovery checkpoint — 2026-11-30
+
+### Exact branch and CI state
+- Current branch HEAD: `5d3d9436968681435cd5585c93d4467381a6ac01`.
+- Current-head Actions both passed: GiGo checks `46361423015`; TypeScript typecheck `46361423028`. The full suite reports 230 passed, 0 failed; Wrangler dry-run and SQL bundle parity passed. No deployment occurred.
+- Branch comparison: 835 ahead / 6 behind main. PR #1 remains open/draft/unmerged.
+- Operations audit-log hardening is completed in source and CI. Migrations 0049 and 0050 remain unapplied. Do not rerun the consolidated SQL bundle; the user previously applied it through 0048.
+
+### Recovered unfinished task
+- Previous chat ended while waiting to diagnose Cloudflare Workers Builds preview build `36c90511-880e-4df6-8d46-bc917959a9e6` for commit `791d475c256658ab11d5ec4eca0300c15bdb605a`. The dashboard log is private/inaccessible through GitHub tools. Owner must share the actual error excerpt/screenshot. Do not guess or retry/deploy.
+- Older preview build `7ae8ad5b-ec99-4596-957b-329ed712a5bc` was recorded for source head `01fc377...`. Current HEAD's Cloudflare preview status is not verified.
+
+### Provider onboarding notes — Apify vs Decodo vs Decode
+- Owner reports adding an Apify key to repository Actions secrets; exact name cannot be read/verified here. Runner expects `APIFY_API_TOKEN`. This is not proof that Apify is registered, healthy, quota-enabled or running.
+- Decodo is already implemented (not Decode): adapter `src/collection/decodo.ts`; Actions secret expected `DECODO_API_KEY`. Add it at GitHub repository Settings → Secrets and variables → Actions → New repository secret. In GiGo, Research → Research Collection → Register Decodo; then Settings → Collection provider quotas to choose and enable a monthly request ceiling. Only after review and explicit authorization apply migration 0049 then 0050 and run the manual `GiGo safe collection provider health check`. The Decodo check consumes one request via its `/scrape` probe; do not run it without approval. Registration does not store keys.
+- Decode is separately named in the user's roadmap and remains an unverified candidate. No URL/domain/API documentation/pricing/free tier was supplied. Obtain its exact official product URL/docs before selecting a secret name, implementing adapter code or claiming compatibility.
+- Existing workflows expect `APIFY_API_TOKEN` and `DECODO_API_KEY` as GitHub Actions repository secrets. They are not Cloudflare Worker secrets, Supabase values, frontend values or browser storage.
+
+### Next
+1. Get the Cloudflare build failure log excerpt and diagnose.
+2. Continue YouTube API refresh/retention/deletion/privacy and quota controls after resolving the build-first blocker.
+3. Research Decode only after its exact product identity/API docs are supplied.
+4. Keep PR #1 open/draft; no merge, deploy, live SQL, provider activation, outreach or financial action without explicit authorization.
+
+
+### Paired documentation refresh reference — 2026-11-30
+
+- Recovery/provider updates were committed in `memory.md` (`2fcc2bd4a8cce43c1d863abb812ffebed92e755d`), this handoff (`9553e7d2ea7bd675e312d86165cfc84c61d6edba`) and `docs/WHOP_APIFY_INTEGRATION.md` (`4d9351a400583c470c88dc05a70f2ff566b203bd`). Files were fetched again and key updated content was verified.
+- The last verified source/test checkpoint is `5d3d9436968681435cd5585c93d4467381a6ac01`, with runs `46361423015` and `46361423028` green and 230/230 tests. No Actions run/status was returned for docs-only commit `4d9351a`; don't claim the latest docs-only commit has CI.
+- Fetch the actual branch HEAD before the next source or documentation edit.
+
+
+## Continuation — Assistant tool audit and morning delivery architecture — 2026-11-30
+
+### Exact current checkpoint
+- Branch: `feat/universal-collection-engine`.
+- Latest verified implementation checkpoint: `b20d6afd205940a6c6c7f00ce544312f8f446020`.
+- Paired design document: `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md` at `636af1ecd43d2691ee9fccbb97510184d51a6d15`.
+- `memory.md` update: `06492c4f38f102338e0cc4b017fcd84bc0dc2b20`.
+- PR #1 remains open/draft/unmerged. Do not merge or deploy.
+
+### Assistant registry/runtime audit — fixed in source
+- The model runtime has 50 callable tool definitions and 50 matching execution handlers.
+- Registry initially had two available-tool naming mismatches: `marketing.write_assets` and `creative.generate_assets`. Corrected to `marketing.create_asset` and `creative.create_brief`.
+- Corrected stale conversation creation wording: `conversations.create` is callable.
+- The three genuinely unimplemented external actions remain planned: `outreach.send`, `launch.publish`, `commerce.manage_payments`.
+- Added `tests/assistant-tool-registry.test.mjs` to enforce exact available registry/runtime parity, unique IDs, an execution handler for every model-exposed tool, planned-only boundaries, and correct conversation-create claims.
+- Updated `tests/autonomy-policy.test.mjs` to assert the corrected IDs.
+- Corrected stale Assistant system guidance about supported HTML/CSV/text extraction, stored-but-not-extracted PDFs, and the internal creative/support/analytics/learning tools versus unavailable external delivery.
+- Improved `public/shared.js` so browser fetch failures show an actionable GiGo API connectivity message instead of raw `Failed to fetch`; added `tests/shared-api-errors.test.mjs`.
+- Important limitation: this proves registry parity and source-level handler presence, not successful live Supabase/RLS execution of all 50 tools. A staging harness and per-tool read/write/cleanup tests are still required.
+- Conversation search/list/message tools exist, but the current Assistant page does not automatically restore a saved conversation visually after reload. Build conversation history/restore UI and test recovery. The exact cause of the user's previous network failure is not established without Cloudflare/Worker logs.
+
+### Exact files and commit sequence
+- `src/assistant/registry.ts` — `2057e560225df63c974699b04ce7eb24e5da0941`
+- `tests/assistant-tool-registry.test.mjs` — `a69066b97c91c4ddd787878f7fc22503afbbea4b`, `7506a7f830cc23dab09acf910e0891fd2c260d1f`, `b20d6afd205940a6c6c7f00ce544312f8f446020`
+- `tests/autonomy-policy.test.mjs` — `8db893f7ac373eb8b5bc4b1ecb45bdb3395b6021`
+- `src/assistant/runtime.ts` — `9ed5254f83a416498e5b72ac952b9ef3c4d3634d`
+- `public/shared.js` — `637dd8cc95dc1e654b381fb2ca957156193a21bf`
+- `tests/shared-api-errors.test.mjs` — `b38ecb27e436b92885f17bf04db46d820049969f`
+- `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md` — `636af1ecd43d2691ee9fccbb97510184d51a6d15`
+- `memory.md` — `06492c4f38f102338e0cc4b017fcd84bc0dc2b20`
+
+### Verification
+- First test run failed two stale registry assertions in `tests/autonomy-policy.test.mjs`; corrected.
+- Green implementation checkpoint `b20d6afd205940a6c6c7f00ce544312f8f446020`: GiGo checks run `46385427562` and TypeScript typecheck `46385427509` succeeded. Full Node suite **235/235 passed**. Typecheck, browser JS syntax, collection tests, Wrangler dry-run and SQL bundle parity passed. No deployment.
+- The later docs-only commits have not been separately CI-verified.
+
+### Morning briefing and communications findings
+- Existing one-minute Cloudflare cron and durable `daily_briefing` job already create an internal report from tasks, approvals, recent jobs and Operations Centre events. Completion currently creates only an in-app notification.
+- Existing browser speech input/output requires the Assistant page to be open; it is not a telephone call or background wake-up.
+- Free-first sequence: idempotent daily schedule (suggested `Africa/Lagos`, 07:00, owner confirmation pending) → PWA/Web Push → optional WhatsApp text template → optional paid normal telephone call.
+- Meta's current Calling API excludes Nigerian (+234) business sender numbers from business-initiated WhatsApp calls. User-initiated calls remain possible but require the owner to call GiGo. Do not bypass this restriction.
+- Proactive WhatsApp templates can incur per-delivered-message charges; non-template audio messages require an open 24-hour customer-service window. The monthly 1,000-message free tier is for service messages, not proactive template messages.
+- Twilio's published Nigeria mobile outbound call rate is approximately USD 0.2349/minute. Do not activate a call provider until owner approves a budget cap and phone destination in secure Settings.
+- Design details and official references are in `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md`.
+
+### Decodo state
+- Decodo adapter is already in `src/collection/decodo.ts`, currently using /scrape only; /search, /map and /crawl are not yet implemented as GiGo actors.
+- Secret name expected by the trusted GitHub Actions runner: `DECODO_API_KEY`. Never paste it in chat or browser settings.
+- Connection still needs provider registration, enabled owner quota, migrations 0049/0050 and a successful manual provider health check. Decodo health check consumes one request. No secret/registration/health status has been verified.
+- Official Decodo page advertises up to 10K free requests / $5 credit with no card; confirm exact allowance in the owner's dashboard before activation: https://decodo.com/web-data-api.
+- User's existing Supabase setup bundle was applied through 0048. Do not rerun the bundle. Migrations 0049 and 0050 remain source-only. No live SQL, secret configuration, provider registration/activation, or health probe has occurred.
+
+### Next tasks
+1. Build a safe runtime test harness for the actual 50 tools (owner-scoped read/write checks, error paths, test records and cleanup); do not test against production.
+2. Build conversation history/restore UI and an authenticated recovery test; request Cloudflare logs if the raw failure persists.
+3. Verify daily schedule dispatch is idempotent per owner/local date; add timezone/time/channel preferences and delivery status.
+4. Implement Web Push first; then WhatsApp Cloud API text templates under opt-in and billing safeguards.
+5. Prepare the owner-facing Decodo secret/registration/quota steps; request explicit approval before migrations 0049/0050 and the billable health check.
+6. Only then consider an optional paid phone-call provider with an explicit monthly cap.
+
+
+## Continuation — Saved conversation restore and daily schedule clarification — 2026-11-30
+
+- Latest implementation checkpoint: `9d39f8ad12709da9af5a6575664eb51de1d11645`.
+- Daily briefing design clarification: `0dc66aadc51a61cb896d02bef6c2f06bb579956c`.
+- Memory update: `9035ee4e839d3dff2cc9508b4fd19c972c72bb47`.
+- `public/assistant.html`: added History toggle, saved conversation panel and refresh control.
+- `public/assistant.js`: added owner-scoped saved conversation listing and message restore. It loads conversations via `GET /api/v1/conversations`, messages via `GET /api/v1/messages?conversation_id=...`, and restores them into the chat feed; new session closes the history panel.
+- `public/styles.css`: added responsive history panel and selectable conversation styles.
+- `tests/assistant-history-ui.test.mjs`: added tests for UI controls and authenticated API resource wiring.
+- Green CI checkpoint `9d39f8ad12709da9af5a6575664eb51de1d11645`: GiGo checks run `46385718693` succeeded; **237/237 tests passed**. Typecheck run `46385718286` was still in progress at the last query; separate run `46385710108` succeeded. Recheck latest CI status.
+- Not live-verified: conversation restore against actual Supabase owner records. No production DB operations, deployments or real outreach were performed.
+
+### Daily schedule UI already exists
+- `public/operations.js` already supports schedule_type=daily, validates a 24-hour HH:MM time and stores timezone `Africa/Lagos`. The schedule form can create a `daily_briefing` job.
+- The existing daily briefing job compiles tasks, approvals, recent jobs and operation events. The current delivery still only creates an in-app notification. No push/WhatsApp/telephone delivery adapter exists.
+- The owner has not confirmed the morning time. Suggested 07:00 Africa/Lagos remains only a proposed default. Do not create/enable a live schedule without the owner's explicit time and activation approval.
+- Design document `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md` now records the existing scheduler UI and the remaining channel-delivery work.
+
+### Next
+1. Recheck current PR head, CI, main comparison and draft/unmerged status.
+2. Exercise conversation list/restore against a safe owner test workspace; diagnose any remaining "Failed to fetch" with Cloudflare logs.
+3. Continue safe runtime tests of the 50 Assistant tools; static parity does not prove every DB write/read works.
+4. Implement Web Push (owner-only subscription, VAPID secrets, notification deep link and delivery log).
+5. Then implement optional WhatsApp Cloud API text templates; confirm business sender, recipient opt-in and costs.
+6. Prepare Decodo /scrape activation checklist; no secret/migration/provider activation or paid health probe until explicit approval.
+
+
+## Continuation — Collection dispatch ref, GitHub workflow limitation and Nigeria voice options — 2026-11-30
+
+### Source and test checkpoint
+- Functional source checkpoint: `4e30661e3e0d78b47fefec17e120fa0a8790965b`.
+- Current memory update: `3a816e7a21cddcb02c36a5ab1eac4bd950554065`.
+- PR #1 remains open, draft, unmerged. Do not merge/deploy.
+
+### Collection runner ref
+- `src/collection/dispatch.ts`: added optional trusted server-side runner ref with safe validation; default is still main. Functional commit `ae48512f44974bc54d73711b584b615abf07d94c`; comment correction `75576ce71c53dd0d156b9729073252e7c9da1024`.
+- `src/index.ts`: added `GITHUB_COLLECTION_RUNNER_REF` Env config and passed it from the Worker only. Commit `e7bee44a87aeadc9a7db9ce8d5fe341dfa7e6670`.
+- `tests/collection-dispatch.test.mjs`: test default main, feature ref, invalid ref fallback. Commit `a6d4b2ba659de11c7170b4f16e269e1e7ba66d3a`.
+- `tests/collection-dispatch-route.test.mjs`: verify Worker config wiring. Commit `aa9ced600bd1f3ed2632b35eb03ea91636b41ec0`.
+- `.env.example` and `docs/UNIVERSAL_COLLECTION_ENGINE.md` document the setting; latest doc correction `2723743062ca54d90c45f50a18428234c35f615f`.
+
+**Critical correction:** the configurable ref does not bypass GitHub's rule that a `workflow_dispatch` workflow file must exist on the repository default branch. Both collection workflows currently exist only on the feature branch, not `main`; therefore REST dispatch and live Decodo health workflow dispatch remain unavailable until the workflow file is integrated onto the default branch. Do not claim the ref change makes pre-merge live dispatch possible. Keep PR draft/unmerged; use CI/mock tests for now. Do not add workflow files to main without approval.
+
+### Tests and failures
+- A temporary test attempted to dynamically import `src/index.ts` to exercise the Worker routes; Node could not resolve its extensionless TypeScript imports. This was a test harness resolution failure. Removed the dynamic import test and retained the static History UI/API route tests.
+- Commit `4e30661e3e0d78b47fefec17e120fa0a8790965b`: GitHub Actions GiGo run `46386462033` and typecheck `46386462078` succeeded; **239/239 tests passed**. Typecheck, build, SQL bundle parity and Node suite passed. No deployment. Later commits `75576ce`, `c02acec`, `2723743` only adjust comments/docs.
+
+### Nigeria voice provider review
+- Twilio official Nigeria mobile outbound call rate: USD 0.2349/minute. Simplest verified standard PSTN call option but paid.
+- Africa's Talking confirms Voice service availability in Nigeria; number acquisition requires voice-service request, KYC/contract and payment. The exact 2026 Nigeria rate PDF has not yet been extracted, so do not quote an unverified rate.
+- Plivo shows USD 0.1630/min for Nigerian mobile on its country pricing page, but its official Professional pay-as-you-go plan can call only US/India; calling Nigeria requires Enterprise, so it is not a viable no-budget option.
+- WhatsApp business-initiated calls from +234 sender numbers are not supported by Meta. Do not use unofficial WhatsApp clients or workarounds.
+- Preferred order: PWA/Web Push first (free), WhatsApp Cloud API text template if the owner has a separate business sender and accepts template fees, then normal PSTN call through a Nigeria-capable provider with an explicit spend cap. Start with one-way spoken briefing, not real-time conversational voice.
+- Details and official links are in `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md`.
+
+### Activation state
+- No dispatch token/ref, Decodo key, phone provider credentials, VAPID keys, WhatsApp token, phone destination or push subscription has been configured.
+- No live SQL migrations 0049/0050/0051 applied, provider registration/health check, push notification, WhatsApp message or phone call has occurred.
+- Operations Centre already supports a daily routine with 24-hour time and timezone `Africa/Lagos`; owner time confirmation pending. 07:00 is only a suggested default.
+
+
+## Continuation — Single-owner always-on model, Telegram bot and research exports — 2026-11-30
+
+**Latest implementation source checkpoint:** 48ca1b5d1d66447a74c2ff0ba936298d0bf42c3e  
+**Latest paired memory update:** 611d051c229ee09b5524b383d7ec7963a49fd63c  
+**PR #1:** open, draft, unmerged. Latest checked comparison: 928 commits ahead / 6 behind main; main SHA 01fd34d5bd76c94f3d77cb5437806c3f02c59a46. Do not merge or deploy.
+
+### User's clarified product direction
+- GiGo is a private, single-owner assistant/business operating partner for now. No multi-tenant SaaS/public signup/marketing/events until the owner explicitly authorizes that phase.
+- Telegram is the first personal messaging channel; WhatsApp is deferred due cost. The user may create a bot via @BotFather. Never ask them to paste the bot token into chat; configure it only as a Cloudflare Worker secret.
+- 24/7 means durable, event-driven scheduled jobs, not a browser kept open, a laptop kept awake or fake keep-alive pings. Worker cron is every minute, but execution requires a deployed Worker and server-only Supabase secret. No active schedule or Telegram delivery has been configured.
+- Partner work can research, score, draft proposals and analyse counteroffers. It must not send external messages, make binding negotiations, sign or commit the owner without exact-scope approval and permitted execution. 50/50 net-revenue remains a draft starting point.
+- The desired Product Factory is staged, evidence-backed and partner-specific. A 40-page guide is a quality target only when appropriate, never filler. Product Factory blueprint: docs/GIGO_PERSONAL_AUTONOMY_AND_PRODUCT_FACTORY.md.
+
+### Assistant and daily briefing changes
+- src/assistant/runtime.ts now has rules for one-owner mode, event-driven always-on operation, truthfulness about job states, research evidence, product quality and cross-channel memory.
+- Daily briefing now gathers tasks, approvals, jobs, events, research runs, research opportunities, partner candidates, leads, products and offers; it gives three next actions and does not call a record "new" unless timestamps support that.
+- Business review now includes partner candidates and research opportunities, uses only stored evidence and flags missing metrics/due diligence rather than inventing them.
+- Relevant commits: runtime prompt b938d3f55c0c4554c61c9bd923db50410b6de98c; daily briefing context c3d188acb842d42f032b4c9917957dae16d3a70b; partner review context 3ec4856560f39e9ddc9d964c1bd26a31db64c55c.
+
+### Telegram implementation (feature branch only)
+- New src/integrations/telegram.ts: private-message parsing, webhook secret verification, bounded sendMessage, random one-time pairing code and SHA-256 hash, setWebhook, getMe and setMyCommands.
+- src/index.ts: authenticated Settings status/pair/disconnect and webhook setup endpoints; public webhook route protected by Telegram secret-token header; only private chats; verifies paired Telegram user ID and chat ID; pairing code is one-time and expires in 10 minutes; messages saved to shared owner-scoped conversation tables; keyword-matched prior conversations and saved memory are included for recall.
+- Commands: /start, /help, /status, /briefing, /research <question>, /pause, /resume. Normal Telegram AI chat is text-only and does not yet expose the full website tool suite.
+- Daily briefing creates a durable telegram_delivery_receipts row when an enabled owner connection exists. The Worker cron processes and retries failed delivery with a five-attempt ceiling/backoff. Settings exposes recent delivery status. Telegram Bot API does not promise exactly-once delivery, so a rare duplicate can occur if Telegram accepted a message but GiGo failed to record the sent receipt.
+- Settings UI: public/settings.html and public/settings.js include webhook setup, pairing, status, disconnect and delivery history.
+- Worker secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET; optional TELEGRAM_BOT_USERNAME. ALLOWED_ORIGINS supplies the trusted HTTPS Worker origin used to register webhook, not arbitrary request Host. .env.example documents placeholders only.
+- Docs: docs/TELEGRAM_BOT_SETUP.md and docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md.
+- No token, webhook, BotFather account, Telegram user/chat ID or live message has been configured. Voice notes and voice replies are not implemented.
+
+### Telegram migration and SQL bundle
+- New supabase/migrations/0051_telegram_owner_connection.sql: one global owner connection, one-time pairing hashes, webhook update idempotency receipts, durable daily-briefing delivery queue, RLS and service-role-only grants.
+- Apply sequence to existing project only after schema check and explicit approval: standalone migrations 0049, 0050, 0051, in order. No live migration was applied.
+- Updated scripts/build-supabase-bundle.mjs and tests/supabase-one-file-bundle.test.mjs for canonical migrations 0010–0051 (42 files); updated supabase/GIGO_ONE_FILE_SETUP.sql.
+- Fixed malformed wrapper text in canonical supabase/migrations/0046_decodo_web_data_api.sql and restored its exact bundle block. Migration file commit 32de6aa504c1d04f9118abd990ebe68975fc36d9; final bundle correction 91853041156a1e2022e91e24adb7a0af18aebbc4.
+- IMPORTANT: existing DB already has 0010–0048 applied. The consolidated SQL file is historical bootstrap only and its preflight intentionally blocks re-run. Never run the consolidated file again; apply only standalone 0049→0050→0051 after verification/approval.
+
+### Research report exports
+- Research page now exports Markdown, JSON, CSV and print-ready HTML with source register, claim review table, exact evidence passages, opportunities and source/claim status charts.
+- Print-ready HTML can be printed and saved as PDF by the browser. This is not a server-side PDF renderer.
+- CSV protects against spreadsheet formula injection. These are evidence reports, not the complete sellable Product Factory deliverable.
+- Files: public/research.html, public/research.js, tests/research-export-formats.test.mjs.
+
+### Verification
+- At source checkpoint 48ca1b5d1d66447a74c2ff0ba936298d0bf42c3e, GitHub Actions typecheck 46399856766 and GiGo checks 46399856992 succeeded; 257 tests passed, 0 failed. Typecheck, Wrangler dry-run build, SQL bundle parity and full Node tests passed.
+- Earlier checkpoint c8249d7726ee9e0aa835158a8de106b8ac23a39b also passed 257/257. Subsequent docs/paired memory changes must not be treated as a source regression unless CI says so; fetch latest head and CI before further edits.
+- No Cloudflare deployment, no live SQL, no Telegram or Decodo secrets, no provider health check, no outbound outreach or financial action.
+
+### Next tasks
+1. Recheck latest PR head, GitHub Actions and Cloudflare preview status.
+2. Build actual Product Factory staged blueprint/chapter persistence and exportable product package (PDF/DOCX/CSV/JSON) with charts/illustrations and quality checks. Do not claim 40-page product generation until real files exist and are checked.
+3. Finish Telegram end-to-end only after owner approval: configure Worker secrets, apply 0049→0050→0051, deploy, pair from Settings and test /briefing, /research, notification retries and disconnect.
+4. Add full owner-scoped workspace tool execution from Telegram only after security/runtime parity audit; voice notes/audio replies later.
+5. Then activate Decodo after provider registration, quota, credentials and workflow default-branch integration. The feature-only GitHub collection workflows still cannot be dispatched by REST until present on the repository default branch.
+6. Keep PR #1 open and draft. No merge, deployment, live SQL, secret edits or real outreach without explicit owner approval.
+
+
+### Final verification after paired handoff/memory updates
+- Memory final verification note commit: 1e8a970eb60c923a69068e5208cc1aee9ccedce7.
+- At branch head 41eec8cc0a25bb8404bc24cd0fdfda0c40e42a95, GiGo checks run 46400117442 and TypeScript typecheck run 46400117389 both succeeded. npm run typecheck, npm run build, npm run db:bundle:check and npm test passed; 257 tests passed, 0 failed.
+- The memory append and this handoff append are documentation-only changes after the verified source checkpoint. Recheck CI at the new latest head before any source changes or deployment.
+
+
+## Owner update — Telegram bot created; Decode key obtained (2026-11-30)
+
+- The owner has created the Telegram bot and saved its BotFather API token. The owner has also obtained an API key for a separately named tool, “Decode”. Neither key has been shared in chat or configured as a secret. No live bot connection or scraping request has occurred.
+- Secret destinations are different:
+  - Cloudflare Worker secrets: `TELEGRAM_BOT_TOKEN` and a separate random `TELEGRAM_WEBHOOK_SECRET` (32–64 URL-safe characters). Optional plain variable: `TELEGRAM_BOT_USERNAME`.
+  - GitHub repository → Settings → Secrets and variables → Actions: `DECODO_API_KEY` for the already implemented Decodo collection adapter. The workflow also expects `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and optionally `APIFY_API_TOKEN`.
+- Do not add a Decode secret or implement a Decode adapter until its exact official product URL/API documentation is supplied. Do not assume Decode is Decodo.
+- Telegram activation still requires migration 0049→0050→0051, a successful approved deployment, webhook registration and private pairing. The Decodo provider health workflow makes a real provider request and must not be run without explicit approval; it also requires migration 0050, registration and owner quota configuration.
+- Current inspected feature branch head: `693e936c86f89ea6893df53776b2ac7546df3fcd`; PR #1 remains open/draft/unmerged. Current-head Actions runs `46400291916` and `46400292218` passed (257 tests in the GiGo checks run). No secret, live SQL, deployment or provider activation was performed.
+
+
+## Owner clarification — Telegram bot token vs webhook secret (2026-11-30)
+
+- BotFather issues the real bot authentication token immediately after `/newbot`. If the owner safely saved that value, it is already the `TELEGRAM_BOT_TOKEN`; do not rotate it unnecessarily. It typically contains a colon.
+- `TELEGRAM_WEBHOOK_SECRET` is a different random value generated by the owner (recommended 32–64 characters; letters, digits, underscore and hyphen only). BotFather does not issue it. Never reuse the bot token.
+- Both belong only in Cloudflare Worker → Settings → Variables and Secrets under those exact names. Do not paste them into chat, source code, browser code or GitHub Actions. No secret values have been received or configured.
+- Telegram remains inactive pending approved standalone migrations 0049→0050→0051, approved deployment, webhook registration and one-time private pairing. No migration or deployment was performed in this clarification task.
+- “Decode” has not been verified as Decodo. Do not map its credential to `DECODO_API_KEY` without the official product/API URL.
+- Documentation-only update; no source, schema, live service or external account was changed.
+
+
+## Latest update — Cloudflare Preview configuration fix (2026-11-30)
+
+- Current branch: `feat/universal-collection-engine`.
+- Configuration commit: `5be4cbf46dfbbde6bba7956fb4f26cc784afb7ca` (parent `bc1d9a69a63f2640ff2e2781920b156588068e3a`).
+- Only `wrangler.toml` changed in that commit. Added documented top-level `previews = {}` to satisfy the required Preview configuration without creating an R2 bucket or copying production bindings/secrets. This is the minimum safe no-cost approach documented by Cloudflare.
+- Production configuration remains intact: production `APP_ENV`, production `ALLOWED_ORIGINS`, assets, cron and R2 bucket `gigo-research-private` were not changed. Preview deliberately has no R2, Supabase credentials, Telegram credentials or other production secrets. Research document operations should return the existing controlled `PRIVATE_STORAGE_NOT_CONFIGURED` response; Telegram webhook setup requires a separately configured Preview HTTPS origin and is not expected to work in this isolated Preview.
+- Source inspection confirmed the Worker checks for missing `RESEARCH_FILES` before upload/extraction. No source code or SQL was changed.
+- Verification state when recorded: Cloudflare TOML syntax follows the official documented empty Preview block. GitHub Actions and Cloudflare Workers Builds for this new head had not yet returned a result. A branch push may automatically trigger the configured Preview pipeline; no manual `wrangler preview` or production deploy was run.
+- PR #1 is still OPEN, DRAFT and UNMERGED. Do not merge, deploy production, run live SQL, or configure/copy secrets without explicit authorization.
+- Owner has since reported migrations 0049, 0050 and 0051 and Telegram/Decode secrets are complete; treat that as owner-reported, not independently verified here. Reconcile stale historical status notes before any later integration work.
+- Next action: check CI and Cloudflare Workers Builds for commit `5be4cbf46dfbbde6bba7956fb4f26cc784afb7ca`. If Preview still fails, request/read the exact build log and diagnose from evidence rather than creating paid resources.
+
+
+### Verification update — 2026-11-30
+
+- GitHub Actions for configuration commit `5be4cbf46dfbbde6bba7956fb4f26cc784afb7ca` completed successfully: GiGo checks run `46485117264` and TypeScript typecheck run `46485116310`.
+- GiGo checks completed `npm run typecheck`, `npm run build` (Wrangler 4.166.0 dry-run; output explicitly reported `--dry-run: exiting now.`), `npm run db:bundle:check`, and `npm test`. Test log summary: **257 tests, 257 passed, 0 failed**.
+- TypeScript workflow also passed typecheck, browser JavaScript syntax check and collection engine tests.
+- These are GitHub Actions/local-build validations only. They do not validate the remote Cloudflare Workers Builds Preview command or create proof of a Preview URL. Cloudflare's separate Preview build result remains unverified; obtain the latest Cloudflare build result/log before claiming the original preview issue is resolved.
+- Paired documentation update commit `153f1f6e6d22321fd02a9ccd19b8a6f4b5732f9e` records the change in `memory.md` and `docs/NEXT_SESSION_HANDOFF.md`. No application or SQL changes were made by that docs commit.
+
+
+## 2026-11-30 — Production deployment safety correction
+
+- Current working branch: `feat/universal-collection-engine`; prior head `c27bbd11ea6c13e6abc83388243fed5d43f9bc38`.
+- Owner confirmed the Cloudflare Preview URL loads. Cloudflare's PR comment records a successful build and deployment for commit `c27bbd1` at 18:32:14 UTC.
+- Exact-head GitHub Actions were green: GiGo checks `46485287097` and TypeScript `46485287052`. The GiGo checks job passed typecheck, Wrangler dry-run build, SQL bundle parity and tests.
+- R2 bucket `gigo-research-private` is not confirmed to exist; owner previously encountered a payment-method barrier. Removed the unprovisioned `RESEARCH_FILES` binding from feature-branch `wrangler.toml` so the Production deploy will not reference a missing bucket. Existing Worker handlers already fail closed with `PRIVATE_STORAGE_NOT_CONFIGURED` when R2 is absent. Research document upload/extraction are intentionally unavailable until R2 is provisioned.
+- Updated `docs/PRODUCTION_READINESS.md` and `tests/research-documents.test.mjs` for this zero-cost configuration. Added an explicit regression test for missing R2 binding and fail-closed document routes.
+- Owner reported migrations 0049–0051 completed and Telegram secrets configured; not independently verified. Do not rerun migrations or ask for secret values.
+- Main branch currently has six commits after the PR's common ancestor, including a deliberate revert of the Operations Centre security migration from main. PR #1 is still open/draft/unmerged. Do not force-push; merge only after new CI and Preview for the corrected head succeed.
+- No merge, Production deploy, live SQL, secret mutation, Telegram webhook/pairing, collection provider request or outbound message has occurred.

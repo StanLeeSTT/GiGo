@@ -1,0 +1,153 @@
+export interface TelegramPrivateMessage {
+  updateId: number;
+  telegramUserId: string;
+  chatId: string;
+  username: string | null;
+  firstName: string | null;
+  text: string;
+}
+
+type TelegramUpdate = {
+  update_id?: unknown;
+  message?: {
+    text?: unknown;
+    from?: { id?: unknown; is_bot?: unknown; username?: unknown; first_name?: unknown };
+    chat?: { id?: unknown; type?: unknown };
+  };
+};
+
+export function verifyTelegramWebhookSecret(received: string | null, expected: string | undefined): boolean {
+  if (!received || !expected || received.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < expected.length; index++) {
+    difference |= received.charCodeAt(index) ^ expected.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
+export function parseTelegramPrivateMessage(value: unknown): TelegramPrivateMessage | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const update = value as TelegramUpdate;
+  const message = update.message;
+  const from = message?.from;
+  const chat = message?.chat;
+  const updateId = update.update_id;
+  const text = message?.text;
+  if (!message || !from || !chat || !Number.isSafeInteger(updateId) || Number(updateId) < 0
+    || !Number.isSafeInteger(from?.id) || Number(from?.id) <= 0 || from?.is_bot === true
+    || !Number.isSafeInteger(chat?.id) || chat?.type !== "private"
+    || typeof text !== "string" || !text.trim() || text.length > 12000) return null;
+  return {
+    updateId: Number(updateId),
+    telegramUserId: String(from.id),
+    chatId: String(chat.id),
+    username: typeof from.username === "string" ? from.username.slice(0, 64) : null,
+    firstName: typeof from.first_name === "string" ? from.first_name.slice(0, 100) : null,
+    text: text.trim()
+  };
+}
+
+export async function sendTelegramMessage(
+  botToken: string,
+  chatId: string,
+  text: string,
+  fetcher: typeof fetch = fetch
+): Promise<void> {
+  if (!botToken.trim() || !/^-?\d{1,24}$/.test(chatId) || !text.trim()) {
+    throw new Error("Telegram message configuration is invalid.");
+  }
+  // Telegram's Bot API accepts up to 4096 characters for plain-text messages.
+  // Keep a little margin and never split a Unicode surrogate pair.
+  const safeText = Array.from(text.trim()).slice(0, 4000).join("");
+  const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/sendMessage", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text: safeText, disable_web_page_preview: true }),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error("Telegram delivery failed with HTTP " + response.status + ".");
+  let payload: unknown;
+  try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable response."); }
+  if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true) {
+    throw new Error("Telegram did not confirm message delivery.");
+  }
+}
+
+export function createTelegramPairingCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function configureTelegramWebhook(
+  botToken: string,
+  webhookUrl: string,
+  secretToken: string,
+  fetcher: typeof fetch = fetch
+): Promise<string | null> {
+  const parsed = new URL(webhookUrl);
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || !botToken.trim()
+    || !/^[A-Za-z0-9_-]{1,256}$/.test(secretToken)) {
+    throw new Error("Telegram webhook configuration is invalid.");
+  }
+  const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/setWebhook", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ url: parsed.href, secret_token: secretToken, allowed_updates: ["message"], drop_pending_updates: false, max_connections: 10 }),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error("Telegram webhook setup failed with HTTP " + response.status + ".");
+  let payload: unknown;
+  try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable webhook response."); }
+  if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true) {
+    throw new Error("Telegram did not confirm webhook setup.");
+  }
+  const result = (payload as { result?: { url?: unknown } }).result;
+  return typeof result?.url === "string" ? result.url : parsed.href;
+}
+
+export async function getTelegramBotUsername(
+  botToken: string,
+  fetcher: typeof fetch = fetch
+): Promise<string | null> {
+  const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/getMe", {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error("Telegram bot verification failed with HTTP " + response.status + ".");
+  let payload: unknown;
+  try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable bot profile."); }
+  if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true) {
+    throw new Error("Telegram did not confirm the bot profile.");
+  }
+  const result = (payload as { result?: { username?: unknown } }).result;
+  return typeof result?.username === "string" ? result.username : null;
+}
+
+export async function configureTelegramCommands(botToken: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const commands = [
+    { command: "start", description: "Connect or reopen your private GiGo assistant" },
+    { command: "help", description: "Show GiGo bot commands" },
+    { command: "status", description: "Review recent GiGo job activity" },
+    { command: "briefing", description: "Get your latest saved morning briefing" },
+    { command: "research", description: "Queue an internal research scan" },
+    { command: "pause", description: "Pause Telegram notifications" },
+    { command: "resume", description: "Resume Telegram notifications" }
+  ];
+  const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/setMyCommands", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ commands }),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error("Telegram command setup failed with HTTP " + response.status + ".");
+  let payload: unknown;
+  try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable command setup response."); }
+  if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true) {
+    throw new Error("Telegram did not confirm command setup.");
+  }
+}
