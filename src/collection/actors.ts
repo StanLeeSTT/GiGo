@@ -57,7 +57,7 @@ export const collectionActors: readonly CollectionActorDefinition[] = [
       required: ["url"]
     },
     maxItems: 10,
-    maxDurationMs: 30000,
+    maxDurationMs: 90000,
     validateInput(value: unknown): value is PublicPageInput {
       if (!isRecord(value) || Object.keys(value).some((key) => !["urls", "max_pages"].includes(key))) return false;
       if (!Array.isArray(value.urls) || value.urls.length < 1 || value.urls.length > 10) return false;
