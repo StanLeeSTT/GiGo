@@ -1,17 +1,13 @@
 -- =============================================================================
 -- GiGo: ONE-FILE PENDING DATABASE SETUP
 -- =============================================================================
--- Scope: applies canonical migrations 0010 through 0048 in their exact order.
+-- Scope: embeds canonical migrations 0010 through 0051 in their exact order. This is a historical bootstrap bundle, not an incremental update.
 --
 -- IMPORTANT: This bundle is specifically for the existing GiGo Supabase
 -- project. The known baseline migrations 0001 and 0004-0009 are already
--- applied there. Migrations 0010-0048 are recorded in the repository as
--- unapplied. The application status of 0002/0003 was uncertain; this bundle safely re-applies
--- their idempotent trigger/function/index definitions before migrations 0010+.
+-- applied there. Migrations 0010-0048 have already been applied to the existing owner project. Migration files 0049-0051 are subsequent standalone changes. The application status of 0002/0003 was uncertain when this historical bundle was assembled; it safely re-applies their idempotent trigger/function/index definitions before migrations 0010+.
 --
--- Run this file ONCE in Supabase SQL Editor, against the intended GiGo
--- project, after confirming that migrations 0010-0048 have not already been
--- applied. Do not run it on a different/fresh project.
+-- DO NOT RUN THIS FILE AGAIN against the existing GiGo project: its 0010-0048 migrations are already applied, and its preflight intentionally stops when collection tables exist. After reviewing the current database state and obtaining explicit approval, apply only standalone migrations 0049, 0050 and 0051 in order, once each. Do not use this historical bundle as an incremental migration.
 --
 -- The canonical individual files in supabase/migrations/ are deliberately
 -- retained. Do NOT delete them: they are the source of truth for migration
@@ -4732,28 +4728,7 @@ comment on column public.research_evidence_passages.research_document_id is
 -- ============================================================================
 
 -- ============================================================================
--- BEGIN CANONICAL MIGRATION 0046_decodo_web_data_api.sql
--- ============================================================================
--- Decodo Web Data API provider support. Credentials remain in DECODO_API_KEY in the trusted worker environment.
-create or replace function public.gigo_create_collection_run(p_actor_key text,p_actor_version integer,p_input jsonb,p_provider_key text,p_dataset_name text default 'Collected data') returns jsonb language plpgsql security invoker set search_path = '' as $$
-declare new_job_id uuid; new_run_id uuid; new_dataset_id uuid; safe_actor_key text; safe_provider_key text; safe_dataset_name text; selected_provider_id uuid; selected_capabilities jsonb;
-begin
-if auth.uid() is null then raise exception 'authentication required' using errcode='42501'; end if;
-safe_actor_key:=lower(btrim(coalesce(p_actor_key,''))); safe_provider_key:=lower(btrim(coalesce(p_provider_key,''))); safe_dataset_name:=btrim(coalesce(p_dataset_name,'Collected data'));
-if safe_actor_key<>'public_page_metadata' or p_actor_version is distinct from 1 or safe_provider_key not in ('crawlee','playwright','gigo_safe_http_batch','decodo') or jsonb_typeof(coalesce(p_input,'{}'::jsonb))<>'object' or octet_length(coalesce(p_input,'{}'::jsonb)::text)>32768 or char_length(safe_dataset_name) not between 1 and 180 then raise exception 'invalid collection run request' using errcode='22023'; end if;
-select p.id,p.capabilities into selected_provider_id,selected_capabilities from public.collection_providers p where p.user_id=auth.uid() and p.provider_key=safe_provider_key and p.status='healthy' for share;
-if selected_provider_id is null or (coalesce(selected_capabilities,'[]'::jsonb) @> jsonb_build_array('web_fetch')) is not true then raise exception 'provider is not healthy or lacks required actor capability' using errcode='22023'; end if;
-insert into public.jobs(user_id,job_type,status,input,progress,run_after,idempotency_key) values(auth.uid(),'collection_run','pending',jsonb_build_object('actor_key',safe_actor_key,'actor_version',p_actor_version,'actor_input',coalesce(p_input,'{}'::jsonb),'provider_key',safe_provider_key),jsonb_build_object('stage','queued'),now(),'collection:'||gen_random_uuid()::text) returning id into new_job_id;
-insert into public.collection_runs(user_id,job_id,provider_id,actor_key,actor_version,provider_key,status,input) values(auth.uid(),new_job_id,selected_provider_id,safe_actor_key,p_actor_version,safe_provider_key,'queued',coalesce(p_input,'{}'::jsonb)) returning id into new_run_id;
-insert into public.collection_datasets(user_id,run_id,name,metadata) values(auth.uid(),new_run_id,safe_dataset_name,jsonb_build_object('actor_key',safe_actor_key,'actor_version',p_actor_version,'provider_key',safe_provider_key)) returning id into new_dataset_id;
-update public.jobs set input=input||jsonb_build_object('collection_run_id',new_run_id,'dataset_id',new_dataset_id,'provider_key',safe_provider_key) where id=new_job_id and user_id=auth.uid();
-return jsonb_build_object('job_id',new_job_id,'run_id',new_run_id,'dataset_id',new_dataset_id,'provider_key',safe_provider_key,'status','queued','execution_enabled',false);
-end; $$;
-revoke all on function public.gigo_create_collection_run(text,integer,jsonb,text,text) from public,anon;
-grant execute on function public.gigo_create_collection_run(text,integer,jsonb,text,text) to authenticated;
-comment on function public.gigo_create_collection_run(text,integer,jsonb,text,text) is 'Creates a queued public-page metadata run bound to an owner-configured healthy provider. Decodo credentials remain in worker secrets.';
 
--- END CANONICAL MIGRATION 0046_decodo_web_data_api.sql
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0047_whop_readonly_sales_ledger.sql
@@ -5348,6 +5323,89 @@ comment on function public.gigo_set_collection_provider_health(uuid, text) is
 
 
 -- END CANONICAL MIGRATION 0050_external_collection_provider_health.sql
+-- ============================================================================
+
+-- ============================================================================
+-- BEGIN CANONICAL MIGRATION 0051_telegram_owner_connection.sql
+-- ============================================================================
+
+-- Private, single-owner Telegram pairing and idempotent webhook receipts.
+-- All access is through the trusted Worker using the Supabase service key.
+create table if not exists public.telegram_connections (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  telegram_user_id text not null unique check (telegram_user_id ~ '^[0-9]{1,24}$'),
+  chat_id text not null unique check (chat_id ~ '^-?[0-9]{1,24}$'),
+  username text,
+  first_name text,
+  assistant_conversation_id uuid references public.assistant_conversations(id) on delete set null,
+  notifications_enabled boolean not null default true,
+  is_enabled boolean not null default true,
+  linked_at timestamptz not null default now(),
+  last_seen_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- GiGo is deliberately single-owner in this phase: at most one Telegram connection.
+create unique index if not exists telegram_connections_single_owner_idx
+  on public.telegram_connections ((true));
+
+create table if not exists public.telegram_pairing_tokens (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  token_hash text not null unique check (token_hash ~ '^[0-9a-f]{64}$'),
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+-- Only one active pairing code globally, matching the single-owner product boundary.
+create unique index if not exists telegram_pairing_tokens_single_owner_idx
+  on public.telegram_pairing_tokens ((true));
+
+create table if not exists public.telegram_update_receipts (
+  update_id bigint primary key check (update_id >= 0),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  received_at timestamptz not null default now()
+);
+
+create index if not exists telegram_update_receipts_user_received_idx
+  on public.telegram_update_receipts (user_id, received_at desc);
+
+create or replace function public.gigo_telegram_set_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists telegram_connections_set_updated_at on public.telegram_connections;
+create trigger telegram_connections_set_updated_at
+before update on public.telegram_connections
+for each row execute function public.gigo_telegram_set_updated_at();
+
+alter table public.telegram_connections enable row level security;
+alter table public.telegram_pairing_tokens enable row level security;
+alter table public.telegram_update_receipts enable row level security;
+
+revoke all on public.telegram_connections from public, anon, authenticated;
+revoke all on public.telegram_pairing_tokens from public, anon, authenticated;
+revoke all on public.telegram_update_receipts from public, anon, authenticated;
+grant select, insert, update, delete on public.telegram_connections to service_role;
+grant select, insert, update, delete on public.telegram_pairing_tokens to service_role;
+grant select, insert, update, delete on public.telegram_update_receipts to service_role;
+
+comment on table public.telegram_connections is
+  'Single-owner Telegram Bot API connection. Only the trusted GiGo Worker may access it.';
+comment on table public.telegram_pairing_tokens is
+  'Short-lived SHA-256 pairing tokens. Raw pairing codes are never stored.';
+comment on table public.telegram_update_receipts is
+  'Idempotency ledger for Telegram webhook update IDs.';
+
+
+-- END CANONICAL MIGRATION 0051_telegram_owner_connection.sql
 -- ============================================================================
 
 DO $gigo_postflight$
