@@ -1932,3 +1932,38 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Existing Operations Centre UI already supports daily schedule creation: schedule_type=daily, time in 24-hour HH:MM, timezone Africa/Lagos. The owner can schedule a daily_briefing job now, subject to the Worker scheduler's server-only Supabase credential being configured. Completed jobs still only create in-app notification_events; no WhatsApp, push or phone-call sender exists.
 - Updated `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md` to reflect that the daily schedule UI already exists. The new work is channel delivery, not a second scheduler UI.
 - Next: recheck current CI, run end-to-end conversation restore against a safe test workspace, then build Web Push delivery and secure subscription settings. Continue the 50-tool runtime audit. Decodo adapter currently supports /scrape; provider activation remains blocked pending DECODO_API_KEY, owner quota, migrations 0049/0050 and a successful health probe.
+
+
+## Collection runner branch selection and Nigeria voice-provider review — 2026-11-30
+
+### Collection dispatch repair
+- Added optional server-side Worker variable `GITHUB_COLLECTION_RUNNER_REF`; default remains `main`. It is validated against a safe branch-ref character/length policy and cannot be supplied by the browser or job payload.
+- `src/collection/dispatch.ts`: optional runner ref and fail-closed validation. Commit `ae48512f44974bc54d73711b584b615abf07d94c`; explanatory comment corrected in `75576ce71c53dd0d156b9729073252e7c9da1024`.
+- `src/index.ts`: Env variable and trusted server-side dispatch wiring. Commit `e7bee44a87aeadc9a7db9ce8d5fe341dfa7e6670`.
+- `tests/collection-dispatch.test.mjs`: default-main behavior, feature ref, invalid-ref fallback. Commit `a6d4b2ba659de11c7170b4f16e269e1e7ba66d3a`.
+- `tests/collection-dispatch-route.test.mjs`: verify env-only ref wiring. Commit `aa9ced600bd1f3ed2632b35eb03ea91636b41ec0`.
+- `.env.example`: document the optional server-side token and ref variable. Commit `c22bb98c17418da25127db480ba7c43c9044ee74`, later comment clarification `c02acec64d43593260762034af9ada4f79f616ed`.
+- `docs/UNIVERSAL_COLLECTION_ENGINE.md`: document dispatch ref and GitHub limitation. Commit `c3f7ae11e31f50720f8514a3fbaa344ce2e7e6f7`, corrected limitation `2723743062ca54d90c45f50a18428234c35f615f`.
+
+### Critical GitHub workflow dispatch limitation (do not overstate the fix)
+- `GITHUB_COLLECTION_RUNNER_REF` makes the target ref configurable after a workflow is dispatchable; it does NOT bypass GitHub's requirement that a `workflow_dispatch` workflow file exist on the repository default branch.
+- `collection-batch.yml` and `collection-provider-health.yml` are feature-branch-only, not on `main`. Therefore the app's REST workflow dispatch cannot run them until the workflow file is integrated onto the default branch. No pre-merge live Decodo run is possible through that REST dispatch path.
+- Keep PR #1 draft/unmerged. Continue pre-merge validation with CI and mocked adapter tests. Do not add workflow files to main or merge without explicit authorization.
+
+### Verification after dispatch and conversation-history changes
+- The attempt to add a dynamic integration test by importing `src/index.ts` in Node failed because the Worker module uses extensionless TypeScript imports (e.g. `./assistant/providers`) that Node's test resolver cannot load. This was a test-harness/module-resolution failure, not a TypeScript/build failure.
+- Removed that incompatible dynamic-import test; retained static tests for History UI, API endpoints and authenticated owner-scoped resource wiring.
+- At commit `4e30661e3e0d78b47fefec17e120fa0a8790965b`, GitHub Actions GiGo checks `46386462033` and TypeScript `46386462078` passed; **239 tests passed, 0 failed**. Typecheck, build, SQL bundle parity and Node tests passed. This checkpoint includes all functional changes above; later commits `75576ce`, `c02acec`, `2723743` only adjust comments/docs. No deployment.
+
+### Nigeria voice provider review
+- Twilio: official Nigeria mobile outbound price is USD 0.2349/min. It is the simplest currently verified path for a standard phone call but not free.
+- Africa's Talking: official support page confirms Voice is available in Nigeria. Number acquisition requires a voice service request, KYC/contract and payment. The 2026 Nigeria rate card is a PDF not yet extracted/verified; treat it as a candidate pending exact rate and number fees.
+- Plivo: its Nigeria pricing page lists USD 0.1630/min mobile, but the official Professional pay-as-you-go plan allows calling only to US/India; other destinations require Enterprise (minimum listed as USD 1,000/month). Exclude it as a practical no-budget Nigeria option.
+- Meta WhatsApp Calling: business-initiated calls are unavailable from Nigerian (+234) business sender numbers. Do not design around an unsupported call path.
+- Preferred sequence remains free PWA/Web Push first, WhatsApp Cloud API text template only if user has a business sender and accepts template fees, then a normal phone call via a verified Nigeria-capable provider if the user approves costs. First phone call should be a short one-way spoken briefing; interactive voice conversation is a later phase.
+- Official sources and details: `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md`.
+
+### Current activation state
+- No `GITHUB_COLLECTION_RUNNER_REF`, `GITHUB_COLLECTION_DISPATCH_TOKEN`, `DECODO_API_KEY`, Plivo/Twilio/Africa's Talking credentials, VAPID keys, WhatsApp token, or destination phone number has been configured by this work.
+- No migration 0049/0050/0051 applied, no provider registration/health check, no push subscription, WhatsApp message, or phone call sent.
+- Existing Operations Centre already supports a daily schedule using a 24-hour time and timezone `Africa/Lagos`; the owner has not confirmed the desired morning time. Suggested 07:00 remains a proposal only.
