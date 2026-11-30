@@ -466,3 +466,15 @@ Then ask it to read the two handoff files before continuing.
 - Migration 0052 is not applied to live Supabase yet. Verify 0051, then apply 0052 once. Do not rerun the historical one-file bundle.
 - Supabase Storage free-tier/project quota limits still apply; no Cloudflare R2 or payment card is needed for this design.
 - Initial CI review found outdated R2 SDK test assertions; corrected them in a follow-up commit. CI initially caught outdated R2 assertions and bundle migration-range expectations; corrected regression tests to target Supabase Storage and migrations 0010–0052. CI and runtime upload verification pending. No live SQL, secret change, or deployment occurred.
+
+
+## 2026-11-30 — Supabase Storage migration applied (owner-confirmed)
+
+- Owner confirmed that Supabase migration `0052_supabase_private_research_storage.sql` ran successfully. Treat migration 0052 as applied in the live Supabase project based on the owner's confirmation; do not rerun it or the consolidated historical setup SQL.
+- Repository `main` HEAD at verification: `bcfb4c55c0403b21c35820e313ace93378c05044` (commit: Correct storage handler test to assert the Supabase adapter).
+- GitHub Actions GiGo checks run `46522756794` completed successfully on that exact SHA. Job `typecheck` passed: `npm run typecheck`, `npm run build`, `npm run db:bundle:check`, and `npm test`.
+- Inspected current `wrangler.toml`: no `RESEARCH_FILES` or `r2_buckets` binding remains. Cloudflare R2 is not required by the current configuration.
+- Current architecture: Worker research-document storage uses private Supabase Storage bucket `gigo-research-private`, authenticated user's Supabase JWT and anon key; object paths are owner/run/document scoped. Bucket migration sets private visibility, 5 MiB maximum and allowed MIME types with owner-folder policies.
+- Not yet verified: end-to-end authenticated upload, download and delete through the deployed Worker. Passing CI verifies build/tests, not live Supabase Storage connectivity or deployed Worker behavior.
+- No SQL was run by the assistant in this task; no secrets were read or changed; no manual Cloudflare deployment was triggered.
+- Next: perform a controlled, owner-authenticated research document upload/download/delete test in GiGo, using a harmless small text file and verifying that a second user cannot access the object if a second-user test environment exists. Confirm Worker deployment corresponds to the current main SHA before attributing live behavior to this code. If the test fails, capture the exact safe error (never tokens) and diagnose.
