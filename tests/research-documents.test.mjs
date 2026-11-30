@@ -8,6 +8,7 @@ const client=readFileSync(new URL("../public/research.js",import.meta.url),"utf8
 const shared=readFileSync(new URL("../public/shared.js",import.meta.url),"utf8");
 const wrangler=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
 const storageMigration=readFileSync(new URL("../supabase/migrations/0052_supabase_private_research_storage.sql",import.meta.url),"utf8");
+const anyFileMigration=readFileSync(new URL("../supabase/migrations/0053_allow_all_research_file_types.sql",import.meta.url),"utf8");
 
 test("private research document storage uses Supabase Storage, owner session and a verified owner research run",()=>{
  const start=source.indexOf("async function handleResearchDocuments");
@@ -101,5 +102,5 @@ test("private research upload accepts arbitrary file extensions and MIME types",
  assert.match(handler,/application\/octet-stream/);
  assert.doesNotMatch(handler,/expectedExtensions|UNSUPPORTED_FILE_TYPE/);
  assert.match(page,/accept="\*\/\*"/);
- assert.match(storageMigration,/allowed_mime_types=null/);
+ assert.match(anyFileMigration,/allowed_mime_types = null/);
 });
