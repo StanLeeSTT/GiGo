@@ -1780,3 +1780,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Refreshed PR #1 body at the same head with the strict robots policy, exact CI results and the latest Cloudflare build failure link. PR remains OPEN/DRAFT/unmerged.
 - The handoff and PR both explicitly state: no merge, no preview/production deploy, no live SQL, no secret configuration, no provider activation or external side effects.
 - Fetch and verify the paired files after this commit. New documentation commits will trigger fresh CI; the last exact source/test head `01fc377...` is green. If a later docs-only head is tested, record its check status separately.
+
+
+### Final paired-doc CI confirmation — 2026-11-30
+
+- Paired docs commit before this confirmation: `d53e232e9c03530e321581d1c8426ff643e71bf8`. All four GitHub Actions checks for that exact head completed successfully (runs `46359172883`, `46359172755`, `46359168244`, `46359168248`).
+- Source/test checkpoint remains `01fc377a266691a67d40c39eee88bb12f509f0ef`: full Node suite 229/229; Wrangler dry-run and SQL bundle parity passed.
+- Cloudflare Workers Builds for source head `01fc377...` failed (build `7ae8ad5b-ec99-4596-957b-329ed712a5bc`); this is not resolved by CI. Owner dashboard log excerpt is required.
+- PR #1 remains OPEN/DRAFT/unmerged; main remains unchanged. No merge, deploy, live SQL, secrets, provider activation or external side effects occurred.
