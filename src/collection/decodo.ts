@@ -2,6 +2,35 @@ import type { CollectionAdapter, CollectionExecutionContext } from "./types";
 
 const API_BASE = "https://data.decodo.com/v1";
 const MAX_CONTENT_CHARS = 60000;
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+async function readBoundedJson(response: Response): Promise<unknown> {
+  const declared = Number(response.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) throw new Error("Decodo response exceeded the permitted size.");
+  if (!response.body) throw new Error("Decodo returned an empty response.");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error("Decodo response exceeded the permitted size.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { throw new Error("Decodo returned invalid JSON."); }
+}
 
 function safePublicHttpsUrl(value: string): URL {
   const url = new URL(value);
@@ -48,7 +77,7 @@ export async function decodoRequest(apiKey: string, endpoint: "scrape" | "search
   });
   if (response.status === 429) throw new Error("Decodo rate limit reached; retry later.");
   if (!response.ok) throw new Error(`Decodo request failed with HTTP ${response.status}.`);
-  const body: unknown = await response.json();
+  const body: unknown = await readBoundedJson(response);
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Decodo returned an invalid response.");
   return body as Record<string, unknown>;
 }
