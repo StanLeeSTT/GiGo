@@ -10,7 +10,7 @@
 - `memory.md` and this handoff are updated together in one documentation commit; fetch current HEAD before acting.
 
 **Latest paired documentation checkpoint:** `791d475c256658ab11d5ec4eca0300c15bdb605a` — all four GitHub Actions checks passed. Cloudflare Workers Builds preview for this exact head failed (build `36c90511-880e-4df6-8d46-bc917959a9e6`); owner log excerpt is required.  
-**Current feature branch HEAD (2026-11-30):** `5d3d9436968681435cd5585c93d4467381a6ac01` — both current-head GitHub Actions workflows passed; 230/230 tests.  
+**Last verified source/test checkpoint (2026-11-30):** `5d3d9436968681435cd5585c93d4467381a6ac01` — both GitHub Actions workflows passed; 230/230 tests. Subsequent commits are documentation-only; fetch the actual branch HEAD before the next edit.  
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
 
@@ -209,3 +209,10 @@ Then ask it to read the two handoff files before continuing.
 2. Continue YouTube API refresh/retention/deletion/privacy and quota controls after resolving the build-first blocker.
 3. Research Decode only after its exact product identity/API docs are supplied.
 4. Keep PR #1 open/draft; no merge, deploy, live SQL, provider activation, outreach or financial action without explicit authorization.
+
+
+### Paired documentation refresh reference — 2026-11-30
+
+- Recovery/provider updates were committed in `memory.md` (`2fcc2bd4a8cce43c1d863abb812ffebed92e755d`), this handoff (`9553e7d2ea7bd675e312d86165cfc84c61d6edba`) and `docs/WHOP_APIFY_INTEGRATION.md` (`4d9351a400583c470c88dc05a70f2ff566b203bd`). Files were fetched again and key updated content was verified.
+- The last verified source/test checkpoint is `5d3d9436968681435cd5585c93d4467381a6ac01`, with runs `46361423015` and `46361423028` green and 230/230 tests. No Actions run/status was returned for docs-only commit `4d9351a`; don't claim the latest docs-only commit has CI.
+- Fetch the actual branch HEAD before the next source or documentation edit.
