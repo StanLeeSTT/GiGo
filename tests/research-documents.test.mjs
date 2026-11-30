@@ -14,7 +14,7 @@ test("private research document storage uses Supabase Storage, owner session and
  const end=source.indexOf("async function handleResearchReport",start);
  const handler=source.slice(start,end);
  assert.ok(start>=0&&end>start);
- for(const text of ["fetchSupabaseResearchObject","verifiedUserId(token, env)","research_runs?select=id","file.size>5*1024*1024","text/plain","text/html","text/csv","application/pdf","expectedExtensions","INVALID_FILE_SIGNATURE","crypto.subtle.digest","fetchSupabaseResearchObject","deleteSupabaseResearchObject"]) assert.ok(handler.includes(text),text);
+ for(const text of ["fetchSupabaseResearchObject","verifiedUserId(token, env)","research_runs?select=id","file.size>5*1024*1024","application/octet-stream","reportedType","INVALID_FILE_SIGNATURE","crypto.subtle.digest","fetchSupabaseResearchObject","deleteSupabaseResearchObject"]) assert.ok(handler.includes(text),text);
  assert.ok(source.includes('url.pathname === "/api/v1/research/documents"'));
  assert.match(handler,/request\.method === "DELETE"/);
  assert.match(handler,/deleteSupabaseResearchObject\(env,token/);
@@ -90,4 +90,16 @@ test("research document deletion is exposed in the owner UI with explicit confir
  assert.match(client,/data-delete-document/);
  assert.match(client,/method:"DELETE"/);
  assert.match(client,/Permanently delete this private research document/);
+});
+
+
+test("private research upload accepts arbitrary file extensions and MIME types",()=>{
+ const start=source.indexOf("async function handleResearchDocuments");
+ const end=source.indexOf("async function handleResearchDocumentExtraction",start);
+ const handler=source.slice(start,end);
+ assert.match(handler,/const reportedType = file\.type/);
+ assert.match(handler,/application\/octet-stream/);
+ assert.doesNotMatch(handler,/expectedExtensions|UNSUPPORTED_FILE_TYPE/);
+ assert.match(page,/accept="\*\/\*"/);
+ assert.match(storageMigration,/allowed_mime_types=null/);
 });
