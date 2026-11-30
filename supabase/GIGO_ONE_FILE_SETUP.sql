@@ -5273,6 +5273,7 @@ revoke all on table public.operation_events from public, anon, authenticated, se
 grant select on table public.operation_events to authenticated;
 grant select, insert on table public.operation_events to service_role;
 
+
 -- END CANONICAL MIGRATION 0049_operations_mutation_rpc_and_privileges.sql
 -- ============================================================================
 
