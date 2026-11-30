@@ -10,7 +10,7 @@
 - `memory.md` and this handoff are updated together in one documentation commit; fetch current HEAD before acting.
 
 **Latest paired documentation checkpoint:** `791d475c256658ab11d5ec4eca0300c15bdb605a` — all four GitHub Actions checks passed. Cloudflare Workers Builds preview for this exact head failed (build `36c90511-880e-4df6-8d46-bc917959a9e6`); owner log excerpt is required.  
-**Current feature branch HEAD (2026-11-30):** `f264457f8253d48de3ad6288aa0b583b796389ab` — Operations audit-log hardening and exact SQL bundle correction committed; corrected-head CI pending.  
+**Current feature branch HEAD (2026-11-30):** `00a4d14c8fc2df9159e643dcaa78d0067eac2723` — paired documentation checkpoint; implementation checkpoint `f264457f` passed CI, latest docs-head CI pending.  
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
 
@@ -176,3 +176,11 @@ Then ask it to read the two handoff files before continuing.
 - Fixed the bundle in commit f264457f8253d48de3ad6288aa0b583b796389ab. A fresh fetch confirms the embedded 0049 migration is byte-for-byte identical to the canonical migration.
 - Fresh Actions runs on f264457: GiGo checks 46361327663 and TypeScript typecheck 46361327664; both were in progress at this checkpoint. Re-check these before marking the task complete.
 - Current branch HEAD at this checkpoint: f264457f8253d48de3ad6288aa0b583b796389ab. Do not rerun the setup bundle against the existing Supabase project; migration 0049 remains unapplied.
+
+
+### Source checkpoint CI passed — 2026-11-30
+
+- Implementation checkpoint f264457f8253d48de3ad6288aa0b583b796389ab passed both Actions workflows: 46361327663 and 46361327664.
+- TypeScript, browser JavaScript syntax, Wrangler dry-run, SQL bundle parity (0010-0050) and all 230 Node tests passed. Wrangler ran with --dry-run and did not upload/deploy.
+- Current branch HEAD at this paired-doc update: 00a4d14c8fc2df9159e643dcaa78d0067eac2723. Documentation-head runs 46361383214 and 46361383364 were in progress; check those before declaring the docs head green.
+- Migration 0049 remains unapplied; do not rerun the one-file bundle. PR #1 remains open/draft; no merge/deployment/live SQL/secrets/provider activation/outreach/financial action.
