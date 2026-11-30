@@ -323,12 +323,105 @@ export async function runHealthCheck() {
   process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "\n");
   return { health_check: "passed", providers: results, jobs_claimed: 0 };
 }
+/**
+ * External collection providers fetch pages from their own infrastructure.
+ * Preflight every owner-supplied URL against robots.txt using GiGo's pinned
+ * public-HTTPS client before forwarding it to a third party. Disallowed URLs
+ * are checkpointed as blocked and never sent to the provider.
+ */
+export function createRobotsPreflightAdapter(adapter, checkPolicy = checkRobots) {
+  return {
+    ...adapter,
+    async execute(actor, input, context) {
+      const urls = Array.isArray(input.urls) ? input.urls : [];
+      const previousCompleted = Array.isArray(context.checkpoint?.completed_urls)
+        ? context.checkpoint.completed_urls.filter(value => typeof value === "string")
+        : [];
+      const completed = new Set(previousCompleted);
+      const blocked = [];
+      const allowed = [];
+      let robotsRequests = 0;
+      robotsCache.clear();
+      for (const supplied of urls) {
+        if (typeof supplied !== "string" || completed.has(supplied)) {
+          allowed.push(supplied);
+          continue;
+        }
+        const url = validateUrl(supplied);
+        const cacheMiss = !robotsCache.has(url.origin);
+        const permitted = await checkPolicy(url, context.signal);
+        if (cacheMiss) robotsRequests++;
+        if (permitted) allowed.push(supplied);
+        else {
+          blocked.push(supplied);
+          completed.add(supplied);
+        }
+      }
+      const baseRequests = Number.isSafeInteger(context.checkpoint?.requests) && context.checkpoint.requests >= 0
+        ? context.checkpoint.requests : 0;
+      const checkpoint = {
+        ...context.checkpoint,
+        completed_urls: [...completed],
+        robots_blocked_urls: [...new Set([
+          ...(Array.isArray(context.checkpoint?.robots_blocked_urls) ? context.checkpoint.robots_blocked_urls : []),
+          ...blocked
+        ])]
+      };
+      if (!allowed.length) {
+        const resultCheckpoint = { ...checkpoint, requests: baseRequests + robotsRequests };
+        await context.reportProgress({
+          pages: Number(context.checkpoint?.pages ?? 0),
+          items: 0,
+          requests: baseRequests + robotsRequests,
+          checkpoint: resultCheckpoint
+        });
+        return {
+          status: blocked.length || checkpoint.robots_blocked_urls.length ? "partial" : "completed",
+          counters: { pages: Number(context.checkpoint?.pages ?? 0), items: 0, requests: baseRequests + robotsRequests },
+          checkpoint: resultCheckpoint
+        };
+      }
+      const wrappedContext = {
+        ...context,
+        checkpoint,
+        async reportProgress(progress) {
+          const currentCheckpoint = {
+            ...(progress.checkpoint ?? {}),
+            robots_blocked_urls: checkpoint.robots_blocked_urls
+          };
+          await context.reportProgress({
+            ...progress,
+            requests: (progress.requests ?? baseRequests) + robotsRequests,
+            checkpoint: currentCheckpoint
+          });
+        }
+      };
+      const result = await adapter.execute(actor, { ...input, urls: allowed }, wrappedContext);
+      const resultCheckpoint = {
+        ...(result.checkpoint ?? {}),
+        completed_urls: [...new Set([
+          ...(Array.isArray(result.checkpoint?.completed_urls) ? result.checkpoint.completed_urls : []),
+          ...blocked
+        ])],
+        robots_blocked_urls: checkpoint.robots_blocked_urls,
+        requests: result.counters.requests + robotsRequests
+      };
+      return {
+        ...result,
+        status: blocked.length || checkpoint.robots_blocked_urls.length ? "partial" : result.status,
+        counters: { ...result.counters, requests: result.counters.requests + robotsRequests },
+        checkpoint: resultCheckpoint
+      };
+    }
+  };
+}
+
 function registerAvailableAdapters() {
   registerSafeHttpBatchAdapter();
   const decodoKey = process.env.DECODO_API_KEY;
-  if (decodoKey) registerCollectionAdapter(createDecodoAdapter(decodoKey));
+  if (decodoKey) registerCollectionAdapter(createRobotsPreflightAdapter(createDecodoAdapter(decodoKey)));
   const apifyToken = process.env.APIFY_API_TOKEN;
-  if (apifyToken) registerCollectionAdapter(createApifyAdapter({ apiToken: apifyToken }));
+  if (apifyToken) registerCollectionAdapter(createRobotsPreflightAdapter(createApifyAdapter({ apiToken: apifyToken })));
 }
 export async function runBatchFromEnvironment() {
   const supabaseUrl=process.env.SUPABASE_URL,serviceKey=process.env.SUPABASE_SECRET_KEY;
