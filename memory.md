@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-30  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest verified source/build checkpoint:** `04aeeee672734023471e496dfd41780a2d97f2bc` (external provider robots preflight, provenance/response hardening, cancellation propagation and Wrangler dry-run CI).  
+**Latest verified source/build checkpoint:** `01fc377a266691a67d40c39eee88bb12f509f0ef` (strict wildcard robots preflight, actor page-limit enforcement and fully passing 229-test CI).  
 **Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
 ---
@@ -1744,3 +1744,31 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - At the time of this verification, feature HEAD was `e8adeafbf2b227a54f37beb304b02ccf70939474`; PR #1 was OPEN/DRAFT/unmerged, 159 changed files, 21,575 additions, 209 deletions; main remained `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
 - Four GitHub Actions checks for the docs-updated branch head were queued/in progress at fetch time. The preceding exact code head `04aeeee...` had all four checks green and the full 227/227 test suite. Recheck the exact latest HEAD's checks before any further integration or handoff claim.
 - No deployment, main update, live SQL, secret or provider activation occurred.
+
+
+### Follow-up robots-policy hardening and final CI checkpoint — 2026-11-30
+
+- `scripts/collection-batch-worker.mjs`: external provider robots preflight now uses a dedicated parser that requires an explicit `User-agent: *` group. The exact crawler identity used by Apify/Decodo is not guaranteed to match GiGo's own user-agent, so a named-agent-only robots file cannot safely be treated as permission. Unsupported wildcard/end-anchor rules fail closed. The original Safe HTTP robots parser continues to evaluate GiGo's own user-agent.
+- The preflight now limits checks to only the first `max_pages` requested URLs; it does not waste robots requests or mark URLs outside the requested page limit as blocked.
+- `tests/collection-robots-preflight.test.mjs`: added wildcard-group behavior and page-limit tests. `docs/UNIVERSAL_COLLECTION_ENGINE.md` and `docs/PRODUCTION_READINESS.md` document this stricter policy.
+- The first CI pass exposed a source regex escaping mistake (line splitting was matching literal backslashes instead of actual line breaks); the next pass exposed that the test fixture also used literal backslash-n sequences. Both were corrected in source commit `c3ab0e8` and test commit `01fc377`. This was a real test failure, not ignored; the latest exact source head is green.
+- Exact source/test head: `01fc377a266691a67d40c39eee88bb12f509f0ef`.
+- Full CI run `46359009819`: success — TypeScript, Wrangler dry-run, SQL bundle parity and **229 tests passed, 0 failed**.
+- TypeScript/browser/collection run `46359009888`: success.
+- Corresponding earlier checks `46359004885` and `46359004937`: success.
+- Wrangler output reported 353.28 KiB uploaded bundle / 71.53 KiB gzip as a dry-run size estimate, then `--dry-run: exiting now`; nothing was uploaded or deployed.
+- SQL bundle parity: 41 canonical migrations 0010–0050.
+
+### Cloudflare preview status at latest source head
+
+- Cloudflare Workers Builds preview for exact source head `01fc377a266691a67d40c39eee88bb12f509f0ef` failed. Build ID `7ae8ad5b-ec99-4596-957b-329ed712a5bc`; dashboard log: https://dash.cloudflare.com/b6de1b53e37fcd468e78440b22bbf113/workers/services/view/gigo-api/production/builds/7ae8ad5b-ec99-4596-957b-329ed712a5bc
+- No preview URL was produced. The connected GitHub integration and public web access cannot read the private dashboard log. Owner must inspect it and provide the actual error excerpt; do not guess at the cause.
+- This failure is separate from the successful Wrangler dry-run and GitHub CI. The feature branch remains not deployment-verified.
+
+### Current state after the latest source checkpoint
+
+- Main remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`; feature `01fc377a266691a67d40c39eee88bb12f509f0ef` was 812 commits ahead and 6 behind, merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- PR #1 remains OPEN/DRAFT/unmerged, base main, head feature; 159 changed files, 21,654 additions, 209 deletions. PR body still needs a refresh to reflect the latest 229-test result and the exact Cloudflare preview failure ID.
+- No live SQL, secret/token configuration, provider activation, collection execution, outreach, publishing, financial action, main update or deployment occurred.
+- Migrations 0049 and 0050 remain source-only. User already applied old one-file bundle through 0048. Never rerun the updated bundle; after explicit owner approval apply only standalone 0049 then 0050 once each and in order.
+- User instruction remains: finish building first; do not merge, deploy (including preview), run live SQL or configure secrets without separate authorization.
