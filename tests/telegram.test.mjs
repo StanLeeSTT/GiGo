@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseTelegramPrivateMessage, sendTelegramMessage, verifyTelegramWebhookSecret } from "../src/integrations/telegram.ts";
+
+test("Telegram webhook secret comparison requires a configured exact match", () => {
+  assert.equal(verifyTelegramWebhookSecret("secret-token", "secret-token"), true);
+  assert.equal(verifyTelegramWebhookSecret("secret-token", "secret-token2"), false);
+  assert.equal(verifyTelegramWebhookSecret("secret-token", undefined), false);
+  assert.equal(verifyTelegramWebhookSecret(null, "secret-token"), false);
+});
+
+test("Telegram update parser accepts only text from a private non-bot chat", () => {
+  const parsed = parseTelegramPrivateMessage({
+    update_id: 42,
+    message: {
+      text: "  /briefing  ",
+      from: { id: 123456789, is_bot: false, username: "owner", first_name: "Owner" },
+      chat: { id: 123456789, type: "private" }
+    }
+  });
+  assert.deepEqual(parsed, {
+    updateId: 42, telegramUserId: "123456789", chatId: "123456789",
+    username: "owner", firstName: "Owner", text: "/briefing"
+  });
+  assert.equal(parseTelegramPrivateMessage({ update_id: 43, message: { text: "hi", from: { id: 2 }, chat: { id: -100, type: "group" } } }), null);
+  assert.equal(parseTelegramPrivateMessage({ update_id: 44, message: { text: "hi", from: { id: 2, is_bot: true }, chat: { id: 2, type: "private" } } }), null);
+  assert.equal(parseTelegramPrivateMessage({ update_id: 45, message: { voice: {}, from: { id: 2 }, chat: { id: 2, type: "private" } } }), null);
+});
+
+test("Telegram message sender uses HTTPS, plain text and bounds the payload", async () => {
+  let seen;
+  await sendTelegramMessage("bot-secret", "123456", "A".repeat(5000), async (url, init) => {
+    seen = { url, init, body: JSON.parse(init.body) };
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
+  });
+  assert.equal(seen.url, "https://api.telegram.org/botbot-secret/sendMessage");
+  assert.equal(seen.init.method, "POST");
+  assert.equal(seen.body.chat_id, "123456");
+  assert.equal(seen.body.text.length, 4000);
+  assert.equal(seen.body.disable_web_page_preview, true);
+});
+
+test("Telegram sender refuses invalid destination and unconfirmed deliveries", async () => {
+  await assert.rejects(() => sendTelegramMessage("token", "not-a-chat", "Hello", async () => new Response("{}")));
+  await assert.rejects(() => sendTelegramMessage("token", "123", "Hello", async () => new Response(JSON.stringify({ ok: false }), { status: 200 })));
+});
