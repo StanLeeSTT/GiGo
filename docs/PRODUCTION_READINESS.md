@@ -11,13 +11,13 @@ This checklist separates committed source code from a working deployment. Comple
 - Worker source and frontend are in this repository.
 - CI typechecks TypeScript, runs Node tests and syntax-checks browser JavaScript.
 - The development branch `feat/universal-collection-engine` contains the latest reviewed collection and Whop changes; it has not been merged to `main` or deployed from this commit.
-- The exact live database migration history must be checked in Supabase. Previously confirmed applied migrations were 0001 and 0004–0009; status of 0002 and 0003 is uncertain. Do not assume later migrations are applied.
+- The owner reported on 2026-11-30 that migrations 0049–0051 were completed. This is owner-reported, not independently verified against the live database. The earlier migration history (including 0002–0003 and the contiguous state before 0049) must still be reconciled in Supabase; do not infer that every migration is applied.
 - No outbound email provider or social-network adapter is enabled. No external message or post has been sent by this work.
 - GiGo must never execute money movement or financial commitments.
 
 ## 2. Reconcile the Supabase migration history
 
-There are 50 ordered migration files, from `0001_initial_schema.sql` through `0050_external_collection_provider_health.sql`. The repository files are source-of-truth proposals, not proof of database state.
+There are 51 ordered migration files, from `0001_initial_schema.sql` through `0051_telegram_owner_connection.sql`. The repository files are source-of-truth proposals, not proof of database state.
 
 1. Open the intended GiGo Supabase project and inspect its migration history.
 2. If using Supabase CLI history, inspect `supabase_migrations.schema_migrations` (if present) and compare each version against the filenames in `supabase/migrations/`.
@@ -38,6 +38,7 @@ Later migration groups include:
 - 0048: Durable monthly Apify and Decodo quota policies, usage reservations and Apify run charge caps.
 - 0049: Operations Centre mutation RPC and privilege hardening for jobs, approvals, notifications and schedules. Operation-event history is authenticated read-only; only the trusted service-role Worker can append audit entries.
 - 0050: Provider-specific, service-role-only health promotion for Apify and Decodo after official credential verification.
+- 0051: Private, single-owner Telegram connection, one-time pairing, webhook idempotency and durable briefing delivery receipts.
 
 Do not disable RLS to make an API request work. Fix the owner-scoped policy or RPC boundary.
 
@@ -160,23 +161,17 @@ Migration `0043_research_evidence_traceability.sql` adds owner-scoped exact pass
 This schema does not itself upload or extract PDF/HTML/CSV files, perform OCR, create embeddings, or verify claims automatically. Those remain future application/worker work. A saved passage is traceable evidence, not an automatic truth determination. Apply migration 0043 only after reconciling and applying all earlier migrations in order.
 
 
-## 11. Private research documents (migration 0044 + R2)
+## 11. Private research documents (migration 0044 + optional R2)
 
-Research uploads require both migration `0044_private_research_documents.sql` and a private Cloudflare R2 bucket. The Worker binding is declared as `RESEARCH_FILES` and points to bucket `gigo-research-private`.
+Research document metadata and extraction are implemented, but private object storage is **not currently provisioned**. The owner previously reported that creating the Cloudflare R2 bucket required a payment method, which is outside the zero-budget constraint. Therefore the production Worker configuration intentionally does not declare a `RESEARCH_FILES` binding.
 
-1. Create the R2 bucket named `gigo-research-private` in the intended Cloudflare account. Do not enable public access or a public custom domain.
-2. Confirm the Worker has the `RESEARCH_FILES` binding after deployment.
-3. Apply migrations 0044 and 0045 only after all prior migrations are reconciled and applied in numeric order. Migration 0045 links extracted passages to the private document, rechecks document provenance on passage reassignment, adds the idempotent locator constraint, and grants the owner only the `ingestion_status` update column.
-4. Verify authenticated owner upload, listing and download. Test with a second account and confirm it cannot see or retrieve the first owner's file.
-5. Upload limits: 5 MiB; accepted MIME types: TXT, HTML, CSV and PDF. SHA-256 is stored with private metadata. Objects use owner/run/document-scoped keys and are not public URLs.
-6. The upload endpoint stores the original document privately. Use the authenticated `POST /api/v1/research/documents/extract` endpoint or the Research workspace's **Extract evidence** action for TXT, HTML and CSV files. Extraction rechecks the stored SHA-256, decodes UTF-8 strictly, uses bounded parsing (500,000 characters and at most 50 passages), creates a provenance-linked research source and exact passages, and leaves every passage unreviewed. Repeated extraction upserts by document/locator and is safe to retry. HTML is stripped to text; scripts and markup are never executed. PDF files are stored and signature-checked but binary PDF extraction/OCR is not implemented.
+- With no R2 binding, upload and extraction endpoints fail closed with the controlled `PRIVATE_STORAGE_NOT_CONFIGURED` response. Other GiGo modules do not depend on R2.
+- Do not create a paid resource or copy another environment's storage binding to make the deployment pass.
+- If a private R2 bucket becomes available later, create/bind `gigo-research-private` as `RESEARCH_FILES` in the intended Cloudflare account, then restore the binding in `wrangler.toml` and verify it appears in the production deployment before enabling uploads.
+- Migration `0044_private_research_documents.sql` and migration 0045 provide owner-scoped metadata and passage provenance; their presence does not make uploads operational without R2.
+- When R2 is available, verify authenticated owner upload, listing and download; test a second account; enforce the existing 5 MiB limit and supported MIME types (TXT, HTML, CSV and PDF). PDF binary extraction/OCR is not implemented.
+- Until then, keep the UI's storage-unavailable state honest and do not report successful document upload or extraction.
 
-If the bucket or migration is missing, upload fails closed with a configuration/storage error. Do not treat a file upload as evidence extraction or claim verification.
-
-
-## Outbound provider adapter readiness
-
-A guarded Resend adapter is implemented but remains unregistered and cannot be selected by the send path. It includes strict pre-send message checks, provider idempotency, a registered-contact restriction for the marketing channel, conservative handling of uncertain provider outcomes, and Svix HMAC verification. This is not permission to send: the durable worker, owner authorization, campaign eligibility and suppression rechecks, signed webhook route with replay/event deduplication, sender authentication and audit controls remain activation gates. Follow [OUTBOUND_PROVIDER_ADAPTER_READINESS.md](OUTBOUND_PROVIDER_ADAPTER_READINESS.md) before any future activation.
 
 ## 12. Whop sales monitoring and collection provider quotas (migrations 0047-0048)
 

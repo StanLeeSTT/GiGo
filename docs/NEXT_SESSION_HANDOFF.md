@@ -443,3 +443,15 @@ Then ask it to read the two handoff files before continuing.
 - TypeScript workflow also passed typecheck, browser JavaScript syntax check and collection engine tests.
 - These are GitHub Actions/local-build validations only. They do not validate the remote Cloudflare Workers Builds Preview command or create proof of a Preview URL. Cloudflare's separate Preview build result remains unverified; obtain the latest Cloudflare build result/log before claiming the original preview issue is resolved.
 - Paired documentation update commit `153f1f6e6d22321fd02a9ccd19b8a6f4b5732f9e` records the change in `memory.md` and `docs/NEXT_SESSION_HANDOFF.md`. No application or SQL changes were made by that docs commit.
+
+
+## 2026-11-30 — Production deployment safety correction
+
+- Current working branch: `feat/universal-collection-engine`; prior head `c27bbd11ea6c13e6abc83388243fed5d43f9bc38`.
+- Owner confirmed the Cloudflare Preview URL loads. Cloudflare's PR comment records a successful build and deployment for commit `c27bbd1` at 18:32:14 UTC.
+- Exact-head GitHub Actions were green: GiGo checks `46485287097` and TypeScript `46485287052`. The GiGo checks job passed typecheck, Wrangler dry-run build, SQL bundle parity and tests.
+- R2 bucket `gigo-research-private` is not confirmed to exist; owner previously encountered a payment-method barrier. Removed the unprovisioned `RESEARCH_FILES` binding from feature-branch `wrangler.toml` so the Production deploy will not reference a missing bucket. Existing Worker handlers already fail closed with `PRIVATE_STORAGE_NOT_CONFIGURED` when R2 is absent. Research document upload/extraction are intentionally unavailable until R2 is provisioned.
+- Updated `docs/PRODUCTION_READINESS.md` and `tests/research-documents.test.mjs` for this zero-cost configuration. Added an explicit regression test for missing R2 binding and fail-closed document routes.
+- Owner reported migrations 0049–0051 completed and Telegram secrets configured; not independently verified. Do not rerun migrations or ask for secret values.
+- Main branch currently has six commits after the PR's common ancestor, including a deliberate revert of the Operations Centre security migration from main. PR #1 is still open/draft/unmerged. Do not force-push; merge only after new CI and Preview for the corrected head succeed.
+- No merge, Production deploy, live SQL, secret mutation, Telegram webhook/pairing, collection provider request or outbound message has occurred.

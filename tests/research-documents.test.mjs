@@ -6,6 +6,7 @@ const migration=readFileSync(new URL("../supabase/migrations/0044_private_resear
 const page=readFileSync(new URL("../public/research.html",import.meta.url),"utf8");
 const client=readFileSync(new URL("../public/research.js",import.meta.url),"utf8");
 const shared=readFileSync(new URL("../public/shared.js",import.meta.url),"utf8");
+const wrangler=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
 
 test("private research document storage requires R2, owner session and a verified owner research run",()=>{
  const start=source.indexOf("async function handleResearchDocuments");
@@ -61,4 +62,14 @@ test("private upload catch path cleans up R2 objects when metadata was not persi
  assert.match(handler,/metadataPersisted = true/);
  assert.match(handler,/pendingObjectKey && !metadataPersisted/);
  assert.match(handler,/RESEARCH_FILES\?\.delete\(pendingObjectKey\)/);
+});
+
+test("production remains deployable without an unprovisioned R2 bucket and document routes fail closed",()=>{
+ assert.doesNotMatch(wrangler,/\[\[r2_buckets\]\]/);
+ const upload=source.slice(source.indexOf("async function handleResearchDocuments"),source.indexOf("async function handleResearchDocumentExtraction"));
+ assert.match(upload,/!env\.RESEARCH_FILES/);
+ assert.match(upload,/PRIVATE_STORAGE_NOT_CONFIGURED/);
+ const extraction=source.slice(source.indexOf("async function handleResearchDocumentExtraction"),source.indexOf("async function handleResearchReport"));
+ assert.match(extraction,/!env\.RESEARCH_FILES/);
+ assert.match(extraction,/PRIVATE_STORAGE_NOT_CONFIGURED/);
 });

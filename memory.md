@@ -2065,3 +2065,17 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - TypeScript workflow also passed typecheck, browser JavaScript syntax check and collection engine tests.
 - These are GitHub Actions/local-build validations only. They do not validate the remote Cloudflare Workers Builds Preview command or create proof of a Preview URL. Cloudflare's separate Preview build result remains unverified; obtain the latest Cloudflare build result/log before claiming the original preview issue is resolved.
 - Paired documentation update commit `153f1f6e6d22321fd02a9ccd19b8a6f4b5732f9e` records the change in `memory.md` and `docs/NEXT_SESSION_HANDOFF.md`. No application or SQL changes were made by that docs commit.
+
+
+## Production deployment safety correction — 2026-11-30
+
+- Owner confirmed the Cloudflare feature-branch Preview URL loads. Cloudflare's PR comment records both build and deployment success at 2026-11-30 18:32:14 UTC for commit `c27bbd11ea6c13e6abc83388243fed5d43f9bc38`.
+- Reviewed PR #1: open, draft, unmerged; 172 changed files; 23,882 additions; 221 deletions; feature branch head `c27bbd11ea6c13e6abc83388243fed5d43f9bc38`. GitHub Actions for that exact head passed: GiGo checks run `46485287097` and TypeScript run `46485287052`; the GiGo checks job completed typecheck, build dry-run, SQL bundle parity check and tests successfully.
+- The Production build log from `main` commit `ba60259` showed no `RESEARCH_FILES` binding. Personal-context retrieval confirms there is no evidence the bucket `gigo-research-private` was ever created; the owner previously encountered a payment-method requirement and is maintaining a zero-budget constraint.
+- To prevent the production deploy from referencing an unprovisioned Cloudflare R2 resource, removed the `[[r2_buckets]]` binding from feature-branch `wrangler.toml`. The Worker already checks for missing `env.RESEARCH_FILES` and returns `PRIVATE_STORAGE_NOT_CONFIGURED` for upload/extraction, so those optional document-storage functions remain safely disabled while the rest of GiGo can deploy.
+- Updated `docs/PRODUCTION_READINESS.md` to describe R2 as optional/unprovisioned, note that upload/extraction remain disabled, include migration 0051, and distinguish owner-reported migrations 0049–0051 from independently verified database state.
+- Added a regression test proving production config has no unprovisioned R2 binding and document routes fail closed without it.
+- Owner reported on 2026-11-30 that migrations 0049–0051 were completed and Telegram secrets were configured in Cloudflare; this remains owner-reported and was not independently verified through Supabase/Cloudflare account APIs. Do not repeat SQL or expose secrets.
+- Main has six commits beyond the common ancestor, including an explicit commit reverting the Operations Centre security migration from main. PR merge must preserve latest main history and re-evaluate the merge base; do not force-push.
+- No production deploy, merge, live SQL, secret changes, Telegram webhook registration/pairing, external collection run, outreach or financial action was performed in this task.
+- Next: run CI on this exact updated feature head, verify Cloudflare Preview auto-deploys, then merge PR #1 with an expected-head guard only if CI and Preview succeed. Confirm Production deployment and health after Cloudflare's automatic main-branch deployment.
