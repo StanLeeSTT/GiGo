@@ -365,7 +365,7 @@ for(const [selector,kind] of [["#export-research-json","json"],["#export-researc
    else if(kind==="csv")downloadResearchFile("gigo-research-"+selected.id+".csv",researchCsv(report),"text/csv;charset=utf-8");
    else if(printWindow){printWindow.document.open();printWindow.document.write(researchReportHtml(report));printWindow.document.close();printWindow.focus();printWindow.print();}
    else downloadResearchFile("gigo-research-"+selected.id+".html",researchReportHtml(report),"text/html;charset=utf-8");
-   status.textContent=kind==="print"?"Print-ready report opened. Choose Save as PDF in your browser's print options.":kind.toUpperCase()+" research export created.";
+   status.textContent=kind==="print"?(printWindow?"Print-ready report opened. Choose Save as PDF in your browser's print options.":"The print window was blocked, so GiGo downloaded an HTML report you can open and print.") : kind.toUpperCase()+" research export created.";
   }catch(error){if(printWindow)printWindow.close();showError(error);}
   finally{button.disabled=false;}
  });
