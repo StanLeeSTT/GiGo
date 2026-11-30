@@ -94,3 +94,12 @@ test("Decodo adapter rejects unsafe provider result URLs and unsafe canonical me
   assert.equal(emitted[0].record.url, "https://example.com/page");
   assert.equal(emitted[0].record.canonical_url, null);
 });
+
+
+test("Decodo adapter enforces a hard response byte limit", async () => {
+  const adapter = createDecodoAdapter("test-key", async () => new Response(JSON.stringify({
+    results: [{ status_code: 200, content: "<html>" + "x".repeat(2 * 1024 * 1024) + "</html>" }]
+  }), { status: 200 }));
+  const ctx = context();
+  await assert.rejects(() => adapter.execute({}, { urls: ["https://example.com/page"], max_pages: 1 }, ctx.value), /response exceeded/i);
+});
