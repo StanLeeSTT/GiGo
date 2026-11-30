@@ -92,7 +92,7 @@ function parseRobotsGroups(robotsText) {
   const groups = [];
   let agents = [], rules = [];
   const flush = () => { if (agents.length) groups.push({ agents, rules }); agents = []; rules = []; };
-  for (const raw of robotsText.split(/\\r?\\n/)) {
+  for (const raw of robotsText.split(/\r?\n/)) {
     const line = raw.split("#", 1)[0].trim();
     if (!line) continue;
     const colon = line.indexOf(":");
