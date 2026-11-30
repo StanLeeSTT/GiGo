@@ -10,7 +10,7 @@
 - `memory.md` and this handoff are updated together in one documentation commit; fetch current HEAD before acting.
 
 **Latest paired documentation checkpoint:** `d53e232e9c03530e321581d1c8426ff643e71bf8` — all four GitHub Actions checks passed.  
-**Latest paired documentation checkpoint:** `27cefe2e8befa632d0820d0b257555e0b8560137` — all four GitHub Actions checks passed. Cloudflare Workers Builds preview for this exact head failed (build `b19fa69a-cf23-49da-b791-8e6b47a50881`); owner log excerpt is required.  
+**Latest paired documentation checkpoint:** `791d475c256658ab11d5ec4eca0300c15bdb605a` — all four GitHub Actions checks passed. Cloudflare Workers Builds preview for this exact head failed (build `36c90511-880e-4df6-8d46-bc917959a9e6`); owner log excerpt is required.  
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
 
