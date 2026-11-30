@@ -1383,7 +1383,6 @@ async function runDueOperations(env: Env): Promise<void> {
       }
     }
     await deliverDueTelegramNotifications(env);
-    }
   } catch (error) {
     console.error("GiGo scheduled operations failed:",error instanceof Error?error.message:"unknown error");
   }
