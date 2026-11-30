@@ -338,7 +338,20 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
       }
       return json({ data: rows.map(({object_key: _privateKey,...row})=>row) },200,headers);
     }
-    if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use GET or POST." } },405,headers);
+    if (request.method === "DELETE") {
+      const id = url.searchParams.get("id") || "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return json({ error: { code: "INVALID_ID", message: "Provide one valid document ID to delete." } },400,headers);
+      const lookup = await fetch(new URL("/rest/v1/research_documents?select=id,object_key&id=eq."+id+"&limit=1",env.SUPABASE_URL!),{headers:dbHeaders,signal:AbortSignal.timeout(10000)});
+      if (!lookup.ok) return json({ error: { code: "DOCUMENT_LOOKUP_FAILED", message: "Could not verify document ownership before deletion." } },502,headers);
+      const rows = await lookup.json() as Array<JsonRecord>;
+      if (!rows.length) return json({ error: { code: "DOCUMENT_NOT_FOUND", message: "Document not found in your workspace." } },404,headers);
+      try { await deleteSupabaseResearchObject(env,token,String(rows[0].object_key)); }
+      catch { return json({ error: { code: "DOCUMENT_OBJECT_DELETE_FAILED", message: "The private file could not be deleted. Its document record was left unchanged." } },502,headers); }
+      const removed = await fetch(new URL("/rest/v1/research_documents?id=eq."+id,env.SUPABASE_URL!),{method:"DELETE",headers:{...dbHeaders,prefer:"return=minimal"},signal:AbortSignal.timeout(10000)});
+      if (!removed.ok) return json({ error: { code: "DOCUMENT_METADATA_DELETE_FAILED", message: "The file object was deleted, but its metadata record could not be removed. Retry deletion to finish cleanup." } },502,headers);
+      return json({ data: { id, deleted: true } },200,headers);
+    }
+    if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use GET, POST or DELETE." } },405,headers);
     const form = await request.formData();
     const runId = String(form.get("research_run_id")||"");
     const file = form.get("file");
