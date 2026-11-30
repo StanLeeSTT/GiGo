@@ -48,3 +48,15 @@ test("schedule updates validate the complete resulting schedule", () => {
   assert.match(migration, /day_of_week/);
   assert.match(migration, /pg_catalog\.pg_timezone_names/);
 });
+
+
+test("operation event audit ledger is read-only to authenticated clients and appendable only by the trusted Worker", () => {
+  const start = source.indexOf("async function handleOperationsResource");
+  const end = source.indexOf("async function handleMe", start);
+  const route = source.slice(start, end);
+  assert.match(route, /resource === "operation_events" && method !== "GET"[\s\S]*?READ_ONLY_RESOURCE/);
+  assert.match(migration, /drop policy if exists operation_events_owner_insert on public\.operation_events/);
+  assert.match(migration, /revoke all on table public\.operation_events from public, anon, authenticated, service_role/);
+  assert.match(migration, /grant select on table public\.operation_events to authenticated/);
+  assert.match(migration, /grant select, insert on table public\.operation_events to service_role/);
+});
