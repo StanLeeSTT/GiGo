@@ -1303,6 +1303,57 @@ async function executeDurableJob(env: Env, job: DurableJob): Promise<void> {
   const title = "GiGo finished: " + job.job_type.replace(/_/g," ");
   await serviceRest(env,"/rest/v1/operation_events","POST",{user_id:job.user_id,event_type:"job.completed",severity:"success",title,detail:"An internal job completed. Open the Operations Centre to review its report.",data:{job_id:job.id,provider:result.provider,model:result.model,evidence_count:evidence.length,research_run_id:researchRunId}});
   await serviceRest(env,"/rest/v1/notification_events","POST",{user_id:job.user_id,job_id:job.id,channel:"in_app",event_type:"job.completed",title,body:report.slice(0,4900),status:"queued",metadata:{job_id:job.id}});
+  if (job.job_type === "daily_briefing" && env.TELEGRAM_BOT_TOKEN) {
+    const connections = await serviceRest(env, "/rest/v1/telegram_connections?select=user_id&user_id=eq." + encodeURIComponent(job.user_id) + "&is_enabled=eq.true&notifications_enabled=eq.true&limit=1") as JsonRecord[];
+    if (Array.isArray(connections) && connections.length) {
+      await serviceRest(env, "/rest/v1/telegram_delivery_receipts?on_conflict=job_id", "POST", { job_id: job.id, user_id: job.user_id, status: "queued", attempts: 0, next_attempt_at: now }, "resolution=ignore-duplicates,return=minimal");
+    }
+  }
+}
+
+async function deliverDueTelegramNotifications(env: Env): Promise<void> {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.SUPABASE_URL || !(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) return;
+  const now = new Date().toISOString();
+  let due: JsonRecord[] = [];
+  try {
+    due = await serviceRest(env, "/rest/v1/telegram_delivery_receipts?select=id,job_id,user_id,status,attempts&status=in.(queued,failed)&next_attempt_at=lte." + encodeURIComponent(now) + "&attempts=lt.5&order=created_at.asc&limit=5") as JsonRecord[];
+  } catch { return; }
+  for (const receipt of Array.isArray(due) ? due : []) {
+    const id = String(receipt.id ?? "");
+    const userId = String(receipt.user_id ?? "");
+    const jobId = String(receipt.job_id ?? "");
+    const attempts = Number(receipt.attempts ?? 0);
+    const priorStatus = String(receipt.status ?? "");
+    if (!id || !userId || !jobId || !["queued","failed"].includes(priorStatus) || !Number.isInteger(attempts) || attempts >= 5) continue;
+    try {
+      const claimed = await serviceRest(env, "/rest/v1/telegram_delivery_receipts?id=eq." + encodeURIComponent(id) + "&status=eq." + priorStatus + "&attempts=eq." + attempts, "PATCH", { status: "sending", attempts: attempts + 1 }) as JsonRecord[];
+      if (!Array.isArray(claimed) || !claimed.length) continue;
+      const connections = await serviceRest(env, "/rest/v1/telegram_connections?select=chat_id&user_id=eq." + encodeURIComponent(userId) + "&is_enabled=eq.true&notifications_enabled=eq.true&limit=1") as JsonRecord[];
+      if (!Array.isArray(connections) || !connections[0]?.chat_id) {
+        await serviceRest(env, "/rest/v1/telegram_delivery_receipts?id=eq." + encodeURIComponent(id), "PATCH", { status: "skipped", last_error: "Telegram connection is disabled or not linked." });
+        continue;
+      }
+      const jobs = await serviceRest(env, "/rest/v1/jobs?select=job_type,status,progress&id=eq." + encodeURIComponent(jobId) + "&user_id=eq." + encodeURIComponent(userId) + "&limit=1") as JsonRecord[];
+      const job = Array.isArray(jobs) ? jobs[0] : null;
+      const progress = job?.progress && typeof job.progress === "object" ? job.progress as JsonRecord : {};
+      const report = typeof progress.result === "string" ? progress.result.trim() : "";
+      if (!job || job.status !== "completed" || !report) {
+        await serviceRest(env, "/rest/v1/telegram_delivery_receipts?id=eq." + encodeURIComponent(id), "PATCH", { status: "failed", last_error: "Completed briefing report is not available yet.", next_attempt_at: new Date(Date.now() + 5 * 60 * 1000).toISOString() });
+        continue;
+      }
+      const message = "GiGo morning briefing\n\n" + report.slice(0, 3600) + (report.length > 3600 ? "\n\nFull report saved in GiGo Operations Centre." : "");
+      await sendTelegramMessage(env.TELEGRAM_BOT_TOKEN, String(connections[0].chat_id), message);
+      await serviceRest(env, "/rest/v1/telegram_delivery_receipts?id=eq." + encodeURIComponent(id), "PATCH", { status: "sent", sent_at: new Date().toISOString(), last_error: null });
+    } catch (error) {
+      const nextAttempts = attempts + 1;
+      const delayMinutes = Math.min(60, 5 * Math.max(1, nextAttempts));
+      await serviceRest(env, "/rest/v1/telegram_delivery_receipts?id=eq." + encodeURIComponent(id), "PATCH", {
+        status: "failed",
+        last_error: (error instanceof Error ? error.message : "Telegram delivery failed").slice(0, 500),
+        next_attempt_at: new Date(Date.now() + delayMinutes * 60 * 1000).toISOString()
+      }).catch(() => undefined);
+    }
+  }
 }
 
 async function runDueOperations(env: Env): Promise<void> {
@@ -1330,6 +1381,8 @@ async function runDueOperations(env: Env): Promise<void> {
         await serviceRest(env,"/rest/v1/operation_events","POST",{user_id:job.user_id,event_type:exhausted?"job.failed":"job.retry_scheduled",severity:exhausted?"error":"warning",title:exhausted?"GiGo job failed":"GiGo job will retry",detail:message,data:{job_id:job.id,attempts}});
         if(exhausted) await serviceRest(env,"/rest/v1/notification_events","POST",{user_id:job.user_id,job_id:job.id,channel:"in_app",event_type:"job.failed",title:"GiGo could not complete a task",body:message,status:"queued",metadata:{job_id:job.id}});
       }
+    }
+    await deliverDueTelegramNotifications(env);
     }
   } catch (error) {
     console.error("GiGo scheduled operations failed:",error instanceof Error?error.message:"unknown error");
