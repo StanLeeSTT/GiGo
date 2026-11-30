@@ -1788,3 +1788,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Source/test checkpoint remains `01fc377a266691a67d40c39eee88bb12f509f0ef`: full Node suite 229/229; Wrangler dry-run and SQL bundle parity passed.
 - Cloudflare Workers Builds for source head `01fc377...` failed (build `7ae8ad5b-ec99-4596-957b-329ed712a5bc`); this is not resolved by CI. Owner dashboard log excerpt is required.
 - PR #1 remains OPEN/DRAFT/unmerged; main remains unchanged. No merge, deploy, live SQL, secrets, provider activation or external side effects occurred.
+
+
+### Latest docs-head verification and Cloudflare preview — 2026-11-30
+
+- Paired documentation/source branch head: `27cefe2e8befa632d0820d0b257555e0b8560137`.
+- Four GitHub Actions runs for that exact head all passed: `46359315603`, `46359315540`, `46359307192`, `46359307243`.
+- The last source/test checkpoint remains `01fc377a266691a67d40c39eee88bb12f509f0ef`: 229/229 Node tests, Wrangler dry-run, SQL bundle parity, TypeScript and browser syntax all passed.
+- Cloudflare Workers Builds preview for exact docs head `27cefe2e8befa632d0820d0b257555e0b8560137` failed: build ID `b19fa69a-cf23-49da-b791-8e6b47a50881`; no preview URL. Dashboard log: https://dash.cloudflare.com/b6de1b53e37fcd468e78440b22bbf113/workers/services/view/gigo-api/production/builds/b19fa69a-cf23-49da-b791-8e6b47a50881. Owner must provide the actual log excerpt; do not guess.
+- PR #1 body refreshed with this status. PR remains OPEN/DRAFT/unmerged, 159 files, 21,698 additions, 209 deletions.
+- Main remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`. No merge, deployment, live SQL, secret/provider activation or external side effect occurred.
