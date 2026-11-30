@@ -88,25 +88,52 @@ async function getWithRedirects(rawUrl,options={}) {
   }
   throw new Error("Redirect limit exceeded.");
 }
-export function robotsAllows(robotsText,targetUrl) {
-  const parsed=new URL(targetUrl), path=parsed.pathname+parsed.search, groups=[];
-  let agents=[],rules=[];
-  const flush=()=>{if(agents.length) groups.push({agents,rules});agents=[];rules=[];};
-  for(const raw of robotsText.split(/\r?\n/)) {
-    const line=raw.split("#",1)[0].trim(); if(!line) continue;
-    const colon=line.indexOf(":"); if(colon<0) continue;
-    const key=line.slice(0,colon).trim().toLowerCase(), value=line.slice(colon+1).trim();
-    if(key==="user-agent") { if(rules.length) flush(); agents.push(value.toLowerCase()); }
-    else if((key==="allow"||key==="disallow")&&agents.length&&value) rules.push({allow:key==="allow",value});
+function parseRobotsGroups(robotsText) {
+  const groups = [];
+  let agents = [], rules = [];
+  const flush = () => { if (agents.length) groups.push({ agents, rules }); agents = []; rules = []; };
+  for (const raw of robotsText.split(/\\r?\\n/)) {
+    const line = raw.split("#", 1)[0].trim();
+    if (!line) continue;
+    const colon = line.indexOf(":");
+    if (colon < 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase(), value = line.slice(colon + 1).trim();
+    if (key === "user-agent") { if (rules.length) flush(); agents.push(value.toLowerCase()); }
+    else if ((key === "allow" || key === "disallow") && agents.length && value) rules.push({ allow: key === "allow", value });
   }
   flush();
-  const matching=groups.filter(group=>group.agents.some(agent=>agent==="*"||USER_AGENT.toLowerCase().includes(agent)));
-  const applicable=matching.flatMap(group=>group.rules);
+  return groups;
+}
+
+function evaluateRobotsRules(robotsText, targetUrl, matchesGroup, requireMatchingGroup) {
+  const parsed = new URL(targetUrl), path = parsed.pathname + parsed.search;
+  const matching = parseRobotsGroups(robotsText).filter(group => matchesGroup(group.agents));
+  if (requireMatchingGroup && !matching.length) return false;
+  const applicable = matching.flatMap(group => group.rules);
   // Wildcard/end-anchor syntax is not interpreted by this minimal parser.
   // Fail closed rather than accidentally treating a restrictive rule as a literal prefix.
-  if(applicable.some(rule=>/[*$]/.test(rule.value))) return false;
-  const matched=applicable.filter(rule=>path.startsWith(rule.value)).sort((a,b)=>b.value.length-a.value.length||Number(b.allow)-Number(a.allow));
+  if (applicable.some(rule => /[*$]/.test(rule.value))) return false;
+  const matched = applicable.filter(rule => path.startsWith(rule.value))
+    .sort((a, b) => b.value.length - a.value.length || Number(b.allow) - Number(a.allow));
   return !matched.length || matched[0].allow;
+}
+
+export function robotsAllows(robotsText, targetUrl) {
+  return evaluateRobotsRules(
+    robotsText,
+    targetUrl,
+    agents => agents.some(agent => agent === "*" || USER_AGENT.toLowerCase().includes(agent)),
+    false
+  );
+}
+
+/**
+ * Third-party providers use their own crawler identity. GiGo cannot safely
+ * infer which named user-agent group they will match, so external adapters
+ * require an explicit wildcard group. If none exists, fail closed.
+ */
+export function robotsAllowsExternal(robotsText, targetUrl) {
+  return evaluateRobotsRules(robotsText, targetUrl, agents => agents.includes("*"), true);
 }
 const robotsCache=new Map();
 async function checkRobots(url,signal) {
@@ -119,6 +146,18 @@ async function checkRobots(url,signal) {
     response.status>=200&&response.status<300 ? response.body : false;
   robotsCache.set(url.origin,policy);
   return typeof policy==="string" ? robotsAllows(policy,url.toString()) : policy;
+}
+
+async function checkRobotsExternal(url, signal) {
+  if (robotsCache.has(url.origin)) {
+    const cached = robotsCache.get(url.origin);
+    return typeof cached === "string" ? robotsAllowsExternal(cached, url.toString()) : cached;
+  }
+  const response = await safeHttpsGet(new URL("/robots.txt", url.origin).toString(), { maxBytes: MAX_ROBOTS_BYTES, signal });
+  const policy = response.status === 404 || response.status === 410 ? true
+    : response.status >= 200 && response.status < 300 ? response.body : false;
+  robotsCache.set(url.origin, policy);
+  return typeof policy === "string" ? robotsAllowsExternal(policy, url.toString()) : policy;
 }
 function decodeHtml(value) {
   return value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,(_m,e)=>{
@@ -329,7 +368,7 @@ export async function runHealthCheck() {
  * public-HTTPS client before forwarding it to a third party. Disallowed URLs
  * are checkpointed as blocked and never sent to the provider.
  */
-export function createRobotsPreflightAdapter(adapter, checkPolicy = checkRobots) {
+export function createRobotsPreflightAdapter(adapter, checkPolicy = checkRobotsExternal) {
   return {
     ...adapter,
     async execute(actor, input, context) {
