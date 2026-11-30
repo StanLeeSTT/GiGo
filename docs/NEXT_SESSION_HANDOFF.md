@@ -24,93 +24,100 @@ The user is working from a Free ChatGPT account and regularly hits context-windo
 3. `README.md` — setup, current implementation boundaries and user-facing instructions.
 4. Then inspect actual source/tests/migrations for the task at hand. Never assume documentation alone proves runtime state.
 
-## Exact next task — build first, integrate/deploy later
+## Exact next task — finish build first; no integration or deployment
 
-The user explicitly instructed: continue building GiGo; if PR #1 is not ready, finish the build first and wait before deployment. **Do not merge PR #1, push to main, or deploy.** Keep PR #1 open and draft until the user says the build is ready.
+The user explicitly instructed: continue building; if PR #1 is not ready, finish the build first and wait before deployment. **Do not merge PR #1, push to main, deploy a Worker preview, or deploy production.** Keep PR #1 open and draft until the user explicitly says the build is ready.
 
-### Verified branch state
+### Verified branch state (2026-11-30)
 
 - Repository: `StanLeeSTT/GiGo`.
 - Working branch: `feat/universal-collection-engine`.
-- Latest verified feature HEAD before this paired docs update: `6befb165ee5bde2d364b8b00434bf4c9086335ac`.
+- Latest verified source/build checkpoint before this paired documentation update: `04aeeee672734023471e496dfd41780a2d97f2bc`.
 - Main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
-- Branch comparison: feature 748 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
-- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature, 158 changed files, 21,113 additions, 209 deletions, mergeable=true/clean at last check.
-- Main remains unchanged. Recent feature work remains absent from main. Do not create a duplicate PR.
+- Feature comparison: 801 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature; last verified 159 changed files, 21,497 additions, 209 deletions.
+- Main has not been updated by this work. Recent feature implementation is not yet in main. Do not create a duplicate PR.
+- `memory.md` and this handoff are being updated together. Fetch the actual branch HEAD and both docs again before the next task; this checkpoint SHA is not guaranteed to be the current head after the paired docs commit.
 
-### Latest build completed: Research Collection workspace
+### Latest build: Apify/Decodo external collection safeguards
 
-- Research page now contains an owner-facing GiGo Safe Collection panel: provider registration, healthy provider selection, bounded HTTPS URL input, server-side planning, run creation, status/counter/error review, item inspection and cooperative cancellation.
-- Supported actor in this UI is only `public_page_metadata`. It collects basic metadata from explicitly supplied public HTTPS pages where access is permitted; it is not a general social scraper and never logs in or bypasses controls.
-- `src/collection/dispatch.ts` dispatches only the fixed `StanLeeSTT/GiGo` `collection-batch.yml` workflow on **main**. The optional Worker secret is `GITHUB_COLLECTION_DISPATCH_TOKEN`; it is not in source/browser/runner env. API reports `dispatched`, `not_configured` or `failed`; a failed dispatch leaves the durable job queued and does not claim execution.
-- The GitHub workflow supports manual dispatch on the feature branch for testing and main; it defines five-minute scheduled recovery on main only when the owner sets repository variable `GIGO_COLLECTION_WORKER_ENABLED=true`. That schedule remains dormant by default.
-- GitHub REST workflow dispatch requires the workflow file to exist on the repository's default branch. Since PR #1 has not been merged and main does not yet contain this workflow, the immediate dispatch path may fail until integration. This is expected/documented; do not try to work around it by dispatching unreviewed feature code.
-- Missing worker actor/provider adapters now fail deterministically with a clear error rather than wasting repeated retry attempts.
-- Docs updated to correct previous stale claims about module placeholders and assistant tool calling.
+- Apify result URLs are accepted only when their origin matches a URL explicitly submitted by the owner. Unrelated provider-returned origins are ignored.
+- Decodo provider-returned result URLs and HTML canonical URLs are validated as public HTTPS before becoming provenance; unsafe values fall back to the submitted URL or null.
+- Apify and Decodo provider JSON responses are read as streams with a hard 2 MiB byte limit before JSON parsing.
+- External provider adapters now receive the collection runner's AbortSignal. Cancellation/deadline can abort an in-flight provider request.
+- Public-page actor execution deadline is 90 seconds to accommodate Apify's fixed synchronous-run timeout. The job lease is 120 seconds and is renewed by the existing heartbeat.
+- New `createRobotsPreflightAdapter` in `scripts/collection-batch-worker.mjs` wraps Apify and Decodo. Before a URL is sent to either third party, GiGo checks robots.txt using its DNS-pinned public-HTTPS client. Disallowed URLs are skipped and checkpointed; a robots retrieval/policy failure fails closed. Robots requests are included in counters. A run with blocked URLs is reported partial.
+- Safe HTTP keeps its own DNS-pinned fetch and robots handling.
+- New `tests/collection-robots-preflight.test.mjs` covers blocked URLs not forwarded, all-blocked provider non-execution, and fail-closed robots errors. Apify and Decodo tests cover origin/provenance restrictions, response caps and cancellation signal propagation.
 
-### Latest incremental hardening (2026-11-29)
+### Wrangler dry-run added to CI
 
-- Feature code head tested: `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`; docs-only checkpoint afterward: `4b881e1f0909d1ddb916b77bebcc860bad6ff38f`.
-- `src/collection/decodo.ts`: validate provider-returned source URLs and HTML canonical URLs as public HTTPS; unsafe values are dropped/fall back to the validated submitted URL.
-- `tests/collection-decodo.test.mjs`: added malicious provider URL/canonical URL regression test.
-- `.github/workflows/collection-provider-health.yml`: manual health check is restricted to feature branch or main and checks out the selected allowed branch.
-- `tests/collection-provider-secrets.test.mjs`: asserts the health workflow branch restriction, checkout ref and absence of paid scraper credentials.
-- Four GitHub Actions checks on code HEAD `058a38cbb7d3c8cde012febbea01aa9e3f0e6557` succeeded; both full-suite logs reported 213 passed, 0 failed. The later memory/handoff-only commits are docs-only; fetch and verify fresh checks for the latest docs head before any future integration.
-- The Cloudflare Workers Builds check remains failed from an earlier preview build. No preview URL, deployment or production change is confirmed. Inspect the Cloudflare dashboard build log; do not claim this issue fixed.
-- PR #1 remains open/draft and unmerged. User instruction remains build-first; no merge, deployment, live SQL, secrets or provider activation.
+- `package.json`: `npm run build` executes `wrangler deploy --dry-run --outdir .wrangler/deploy`; it builds but does not upload/deploy.
+- `.github/workflows/ci.yml`: runs the Wrangler dry-run after TypeScript typecheck.
+- `README.md`: documents the dry-run command.
+- CI confirms the Worker can be bundled with Wrangler 4.166.0. This does **not** validate a remote Cloudflare preview, Worker secrets, live bindings or production.
 
-### Latest build: Apify/Decodo registration and health verification
+### YouTube Data API decision
 
-- Research UI can register GiGo Safe HTTP Batch, Apify or Decodo. The API accepts only a one-key allowlisted provider request and stores no credentials. New records start configured, not healthy.
-- Provider health workflow is manual only. It verifies Apify with read-only `GET /v2/users/me`; Decodo with one official `POST /v1/scrape` request to `https://ip.decodo.com/json` (one request consumed). It only probes an external provider when both its provider record and matching GitHub Actions secret exist.
-- Migration 0050 expands the service-role-only health promotion RPC with exact Apify/Decodo config checks. One-file SQL bundle and builder now include canonical migrations 0010–0050 (41 files).
-- Exact code/test head: `2f11c06e4ed3a7930a16ef110d8f1ca97e353a87`; CI passed: 221 tests, 221 passed, 0 failed; TypeScript, SQL bundle parity, browser syntax and collection tests passed.
-- Cloudflare Workers Builds preview failed for this head, build ID `3f0524da-2b49-41b9-b805-f59ffa30c6b8`; no preview URL. Dashboard logs require owner inspection.
-- PR #1 remains open/draft/unmerged, 158 files, 21,113 additions, 209 deletions. Main unchanged. Feature branch 781 ahead, 6 behind.
-- No live SQL or secrets were configured. Migration 0050 remains unapplied; user previously applied bundle through 0048. Never rerun bundle; later apply standalone 0049 then 0050 once each, only after owner approval.
-- Next: inspect Cloudflare build log, then continue official YouTube Data API discovery and live smoke-test design. Keep build-first hold; no merge or deployment.
+- The catalogue contains a `youtube_data_api` official-API candidate, but no YouTube adapter/actor or key is active.
+- Current Google quota docs report a separate default `search.list` bucket of 100 calls/day (1 quota per call) and 10,000 units/day for other methods by default. The actual project quota must be checked in Google Cloud; policies may change.
+- Google developer policy generally requires non-authorized API data to be refreshed or deleted within 30 days and requires clear privacy disclosures and a user deletion path.
+- Do not build/enable YouTube lead discovery until enforceable retention/refresh/deletion controls, privacy disclosures and quota accounting exist. No unofficial scraping fallback.
+- References: https://developers.google.com/youtube/data/determine_quota_cost and https://developers.google.com/youtube/terms/developer-policies.
 
-### Final verification and PR checkpoint (2026-11-29)
+### Exact changed files in this build
 
-- Exact code/test checkpoint `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`: four GitHub Actions checks passed; full test suite 213/213.
-- Exact source checkpoint `c6487824f343a778a5852de8ab732a55ecab56bc`: four GitHub Actions checks passed; full test suite 213/213, SQL bundle parity, typecheck, browser JavaScript syntax and collection tests. Cloudflare Workers Builds preview for this head failed (build ID `f2cb9e56-815c-4a42-939d-19d87a32221a`); no preview URL was produced. Inspect the dashboard log; do not merge or deploy until resolved and owner-authorized.
-- PR #1 description was refreshed to document current feature scope, 0049 standalone-only SQL warning, 213 passing tests, Cloudflare preview caveat and build-first hold. PR remains open/draft/unmerged, 156 files, 20,658 additions, 209 deletions.
-- Cloudflare Workers Builds failed on an earlier preview attempt; no preview URL or deployment was confirmed. Do not treat GitHub CI as Cloudflare deployment verification.
-- User explicitly instructed to finish building before deployment. Do not merge, deploy, update main, apply SQL or activate secrets/providers without separate authorization.
+- `src/collection/apify.ts`
+- `src/collection/decodo.ts`
+- `src/collection/actors.ts`
+- `scripts/collection-batch-worker.mjs`
+- `tests/collection-apify.test.mjs`
+- `tests/collection-decodo.test.mjs`
+- New `tests/collection-robots-preflight.test.mjs`
+- `package.json`
+- `.github/workflows/ci.yml`
+- `README.md`
+- `docs/UNIVERSAL_COLLECTION_ENGINE.md`
+- `docs/PRODUCTION_READINESS.md`
+- `memory.md` and this handoff.
 
-### Exact files changed in this build
+### CI verification at source checkpoint 04aeeee
 
-- New: `src/collection/dispatch.ts`, `tests/collection-dispatch.test.mjs`, `tests/collection-dispatch-route.test.mjs`, `tests/collection-ui.test.mjs`.
-- Updated: `src/index.ts`, `src/collection/worker.ts`, `public/research.html`, `public/research.js`, `public/styles.css`, `.github/workflows/collection-batch.yml`, `tests/collection-provider-secrets.test.mjs`, `tests/collection-worker.test.mjs`.
-- Docs: `docs/PRODUCTION_READINESS.md`, `docs/UNIVERSAL_COLLECTION_ENGINE.md`, `docs/PRODUCT_PARITY_AND_PARTNER_POLICY.md`, `docs/AI_PROVIDER_POOL_AND_WORKSPACE_UX.md`, `memory.md`, this handoff.
+- Full CI run `46358470309`: success.
+- TypeScript/browser/collection test run `46358470175`: success.
+- Corresponding other branch/PR runs `46358462642` and `46358462653`: success.
+- Full Node suite: **227 passed, 0 failed**.
+- TypeScript typecheck: passed.
+- Wrangler dry-run bundle build: passed; no upload or deployment.
+- SQL bundle parity: passed; 41 canonical migrations 0010–0050.
+- Browser JavaScript syntax and collection tests: passed.
+- Re-run CI against the exact current branch head after this documentation update before any future integration decision.
 
-### CI at exact feature HEAD
+### Cloudflare preview remains unresolved
 
-For `058a38cbb7d3c8cde012febbea01aa9e3f0e6557`:
-- Full CI run 46288270432: success (typecheck, bundle parity, full tests).
-- Typecheck/browser/collection run 46288270451: success.
-- Corresponding other branch/PR runs 46288265662 and 46288265640: success.
-- Full suite: 212 tests passed, 0 failed.
-- The previous test run had two failing static assertions; they were corrected and the latest exact head is green.
-- A Cloudflare Workers Builds preview failed on an earlier code commit and produced no preview URL. Do not claim the Cloudflare preview or deployment is fixed. GitHub Actions green is not Cloudflare deployment verification.
+- Latest known Workers Builds preview failure is commit `51eaf8a`, build ID `7141afc9-4747-49f4-bbc7-94326ed6328c`: https://dash.cloudflare.com/b6de1b53e37fcd468e78440b22bbf113/workers/services/view/gigo-api/production/builds/7141afc9-4747-49f4-bbc7-94326ed6328c
+- Earlier preview attempts also failed and produced no preview URL.
+- Cloudflare dashboard logs cannot be retrieved through the connected GitHub integration or public web access. The owner must inspect the dashboard and provide the failure excerpt. Do not guess the root cause or mark the preview resolved based only on Wrangler dry-run.
+- Do not run `wrangler preview`, `wrangler deploy`, or any remote Cloudflare deployment without explicit authorization.
 
 ### Live state — do not assume
 
-- No live Supabase SQL was run in this task.
-- No Cloudflare Worker secret was configured; no GitHub PAT was created or added.
-- No GitHub Actions repository variable was set.
-- No collection provider was activated and no collection run was created/executed.
-- Migration 0049 is committed source only, not applied to Supabase.
-- User already ran the previous one-file bundle through migration 0048. Never rerun the updated bundle; after separate review/approval, apply only standalone migration 0049 once.
-- PR #1 remains open/draft; no merge, main update or deployment.
+- No live Supabase SQL was run.
+- Migrations 0049 and 0050 remain source-only.
+- Owner previously applied the older one-file bundle through 0048. **Never rerun the updated bundle.** After review and separate explicit approval, apply only standalone migrations 0049 then 0050, once each and in order.
+- No Cloudflare Worker secret, GitHub PAT, GitHub repository variable, provider credential, provider activation or scheduled recovery was configured.
+- No collection run was created/executed. No external outreach, publishing, commerce or financial action occurred.
+- PR #1 remains open/draft/unmerged; no main update or deployment.
 
 ### Next engineering priorities
 
-1. Continue build-first on feature branch; fetch current HEAD and inspect code before edits.
-2. Investigate the prior Cloudflare Workers Builds preview failure if the Cloudflare dashboard log is available; do not deploy.
-3. Review high-value MVP gaps and implement safe source-level work: official social-platform APIs (only after verifying current permissions/terms/quotas), full Apify/Decodo provider onboarding and health checks, PDF extraction/OCR, and authenticated live smoke-test coverage.
-4. Preserve all current safeguards: no login/CAPTCHA/access-control/rate-limit bypass; no real outreach; no outbound email activation; no publishing; no financial actions/money movement.
-5. Keep PR #1 draft/open. Only after user confirms build readiness should integration into main and deployment be reviewed separately.
+1. Continue source-level MVP hardening on the feature branch. Fetch current HEAD and inspect the relevant source before edits.
+2. Ask the owner for the Cloudflare Workers Builds failure excerpt and diagnose the actual error; do not guess.
+3. Build YouTube API retention/refresh/deletion and privacy-policy controls before implementing any YouTube Data API actor.
+4. Add authenticated end-to-end smoke tests only against a safe staging/test Supabase project after the owner authorizes test credentials; never touch production DB from chat.
+5. Evaluate bounded PDF text extraction/OCR as a separate ingestion task and clearly distinguish stored PDFs from searchable extracted text.
+6. Preserve all safeguards: no login/CAPTCHA/access-control/rate-limit bypass; no real outreach; no email sending; no publishing; no external commerce; no money movement.
+7. Keep PR #1 open/draft. Integration and deployment are separate later decisions and require explicit user authorization.
 
 ## Current high-priority known boundaries
 
