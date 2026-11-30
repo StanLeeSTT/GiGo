@@ -13,8 +13,9 @@ function trustedWorkflowRef(value?: string): string {
 /**
  * Dispatch the trusted GitHub Actions runner for already-queued collection jobs.
  * The token and optional ref are server-side configuration; never accept a ref
- * from the browser or job payload. Production defaults to main, while a trusted
- * preview Worker can explicitly select the feature branch during pre-merge tests.
+ * from the browser or job payload. Production defaults to main, while a trusted Worker can select another ref
+ * after the workflow exists on GitHub's default branch. This does not bypass
+ * GitHub's workflow_dispatch default-branch requirement.
  */
 export async function dispatchCollectionBatch(
   token: string | undefined,
