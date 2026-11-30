@@ -23,6 +23,7 @@ create table if not exists public.telegram_pairing_tokens (
   user_id uuid primary key references auth.users(id) on delete cascade,
   token_hash text not null unique check (token_hash ~ '^[0-9a-f]{64}$'),
   expires_at timestamptz not null,
+  consumed_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -33,6 +34,9 @@ create unique index if not exists telegram_pairing_tokens_single_owner_idx
 create table if not exists public.telegram_update_receipts (
   update_id bigint primary key check (update_id >= 0),
   user_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'processing' check (status in ('processing','completed','failed')),
+  error_code text,
+  processed_at timestamptz,
   received_at timestamptz not null default now()
 );
 
