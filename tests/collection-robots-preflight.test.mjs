@@ -77,11 +77,11 @@ test("external provider fails closed when robots preflight cannot be completed",
 
 
 test("external robots preflight requires a wildcard policy and fails closed on unsupported rules", () => {
-  assert.equal(robotsAllowsExternal("User-agent: Googlebot\\nDisallow: /", "https://example.com/page"), false);
-  const wildcard = "User-agent: *\\nDisallow: /private\\nAllow: /private/public";
+  assert.equal(robotsAllowsExternal("User-agent: Googlebot\nDisallow: /", "https://example.com/page"), false);
+  const wildcard = "User-agent: *\nDisallow: /private\nAllow: /private/public";
   assert.equal(robotsAllowsExternal(wildcard, "https://example.com/public"), true);
   assert.equal(robotsAllowsExternal(wildcard, "https://example.com/private/data"), false);
-  assert.equal(robotsAllowsExternal("User-agent: *\\nDisallow: /private*", "https://example.com/public"), false);
+  assert.equal(robotsAllowsExternal("User-agent: *\nDisallow: /private*", "https://example.com/public"), false);
 });
 
 
