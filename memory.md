@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-30  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Current feature branch HEAD (2026-11-30):** `4cee24f593db1d971a459a79ddb1c184fed1c1f3` (Operations audit-log hardening; corrected source is awaiting CI).  
+**Current feature branch HEAD (2026-11-30):** `f264457f8253d48de3ad6288aa0b583b796389ab` (Operations audit-log hardening; bundle parity correction committed, CI pending).  
 **Latest verified source/build checkpoint:** `01fc377a266691a67d40c39eee88bb12f509f0ef` (strict wildcard robots preflight, actor page-limit enforcement and fully passing 229-test CI).  
 **Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
@@ -1818,3 +1818,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Verification: fetched source verifies the guard is inside handleOperationsResource; the SQL bundle's embedded 0049 block exactly matches the canonical migration; tests cover API rejection, policy removal and role grants. The initial CI on intermediate commit 7803e1b failed typecheck because the first guard edit matched a different handler (TS2367 at src/index.ts:518); corrected in 4cee24f. Corrected-head Actions runs 46361203881 (GiGo checks) and 46361203885 (TypeScript typecheck) were in progress at the time of this update. Do not report the corrected head green until those exact runs finish successfully.
 - Live/deployment state: migration 0049 remains unapplied in Supabase. The API guard is committed code, but direct PostgREST insertion remains possible against the existing database until migration 0049 is deliberately applied. The owner previously applied the old one-file bundle through 0048; never rerun the updated bundle. Apply standalone 0049 then 0050 only after review and explicit authorization. No live SQL, deploy, merge, secret changes, provider activation, collection run, outreach or financial action occurred. PR #1 remains open/draft.
 - Next: verify corrected-head CI. Then request the actual Cloudflare Workers Builds failure excerpt for build 36c90511-880e-4df6-8d46-bc917959a9e6 (do not guess). Continue with YouTube Data API refresh/deletion/retention and privacy controls before any YouTube actor is implemented.
+
+
+### SQL bundle parity correction — 2026-11-30
+
+- Corrected the migration-0049 block in supabase/GIGO_ONE_FILE_SETUP.sql to preserve the canonical migration's exact trailing newline. The prior CI at 4cee24f failed the bundle equality test (one-byte newline mismatch); no SQL syntax or policy assertion failed. The embedded 0049 block now exactly matches the canonical migration content on fetch.
+- Exact correction commit: f264457f8253d48de3ad6288aa0b583b796389ab.
+- Corrected-head GitHub Actions: GiGo checks run 46361327663 and TypeScript typecheck run 46361327664 were in progress at this checkpoint. Await their completion; do not claim green yet.
+- Current feature branch HEAD: f264457f8253d48de3ad6288aa0b583b796389ab. Migration 0049 remains unapplied; do not rerun the one-file bundle. PR #1 remains open/draft; no merge/deploy/live SQL or external side effect.
