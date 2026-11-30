@@ -5262,6 +5262,16 @@ grant select on table public.jobs, public.approval_requests, public.notification
 grant select, insert, update on table public.jobs, public.approval_requests, public.notification_events, public.operation_schedules
   to service_role;
 
+-- The operation_events table is an audit ledger, not a client-authored activity feed.
+-- Authenticated owners may read their own events but only the trusted Worker may append.
+drop policy if exists operation_events_owner_insert on public.operation_events;
+drop policy if exists operation_events_owner_select on public.operation_events;
+create policy operation_events_owner_select on public.operation_events
+  for select using (user_id = auth.uid());
+
+revoke all on table public.operation_events from public, anon, authenticated, service_role;
+grant select on table public.operation_events to authenticated;
+grant select, insert on table public.operation_events to service_role;
 
 -- END CANONICAL MIGRATION 0049_operations_mutation_rpc_and_privileges.sql
 -- ============================================================================
