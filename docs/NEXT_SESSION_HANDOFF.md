@@ -338,3 +338,59 @@ Then ask it to read the two handoff files before continuing.
 - No dispatch token/ref, Decodo key, phone provider credentials, VAPID keys, WhatsApp token, phone destination or push subscription has been configured.
 - No live SQL migrations 0049/0050/0051 applied, provider registration/health check, push notification, WhatsApp message or phone call has occurred.
 - Operations Centre already supports a daily routine with 24-hour time and timezone `Africa/Lagos`; owner time confirmation pending. 07:00 is only a suggested default.
+
+
+## Continuation — Single-owner always-on model, Telegram bot and research exports — 2026-11-30
+
+**Latest implementation source checkpoint:** 48ca1b5d1d66447a74c2ff0ba936298d0bf42c3e  
+**Latest paired memory update:** 611d051c229ee09b5524b383d7ec7963a49fd63c  
+**PR #1:** open, draft, unmerged. Latest checked comparison: 928 commits ahead / 6 behind main; main SHA 01fd34d5bd76c94f3d77cb5437806c3f02c59a46. Do not merge or deploy.
+
+### User's clarified product direction
+- GiGo is a private, single-owner assistant/business operating partner for now. No multi-tenant SaaS/public signup/marketing/events until the owner explicitly authorizes that phase.
+- Telegram is the first personal messaging channel; WhatsApp is deferred due cost. The user may create a bot via @BotFather. Never ask them to paste the bot token into chat; configure it only as a Cloudflare Worker secret.
+- 24/7 means durable, event-driven scheduled jobs, not a browser kept open, a laptop kept awake or fake keep-alive pings. Worker cron is every minute, but execution requires a deployed Worker and server-only Supabase secret. No active schedule or Telegram delivery has been configured.
+- Partner work can research, score, draft proposals and analyse counteroffers. It must not send external messages, make binding negotiations, sign or commit the owner without exact-scope approval and permitted execution. 50/50 net-revenue remains a draft starting point.
+- The desired Product Factory is staged, evidence-backed and partner-specific. A 40-page guide is a quality target only when appropriate, never filler. Product Factory blueprint: docs/GIGO_PERSONAL_AUTONOMY_AND_PRODUCT_FACTORY.md.
+
+### Assistant and daily briefing changes
+- src/assistant/runtime.ts now has rules for one-owner mode, event-driven always-on operation, truthfulness about job states, research evidence, product quality and cross-channel memory.
+- Daily briefing now gathers tasks, approvals, jobs, events, research runs, research opportunities, partner candidates, leads, products and offers; it gives three next actions and does not call a record "new" unless timestamps support that.
+- Business review now includes partner candidates and research opportunities, uses only stored evidence and flags missing metrics/due diligence rather than inventing them.
+- Relevant commits: runtime prompt b938d3f55c0c4554c61c9bd923db50410b6de98c; daily briefing context c3d188acb842d42f032b4c9917957dae16d3a70b; partner review context 3ec4856560f39e9ddc9d964c1bd26a31db64c55c.
+
+### Telegram implementation (feature branch only)
+- New src/integrations/telegram.ts: private-message parsing, webhook secret verification, bounded sendMessage, random one-time pairing code and SHA-256 hash, setWebhook, getMe and setMyCommands.
+- src/index.ts: authenticated Settings status/pair/disconnect and webhook setup endpoints; public webhook route protected by Telegram secret-token header; only private chats; verifies paired Telegram user ID and chat ID; pairing code is one-time and expires in 10 minutes; messages saved to shared owner-scoped conversation tables; keyword-matched prior conversations and saved memory are included for recall.
+- Commands: /start, /help, /status, /briefing, /research <question>, /pause, /resume. Normal Telegram AI chat is text-only and does not yet expose the full website tool suite.
+- Daily briefing creates a durable telegram_delivery_receipts row when an enabled owner connection exists. The Worker cron processes and retries failed delivery with a five-attempt ceiling/backoff. Settings exposes recent delivery status. Telegram Bot API does not promise exactly-once delivery, so a rare duplicate can occur if Telegram accepted a message but GiGo failed to record the sent receipt.
+- Settings UI: public/settings.html and public/settings.js include webhook setup, pairing, status, disconnect and delivery history.
+- Worker secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET; optional TELEGRAM_BOT_USERNAME. ALLOWED_ORIGINS supplies the trusted HTTPS Worker origin used to register webhook, not arbitrary request Host. .env.example documents placeholders only.
+- Docs: docs/TELEGRAM_BOT_SETUP.md and docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md.
+- No token, webhook, BotFather account, Telegram user/chat ID or live message has been configured. Voice notes and voice replies are not implemented.
+
+### Telegram migration and SQL bundle
+- New supabase/migrations/0051_telegram_owner_connection.sql: one global owner connection, one-time pairing hashes, webhook update idempotency receipts, durable daily-briefing delivery queue, RLS and service-role-only grants.
+- Apply sequence to existing project only after schema check and explicit approval: standalone migrations 0049, 0050, 0051, in order. No live migration was applied.
+- Updated scripts/build-supabase-bundle.mjs and tests/supabase-one-file-bundle.test.mjs for canonical migrations 0010–0051 (42 files); updated supabase/GIGO_ONE_FILE_SETUP.sql.
+- Fixed malformed wrapper text in canonical supabase/migrations/0046_decodo_web_data_api.sql and restored its exact bundle block. Migration file commit 32de6aa504c1d04f9118abd990ebe68975fc36d9; final bundle correction 91853041156a1e2022e91e24adb7a0af18aebbc4.
+- IMPORTANT: existing DB already has 0010–0048 applied. The consolidated SQL file is historical bootstrap only and its preflight intentionally blocks re-run. Never run the consolidated file again; apply only standalone 0049→0050→0051 after verification/approval.
+
+### Research report exports
+- Research page now exports Markdown, JSON, CSV and print-ready HTML with source register, claim review table, exact evidence passages, opportunities and source/claim status charts.
+- Print-ready HTML can be printed and saved as PDF by the browser. This is not a server-side PDF renderer.
+- CSV protects against spreadsheet formula injection. These are evidence reports, not the complete sellable Product Factory deliverable.
+- Files: public/research.html, public/research.js, tests/research-export-formats.test.mjs.
+
+### Verification
+- At source checkpoint 48ca1b5d1d66447a74c2ff0ba936298d0bf42c3e, GitHub Actions typecheck 46399856766 and GiGo checks 46399856992 succeeded; 257 tests passed, 0 failed. Typecheck, Wrangler dry-run build, SQL bundle parity and full Node tests passed.
+- Earlier checkpoint c8249d7726ee9e0aa835158a8de106b8ac23a39b also passed 257/257. Subsequent docs/paired memory changes must not be treated as a source regression unless CI says so; fetch latest head and CI before further edits.
+- No Cloudflare deployment, no live SQL, no Telegram or Decodo secrets, no provider health check, no outbound outreach or financial action.
+
+### Next tasks
+1. Recheck latest PR head, GitHub Actions and Cloudflare preview status.
+2. Build actual Product Factory staged blueprint/chapter persistence and exportable product package (PDF/DOCX/CSV/JSON) with charts/illustrations and quality checks. Do not claim 40-page product generation until real files exist and are checked.
+3. Finish Telegram end-to-end only after owner approval: configure Worker secrets, apply 0049→0050→0051, deploy, pair from Settings and test /briefing, /research, notification retries and disconnect.
+4. Add full owner-scoped workspace tool execution from Telegram only after security/runtime parity audit; voice notes/audio replies later.
+5. Then activate Decodo after provider registration, quota, credentials and workflow default-branch integration. The feature-only GitHub collection workflows still cannot be dispatched by REST until present on the repository default branch.
+6. Keep PR #1 open and draft. No merge, deployment, live SQL, secret edits or real outreach without explicit owner approval.
