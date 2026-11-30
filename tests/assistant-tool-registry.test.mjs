@@ -51,3 +51,11 @@ test("conversation creation capability description matches the implemented runti
   assert.ok(runtime.includes('if (name === "conversations_create")'));
   assert.doesNotMatch(registry, /conversations\.create[^\n]*not yet callable/i);
 });
+
+test("assistant capability guidance matches the implemented document and workspace workflows", () => {
+  assert.ok(runtime.includes("Private research documents support uploads and text extraction for supported plain-text, HTML and CSV files"));
+  assert.ok(runtime.includes("PDFs may be stored privately, but binary PDF text extraction and OCR are not implemented"));
+  assert.ok(runtime.includes("Internal creative briefs, customer support cases, analytics snapshots and learning plans/milestones are executable through tools"));
+  assert.ok(runtime.includes("Media generation, customer messaging, outbound outreach delivery and public launch publishing are not enabled"));
+  assert.doesNotMatch(runtime, /It does not currently ingest uploaded PDFs, HTML or CSV files/);
+});
