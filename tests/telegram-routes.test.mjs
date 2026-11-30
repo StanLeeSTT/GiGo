@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const worker = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
 const settings = readFileSync(new URL("../public/settings.html", import.meta.url), "utf8");
 const settingsJs = readFileSync(new URL("../public/settings.js", import.meta.url), "utf8");
+const telegram = readFileSync(new URL("../src/integrations/telegram.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/0051_telegram_owner_connection.sql", import.meta.url), "utf8");
 
 test("Telegram pairing and webhook routes are authenticated and secret-protected", () => {
@@ -14,9 +15,9 @@ test("Telegram pairing and webhook routes are authenticated and secret-protected
   assert.ok(worker.includes("verifyTelegramWebhookSecret"));
   assert.ok(worker.includes("expires_at: expiresAt"));
   assert.ok(worker.includes("10 * 60 * 1000"));
-  assert.ok(worker.includes('chat?.type !== "private"'));
-  assert.ok(worker.includes('telegram_user_id=eq.'));
-  assert.ok(worker.includes('chat_id=eq.'));
+  assert.ok(telegram.includes('chat?.type !== "private"'));
+  assert.ok(worker.includes("telegram_user_id=eq."));
+  assert.ok(worker.includes("chat_id=eq."));
 });
 
 test("Telegram bot commands remain bounded and owner-scoped", () => {
@@ -25,7 +26,7 @@ test("Telegram bot commands remain bounded and owner-scoped", () => {
   }
   assert.ok(worker.includes('user_id: ownerId, job_type: "research_scan"'));
   assert.ok(worker.includes("assistant_conversation_id"));
-  assert.ok(worker.includes("channel: \"telegram\""));
+  assert.ok(worker.includes('channel: "telegram"'));
   assert.ok(worker.includes("telegram_update_receipts"));
   assert.ok(worker.includes("notifications_enabled: enabled"));
 });
@@ -35,8 +36,8 @@ test("daily briefing Telegram delivery is queued durably and retried by the sche
   assert.ok(worker.includes("telegram_delivery_receipts"));
   assert.ok(worker.includes("next_attempt_at"));
   assert.ok(worker.includes("await deliverDueTelegramNotifications(env)"));
-  assert.ok(worker.includes("status: \"sent\""));
-  assert.ok(worker.includes("status: \"skipped\""));
+  assert.ok(worker.includes('status: "sent"'));
+  assert.ok(worker.includes('status: "skipped"'));
 });
 
 test("Telegram credentials and owner connection records stay server-side", () => {
@@ -47,7 +48,7 @@ test("Telegram credentials and owner connection records stay server-side", () =>
   assert.match(migration, /revoke all on public\.telegram_pairing_tokens from public, anon, authenticated/);
   assert.match(migration, /telegram_connections_single_owner_idx/);
   assert.match(migration, /telegram_delivery_receipts/);
-  assert.match(settings, /Never paste the bot token into this page, GitHub or chat/);
+  assert.ok(settings.includes("Never paste the bot token into this page, GitHub or chat"));
   assert.ok(settingsJs.includes("/api/v1/integrations/telegram/webhook/setup"));
   assert.ok(settingsJs.includes("/api/v1/integrations/telegram"));
 });
