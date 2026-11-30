@@ -10,7 +10,7 @@ async function loadRuns(){
  catch(error){showError(error);}
 }
 async function selectRun(row){
- selected=row;detail.hidden=false;const exportButton=document.querySelector("#export-research-report");if(exportButton)exportButton.disabled=false;document.querySelector("#selected-title").textContent=row.title;document.querySelector("#selected-question").textContent=row.research_question;
+ selected=row;detail.hidden=false;const exportButton=document.querySelector("#export-research-report");if(exportButton)exportButton.disabled=false;["#export-research-json","#export-research-csv","#print-research-report"].forEach(selector=>{const button=document.querySelector(selector);if(button)button.disabled=false;});document.querySelector("#selected-title").textContent=row.title;document.querySelector("#selected-question").textContent=row.research_question;
  await loadRelated();
 }
 async function loadRelated(){
@@ -302,3 +302,71 @@ document.querySelector("#refresh-collection")?.addEventListener("click",async()=
  try{await loadCollectionProviders();await loadCollectionRuns();collectionStatus.textContent="Collection workspace connected. Only owner-configured, healthy providers can run.";}
  catch(error){collectionStatus.textContent=error.message||"Collection workspace is unavailable. Confirm collection migrations are applied.";}
 })();
+
+async function fetchSelectedResearchReport(){
+ if(!selected)throw new Error("Select a research brief first.");
+ const response=await api.request("/api/v1/research/report?research_run_id="+encodeURIComponent(selected.id));
+ if(!response?.data?.run)throw new Error("Research report was empty.");
+ return response.data;
+}
+function downloadResearchFile(filename,content,mime){
+ const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download=filename;link.click();URL.revokeObjectURL(url);
+}
+function researchCsvCell(value){
+ let text=String(value??"");
+ if(/^[=+@-]/.test(text))text="'"+text;
+ return '"'+text.replaceAll('"','""')+'"';
+}
+function researchCsv(report){
+ const rows=[["record_type","id","title_or_claim","url","status","confidence","source_title","evidence_or_notes"]];
+ (report.sources||[]).forEach(source=>rows.push(["source",source.id,source.title,source.url,source.evidence_status,"",source.publisher,source.excerpt]));
+ (report.claims||[]).forEach(claim=>{
+  const links=(report.claim_evidence||[]).filter(link=>link.claim_id===claim.id);
+  const sourceNames=links.map(link=>{
+   const passage=(report.passages||[]).find(item=>item.id===link.passage_id);
+   return (report.sources||[]).find(item=>item.id===passage?.research_source_id)?.title||"Unknown source";
+  }).join("; ");
+  rows.push(["claim",claim.id,claim.claim_text,"",claim.verification_status,claim.confidence??"",sourceNames,claim.reviewer_note||""]);
+ });
+ (report.opportunities||[]).forEach(item=>rows.push(["opportunity",item.id,item.title,"",item.status,"","",item.customer_problem+" | Target: "+(item.target_customer||"Not specified")+" | Validation: "+(item.validation_steps||[]).join("; ")]));
+ return rows.map(row=>row.map(researchCsvCell).join(",")).join("\r\n");
+}
+function researchReportHtml(report){
+ const claims=Array.isArray(report.claims)?report.claims:[];
+ const sources=Array.isArray(report.sources)?report.sources:[];
+ const passages=Array.isArray(report.passages)?report.passages:[];
+ const opportunities=Array.isArray(report.opportunities)?report.opportunities:[];
+ const countBy=(items,key)=>items.reduce((acc,item)=>{const value=String(item[key]||"unreviewed");acc[value]=(acc[value]||0)+1;return acc;},{});
+ const claimCounts=countBy(claims,"verification_status"),sourceCounts=countBy(sources,"evidence_status");
+ const chart=(title,counts)=>{
+  const entries=Object.entries(counts),max=Math.max(1,...entries.map(([,n])=>n));
+  return '<section class="chart"><h3>'+esc(title)+'</h3>'+(entries.length?entries.map(([name,n])=>'<div class="bar-row"><span>'+esc(name.replaceAll("_"," "))+'</span><div class="bar-track"><i style="width:'+Math.round(n/max*100)+'%"></i></div><b>'+n+'</b></div>').join(""):'<p>No records to chart.</p>')+'</section>';
+ };
+ const sourceRows=sources.map((source,index)=>'<tr><td>'+(index+1)+'</td><td>'+esc(source.title)+'</td><td><a href="'+esc(safeHttps(source.url)||"#")+'">'+esc(source.url)+'</a></td><td>'+esc(source.publisher||"Not recorded")+'</td><td>'+esc(source.evidence_status)+'</td></tr>').join("");
+ const claimRows=claims.map((claim,index)=>'<tr><td>'+(index+1)+'</td><td>'+esc(claim.claim_text)+'</td><td>'+esc(claim.claim_type)+'</td><td>'+esc(claim.verification_status)+'</td><td>'+esc(claim.confidence??"Not assessed")+'</td><td>'+esc(claim.reviewer_note||"")+'</td></tr>').join("");
+ const passageRows=passages.map((passage,index)=>{
+  const source=sources.find(item=>item.id===passage.research_source_id);
+  return '<article class="passage"><h4>'+(index+1)+'. '+esc(source?.title||"Unknown source")+'</h4><p>'+esc(passage.passage_text)+'</p><small>'+esc(passage.locator_type)+' '+esc(passage.locator_value||"")+' · '+esc(passage.extraction_method)+' · '+esc(passage.review_status)+'</small></article>';
+ }).join("");
+ const opportunityRows=opportunities.map((item,index)=>'<article class="opportunity"><h3>'+(index+1)+'. '+esc(item.title)+'</h3><p>'+esc(item.customer_problem)+'</p><p><b>Target:</b> '+esc(item.target_customer||"Not specified")+'<br><b>Solution:</b> '+esc(item.proposed_solution||"Not specified")+'<br><b>Revenue model:</b> '+esc(item.revenue_model||"Not specified")+'<br><b>Validation:</b> '+esc((item.validation_steps||[]).join("; "))+'</p></article>').join("");
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(report.run.title)+'</title><style>@page{size:A4;margin:18mm}*{box-sizing:border-box}body{font:14px/1.6 Arial,sans-serif;color:#18252d;margin:0}h1,h2,h3{line-height:1.25;color:#102a38}h1{font-size:30px}h2{font-size:21px;border-bottom:1px solid #d6e0e5;padding-bottom:8px;margin-top:28px}h3{font-size:16px}p,li{overflow-wrap:anywhere}.cover{padding:22mm 0 14mm;min-height:230mm;display:flex;flex-direction:column;justify-content:center}.meta{color:#58707d}.section{break-inside:avoid;margin:20px 0}.chart{border:1px solid #d9e2e7;padding:14px;border-radius:8px;margin:14px 0;break-inside:avoid}.bar-row{display:grid;grid-template-columns:150px 1fr 28px;gap:8px;align-items:center;margin:7px 0}.bar-track{height:12px;background:#edf2f4;border-radius:10px;overflow:hidden}.bar-track i{display:block;height:100%;background:#286b83}.bar-row b{text-align:right}table{width:100%;border-collapse:collapse;font-size:11px;margin:14px 0}th,td{border:1px solid #d9e2e7;padding:7px;text-align:left;vertical-align:top}th{background:#edf3f5}.passage,.opportunity{border-left:3px solid #7c9eac;padding:8px 14px;margin:14px 0;break-inside:avoid}a{color:#155b78;word-break:break-all}.notice{background:#f2f6f7;padding:12px;border-radius:6px}@media print{a{color:inherit;text-decoration:none}.cover{break-after:page}h2{break-after:avoid}table{break-inside:auto}tr,.passage,.opportunity{break-inside:avoid}button{display:none}}</style></head><body><section class="cover"><p class="meta">GIGO · EVIDENCE-FIRST RESEARCH REPORT</p><h1>'+esc(report.run.title)+'</h1><p>'+esc(report.run.research_question||"Research question not recorded")+'</p><p class="meta">Generated: '+esc(report.generated_at)+'<br>Scope: '+esc(report.run.market_scope||"Not specified")+'<br>Sources: '+sources.length+' · Claims: '+claims.length+' · Evidence passages: '+passages.length+' · Opportunities: '+opportunities.length+'</p><p class="notice">This report distinguishes saved source metadata, extracted passages, owner review labels and AI-generated analysis. An unreviewed source is not independently verified.</p></section><section class="section"><h2>Executive summary</h2><p>'+esc(report.run.summary||"No summary has been recorded.")+'</p><h2>Research question and scope</h2><p><b>Question:</b> '+esc(report.run.research_question||"Not recorded")+'</p><p><b>Scope:</b> '+esc(report.run.market_scope||"Not specified")+'</p><p><b>Findings:</b> '+esc(report.run.findings||"No findings recorded.")+'</p><p><b>Methodology:</b> '+esc(JSON.stringify(report.run.methodology||{}))+'</p></section><section class="section"><h2>Evidence overview</h2>'+chart("Claim verification status",claimCounts)+chart("Source review status",sourceCounts)+'</section><section class="section"><h2>Claims and review status</h2><table><thead><tr><th>#</th><th>Claim</th><th>Type</th><th>Verification</th><th>Confidence</th><th>Reviewer note</th></tr></thead><tbody>'+claimRows+'</tbody></table></section><section class="section"><h2>Source register</h2><table><thead><tr><th>#</th><th>Source</th><th>URL</th><th>Publisher</th><th>Review status</th></tr></thead><tbody>'+sourceRows+'</tbody></table></section><section class="section"><h2>Exact evidence passages</h2>'+passageRows+'</section><section class="section"><h2>Opportunities and validation plans</h2>'+opportunityRows+'</section><section class="section"><h2>Limitations and verification notice</h2><p>'+esc(report.verification_notice||"Review every source and claim before relying on this report.")+'</p><p>Charts in this report count saved records only; they do not imply statistical representativeness. Claims marked supported, contradicted or mixed reflect recorded review status and are not an automated guarantee of truth.</p></section></body></html>';
+}
+for(const [selector,kind] of [["#export-research-json","json"],["#export-research-csv","csv"],["#print-research-report","print"]]){
+ const button=document.querySelector(selector);
+ if(!button)continue;
+ button.addEventListener("click",async()=>{
+  if(!selected)return;
+  const printWindow=kind==="print"?window.open("about:blank","_blank"):null;
+  button.disabled=true;status.textContent="Preparing "+(kind==="print"?"print-ready report":kind.toUpperCase())+" export…";
+  try{
+   const report=await fetchSelectedResearchReport();
+   if(kind==="json")downloadResearchFile("gigo-research-"+selected.id+".json",JSON.stringify({schema_version:"1.0",exported_at:new Date().toISOString(),report},null,2),"application/json;charset=utf-8");
+   else if(kind==="csv")downloadResearchFile("gigo-research-"+selected.id+".csv",researchCsv(report),"text/csv;charset=utf-8");
+   else if(printWindow){printWindow.document.open();printWindow.document.write(researchReportHtml(report));printWindow.document.close();printWindow.focus();printWindow.print();}
+   else downloadResearchFile("gigo-research-"+selected.id+".html",researchReportHtml(report),"text/html;charset=utf-8");
+   status.textContent=kind==="print"?"Print-ready report opened. Choose Save as PDF in your browser's print options.":kind.toUpperCase()+" research export created.";
+  }catch(error){if(printWindow)printWindow.close();showError(error);}
+  finally{button.disabled=false;}
+ });
+}
