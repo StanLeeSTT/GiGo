@@ -16,6 +16,9 @@ test("private research document storage uses Supabase Storage, owner session and
  assert.ok(start>=0&&end>start);
  for(const text of ["fetchSupabaseResearchObject","verifiedUserId(token, env)","research_runs?select=id","file.size>5*1024*1024","text/plain","text/html","text/csv","application/pdf","expectedExtensions","INVALID_FILE_SIGNATURE","crypto.subtle.digest","fetchSupabaseResearchObject","deleteSupabaseResearchObject"]) assert.ok(handler.includes(text),text);
  assert.ok(source.includes('url.pathname === "/api/v1/research/documents"'));
+ assert.match(handler,/request\.method === "DELETE"/);
+ assert.match(handler,/deleteSupabaseResearchObject\(env,token/);
+ assert.match(handler,/DOCUMENT_METADATA_DELETE_FAILED/);
 });
 
 test("research document metadata is private and owner/run scoped",()=>{
@@ -81,4 +84,10 @@ test("Supabase research storage is private, capped and owner-folder isolated",()
  assert.match(storageMigration,/storage\.foldername\(name\).*auth\.uid\(\)/s);
  assert.match(source,/storage\/v1\/object/);
  assert.match(source,/authorization: "Bearer " \+ token/);
+});
+
+test("research document deletion is exposed in the owner UI with explicit confirmation",()=>{
+ assert.match(client,/data-delete-document/);
+ assert.match(client,/method:"DELETE"/);
+ assert.match(client,/Permanently delete this private research document/);
 });
