@@ -2127,3 +2127,14 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Owner action: after Cloudflare Workers Builds has deployed the current `main` source commit, sign into GiGo, select an existing research run, upload a small harmless TXT file, download it, then delete it and confirm it disappears. Do not use a real confidential document for the first smoke test. If any step fails, share the visible error text only (never tokens or secrets).
 - Virtual-replica direction: GiGo should represent the owner as **STANLEE** in business-facing work, using an owner-approved identity/voice/profile and business-model rules. It must distinguish AI-generated/AI-executed work from actions personally performed by the owner, must not invent personal claims, and must preserve approval gates for external communications, publishing, legal commitments and money movement.
 - User explicitly deferred the image-generation side-hustle feature discussion until this storage task is verified. Resume with that workflow only after the live storage smoke test is confirmed.
+
+
+## 2026-11-30 — Accept arbitrary private research file types
+
+- User requested upload support for any file type because their phone documents are primarily PDFs and they want no extension/MIME allowlist.
+- Previous implementation already nominally supported PDF, but enforced exact extension/MIME matching and the bucket allowed only four MIME types. Mobile browsers can report an empty or generic MIME type, so valid PDFs may be rejected. This change removes the allowlist.
+- API accepts arbitrary extensions and valid MIME types; empty/malformed browser MIME values fall back to application/octet-stream. The 5 MiB per-file limit remains. Automatic evidence extraction remains limited to TXT, HTML and CSV; other formats are stored privately and can be downloaded without being parsed.
+- New migration 0053_allow_all_research_file_types.sql sets the existing private bucket allowed_mime_types to NULL while preserving private visibility, owner-folder RLS policies and 5 MiB cap. Migration 0052 must not be rerun. Migration 0053 requires owner application in Supabase SQL Editor before arbitrary MIME uploads work.
+- Changed files: src/index.ts, public/research.html, tests/research-documents.test.mjs, supabase/migrations/0053_allow_all_research_file_types.sql, memory.md, docs/NEXT_SESSION_HANDOFF.md.
+- Verification and deployment pending GitHub Actions and owner application of migration 0053; no secrets changed, no live SQL executed, no deployment manually triggered.
+- Next: apply migration 0053 once, wait for main Worker deployment, then test a small PDF from the phone. If it still fails, collect only the safe UI error code/message; do not share tokens.
