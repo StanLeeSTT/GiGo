@@ -122,7 +122,7 @@ for(const key of ["decodo","apify"]){
 }
 loadCollectionQuotas();
 
-const telegramStatus=document.querySelector("#telegram-status"),telegramPair=document.querySelector("#telegram-pair"),telegramDisconnect=document.querySelector("#telegram-disconnect"),telegramPairing=document.querySelector("#telegram-pairing");
+const telegramStatus=document.querySelector("#telegram-status"),telegramPair=document.querySelector("#telegram-pair"),telegramWebhookSetup=document.querySelector("#telegram-webhook-setup"),telegramDisconnect=document.querySelector("#telegram-disconnect"),telegramPairing=document.querySelector("#telegram-pairing");
 async function loadTelegramStatus(){
   if(!telegramStatus)return;
   try{
@@ -137,6 +137,16 @@ async function loadTelegramStatus(){
     }
   }catch(error){telegramStatus.textContent="Telegram status unavailable: "+error.message;telegramDisconnect.disabled=true;}
 }
+
+if(telegramWebhookSetup)telegramWebhookSetup.addEventListener("click",async()=>{
+  telegramWebhookSetup.disabled=true;telegramStatus.textContent="Registering GiGo's secure Telegram webhook…";
+  try{
+    const data=await api.request("/api/v1/integrations/telegram/webhook/setup",{method:"POST",body:JSON.stringify({})});
+    telegramStatus.textContent="Telegram webhook configured for @"+(data.data.bot_username||"your bot")+". You can now create a one-time pairing code.";
+  }catch(error){telegramStatus.textContent="Webhook setup failed: "+error.message;}
+  finally{telegramWebhookSetup.disabled=false;}
+});
+
 if(telegramPair)telegramPair.addEventListener("click",async()=>{
   telegramPair.disabled=true;telegramPairing.hidden=false;telegramPairing.textContent="Creating secure pairing code…";
   try{
