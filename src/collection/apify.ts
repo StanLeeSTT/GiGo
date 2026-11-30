@@ -99,7 +99,15 @@ export function createApifyAdapter(config: ApifyAdapterConfig): CollectionAdapte
         const record = raw as Record<string, unknown>;
         const rawUrl = typeof record.url === "string" ? record.url : "";
         let finalUrl: string;
-        try { finalUrl = publicHttpsUrl(rawUrl).toString(); } catch { continue; }
+        try {
+          finalUrl = publicHttpsUrl(rawUrl).toString();
+          // The fixed actor is asked to fetch only the owner's supplied URLs.
+          // Do not accept provider-returned items from unrelated origins: this
+          // keeps provenance bounded and prevents a compromised/misconfigured
+          // actor response from injecting arbitrary external records.
+          const returnedOrigin = new URL(finalUrl).origin;
+          if (!pending.some(submitted => new URL(submitted).origin === returnedOrigin)) continue;
+        } catch { continue; }
         const title = boundedText(record.pageTitle ?? record.title, 500);
         const text = boundedText(record.text ?? record.markdown);
         const itemKey = await hash(finalUrl);
