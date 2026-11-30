@@ -11,7 +11,7 @@ import { buildSafeHttpProviderRegistration, buildExternalCollectionProviderRegis
 import { buildResearchDocumentIngestionPlan } from "./research/ingest";
 import { normalizeWhopSalesEvent, verifyWhopWebhook } from "./integrations/whop";
 import { dispatchCollectionBatch } from "./collection/dispatch";
-import { createTelegramPairingCode, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
+import { configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
 export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -1407,6 +1407,24 @@ export default {
 
 
 
+    if (url.pathname === "/api/v1/integrations/telegram/webhook/setup") {
+      if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is supported." } }, 405, headers);
+      const token = bearerToken(request);
+      if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to configure the Telegram webhook." } }, 401, headers);
+      if (!configured(env) || !(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) return json({ error: { code: "TELEGRAM_STORAGE_NOT_CONFIGURED", message: "GiGo server-side database access is not configured." } }, 503, headers);
+      const userId = await verifiedUserId(token, env);
+      if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
+      if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return json({ error: { code: "TELEGRAM_NOT_CONFIGURED", message: "Configure TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET as Cloudflare Worker secrets first." } }, 503, headers);
+      try {
+        const webhookUrl = new URL("/api/v1/integrations/telegram/webhook", request.url).href;
+        const configuredUrl = await configureTelegramWebhook(env.TELEGRAM_BOT_TOKEN, webhookUrl, env.TELEGRAM_WEBHOOK_SECRET);
+        const username = await getTelegramBotUsername(env.TELEGRAM_BOT_TOKEN);
+        return json({ data: { configured: true, webhook_url: configuredUrl, bot_username: username } }, 200, headers);
+      } catch (error) {
+        return json({ error: { code: "TELEGRAM_WEBHOOK_SETUP_FAILED", message: error instanceof Error ? error.message : "Telegram webhook setup failed." } }, 502, headers);
+      }
+    }
+
     if (url.pathname === "/api/v1/integrations/telegram") {
       const token = bearerToken(request);
       if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to manage the private Telegram connection." } }, 401, headers);
@@ -1428,7 +1446,8 @@ export default {
           const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
           const tokenHash = await sha256Hex(pairingCode);
           await serviceRest(env, "/rest/v1/telegram_pairing_tokens?on_conflict=user_id", "POST", { user_id: userId, token_hash: tokenHash, expires_at: expiresAt, consumed_at: null }, "resolution=merge-duplicates,return=representation");
-          return json({ data: { pairing_code: pairingCode, expires_at: expiresAt, bot_username: env.TELEGRAM_BOT_USERNAME ?? null, instructions: "Open your private bot chat and send /start followed by this one-time code. It expires in 10 minutes." } }, 201, headers);
+          const botUsername = env.TELEGRAM_BOT_USERNAME ?? await getTelegramBotUsername(env.TELEGRAM_BOT_TOKEN);
+          return json({ data: { pairing_code: pairingCode, expires_at: expiresAt, bot_username: botUsername, instructions: "Open your private bot chat and send /start followed by this one-time code. It expires in 10 minutes." } }, 201, headers);
         } catch { return json({ error: { code: "TELEGRAM_PAIRING_FAILED", message: "Could not create a private Telegram pairing code. Check that migration 0051 is applied." } }, 502, headers); }
       }
       if (request.method === "DELETE") {
