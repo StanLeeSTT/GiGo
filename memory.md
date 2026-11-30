@@ -2,10 +2,10 @@
 
 > **Living project handover.** Update this file in the same GitHub task/commit sequence whenever work is added, changed, tested, reverted, or its status changes. Record what changed, why, exact paths, commit(s), verification results, unapplied/deployment status, and the next concrete task. Never rely on conversation history alone.
 
-**Last updated:** 2026-11-29  
+**Last updated:** 2026-11-30  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Latest verified code/test checkpoint before this paired documentation update:** `2f11c06e4ed3a7930a16ef110d8f1ca97e353a87` (Apify/Decodo onboarding, credential verification and migration 0050).  
+**Latest verified source/build checkpoint:** `04aeeee672734023471e496dfd41780a2d97f2bc` (external provider robots preflight, provenance/response hardening, cancellation propagation and Wrangler dry-run CI).  
 **Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
 ---
@@ -1664,3 +1664,74 @@ Code/migration/UI/docs commits in this build sequence include:
 - Keep PR #1 open/draft. Do not merge, deploy, alter Cloudflare branch settings, run live SQL or enable scheduled recovery. User explicitly said finish building first and wait before deployment.
 - Next engineering tasks: inspect the Cloudflare build log; add official YouTube Data API lead-discovery actor with quota controls only after reviewing current API terms/quotas; then continue authenticated smoke-test coverage and document the live setup. No unofficial social scraping or access-control bypass.
 
+
+
+## 2026-11-30 — External collection safety hardening and Cloudflare build validation
+
+### Exact source changes
+
+- `src/collection/apify.ts`
+  - Restricts emitted result URLs to HTTPS URLs whose origin matches at least one URL explicitly submitted by the owner. Unrelated provider-returned origins are ignored.
+  - Reads provider JSON as a stream with a hard 2 MiB limit before parsing. Rejects oversized or invalid JSON.
+  - Passes the collection runner's AbortSignal to the Apify request so cancellation/deadline stops the in-flight request.
+- `src/collection/decodo.ts`
+  - Validates the Decodo response URL and canonical metadata URL before using them as provenance; unsafe values fall back to the submitted URL or null.
+  - Adds the same streamed 2 MiB JSON response cap.
+  - Passes the collection runner AbortSignal through `decodoRequest` to the provider fetch.
+- `scripts/collection-batch-worker.mjs`
+  - Adds `createRobotsPreflightAdapter`, wrapping Apify and Decodo. Each owner-submitted URL is checked against robots.txt with GiGo's DNS-pinned public HTTPS client before it is forwarded to a third-party provider.
+  - Disallowed URLs are skipped and checkpointed. A robots retrieval/parse failure fails closed and does not call the provider.
+  - Tracks robots requests in run counters and reports a partial result when any URL was blocked.
+  - External adapters receive only permitted URLs; Safe HTTP retains its own robots checks.
+- `src/collection/actors.ts`: raises the bounded public-page actor deadline from 30s to 90s to accommodate the fixed Apify synchronous-run timeout. The worker renews its 120s job lease through heartbeat while running.
+- New `tests/collection-robots-preflight.test.mjs`: verifies blocked URLs are never forwarded, all-blocked runs do not call providers, and failed robots checks fail closed.
+- `tests/collection-apify.test.mjs`: tests origin restriction, response-size limit and cancellation signal.
+- `tests/collection-decodo.test.mjs`: tests unsafe provenance, response-size limit and cancellation signal.
+- `package.json`: adds `npm run build` as a non-deploying Wrangler bundle validation: `wrangler deploy --dry-run --outdir .wrangler/deploy`.
+- `.github/workflows/ci.yml`: runs that Wrangler dry-run before SQL bundle parity and Node tests.
+- `README.md`: documents `npm run build` as a dry-run only, not deployment.
+- `docs/UNIVERSAL_COLLECTION_ENGINE.md` and `docs/PRODUCTION_READINESS.md`: document robots preflight, response caps, cancellation, the YouTube API compliance hold and source/live distinction.
+- `memory.md` and `docs/NEXT_SESSION_HANDOFF.md`: this paired checkpoint update.
+
+### Commit sequence
+
+The code, tests and docs in this task were committed through these GitHub commits (abbreviated):
+`fd3a58e`, `0358679`, `07f01c8`, `d8b3cea`, `b3cbf20`, `8e5fb0b`, `c7ad45a`, `2c048bd`, `26b12fb`, `b902b5b`, `2384b59`, `9f1d2e7`, `cfa9e81`, `0f9d435`, `cbdc20b`, `a7fd630`, `ebfe6b2`, `01c9fe9`, `04aeeee`. See GitHub commit history for exact full SHAs.
+
+### Verification
+
+At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
+- Full GitHub Actions CI run `46358470309`: success.
+- TypeScript/browser/collection test run `46358470175`: success.
+- Two corresponding earlier branch/PR runs `46358462642` and `46358462653`: success.
+- Full Node suite: **227 passed, 0 failed**.
+- `npm run typecheck`: passed.
+- `npm run build`: Wrangler 4.166.0 `wrangler deploy --dry-run --outdir .wrangler/deploy` passed. It built the Worker bundle but uploaded/deployed nothing.
+- `npm run db:bundle:check`: passed; the one-file bundle matches 41 canonical migrations 0010–0050.
+- Browser JavaScript syntax check and collection tests: passed.
+- These CI checks are source/build validation, not live Worker, Supabase or provider integration tests.
+
+### YouTube Data API compliance decision
+
+- The registry lists `youtube_data_api` as an official API candidate, but there is no active YouTube adapter/actor and none was added in this task.
+- Current Google quota documentation reports a separate `search.list` default bucket of 100 calls/day (1 quota per call) and 10,000 units/day for other methods by default; project allocations and quota rules can change. Check the owner's actual Google Cloud project before use.
+- Google developer policies generally require non-authorized YouTube API data to be refreshed or deleted within 30 days and require privacy disclosures and a data deletion request path.
+- Decision: do not enable YouTube lead discovery until GiGo has enforceable data retention/refresh and deletion controls, privacy disclosures, quota accounting and policy review. No unofficial scraping fallback.
+- References: https://developers.google.com/youtube/data/determine_quota_cost and https://developers.google.com/youtube/terms/developer-policies.
+
+### Current integration and live state
+
+- Main remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`; feature head at this checkpoint is `04aeeee672734023471e496dfd41780a2d97f2bc`, 801 commits ahead and 6 behind, merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- Existing PR #1 remains OPEN/DRAFT/unmerged, base main, head feature; last verified metadata 159 changed files, 21,497 additions, 209 deletions. PR body refreshed with build-first hold and current source/test checkpoint.
+- Latest known Cloudflare Workers Builds preview status is still a failure on earlier code head `51eaf8a`, build ID `7141afc9-4747-49f4-bbc7-94326ed6328c`; no preview URL. The Cloudflare dashboard build log is not accessible through GitHub tools. The new Wrangler dry-run passed but does not prove Cloudflare preview deployment. Owner must inspect the dashboard log before the preview issue can be marked resolved.
+- No live Supabase SQL, Cloudflare Worker secret, GitHub PAT, GitHub repository variable, provider activation, collection run, outreach, publishing or financial action occurred.
+- Migrations 0049 and 0050 remain committed source only. The owner previously ran the older one-file bundle through 0048. Never rerun the updated one-file bundle; after review and explicit owner approval, apply standalone 0049 then 0050 once each and in order.
+- PR #1 must remain open/draft. User explicitly said finish building first and wait before deployment. Do not merge, deploy (including previews), change Cloudflare settings, run live SQL or configure secrets without separate explicit authorization.
+
+### Next engineering priorities
+
+1. Investigate the Cloudflare Workers Builds failure from its dashboard log. Do not guess at the root cause; request the relevant log excerpt from the owner if dashboard access remains unavailable.
+2. Build the YouTube API retention/refresh/deletion and privacy-policy controls before implementing any YouTube Data API actor.
+3. Add authenticated end-to-end smoke tests against a safe staging/test Supabase project only after the owner authorizes use of test credentials; do not touch production DB from chat.
+4. Evaluate PDF extraction/OCR as a separate bounded ingestion task; do not store/extract unsupported formats while claiming they are searchable.
+5. Keep all external side effects disabled: no real outreach, email sending, social publishing, commerce actions or money movement.
