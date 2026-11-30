@@ -34,6 +34,7 @@ export interface Env {
   WHOP_OWNER_USER_ID?: string;
   WHOP_ACCOUNT_ID?: string;
   GITHUB_COLLECTION_DISPATCH_TOKEN?: string;
+  GITHUB_COLLECTION_RUNNER_REF?: string;
   ASSETS?: Fetcher;
   RESEARCH_FILES?: R2Bucket;
 }
@@ -1684,7 +1685,7 @@ export default {
         });
         if (!response.ok) return json({ error: { code: "COLLECTION_ENQUEUE_FAILED", message: "Could not create the collection run. Confirm migration 0012 is applied." } }, 502, headers);
         const created = await response.json() as Record<string, unknown>;
-        const dispatch = await dispatchCollectionBatch(env.GITHUB_COLLECTION_DISPATCH_TOKEN);
+        const dispatch = await dispatchCollectionBatch(env.GITHUB_COLLECTION_DISPATCH_TOKEN, fetch, env.GITHUB_COLLECTION_RUNNER_REF);
         const executionEnabled = dispatch.status === "dispatched";
         const dispatchNote = dispatch.status === "dispatched"
           ? "The run, dataset and durable job are queued atomically. The trusted GitHub Actions collection runner has been dispatched; execution is asynchronous and its result will appear in this workspace."
