@@ -33,7 +33,7 @@ export function parseTelegramPrivateMessage(value: unknown): TelegramPrivateMess
   const chat = message?.chat;
   const updateId = update.update_id;
   const text = message?.text;
-  if (!Number.isSafeInteger(updateId) || Number(updateId) < 0
+  if (!message || !from || !chat || !Number.isSafeInteger(updateId) || Number(updateId) < 0
     || !Number.isSafeInteger(from?.id) || Number(from?.id) <= 0 || from?.is_bot === true
     || !Number.isSafeInteger(chat?.id) || chat?.type !== "private"
     || typeof text !== "string" || !text.trim() || text.length > 12000) return null;
