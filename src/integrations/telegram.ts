@@ -82,3 +82,48 @@ export async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
+
+export async function configureTelegramWebhook(
+  botToken: string,
+  webhookUrl: string,
+  secretToken: string,
+  fetcher: typeof fetch = fetch
+): Promise<string | null> {
+  const parsed = new URL(webhookUrl);
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || !botToken.trim()
+    || !/^[A-Za-z0-9_-]{1,256}$/.test(secretToken)) {
+    throw new Error("Telegram webhook configuration is invalid.");
+  }
+  const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/setWebhook", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ url: parsed.href, secret_token: secretToken, allowed_updates: ["message"], drop_pending_updates: false, max_connections: 10 }),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error("Telegram webhook setup failed with HTTP " + response.status + ".");
+  let payload: unknown;
+  try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable webhook response."); }
+  if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true) {
+    throw new Error("Telegram did not confirm webhook setup.");
+  }
+  const result = (payload as { result?: { url?: unknown } }).result;
+  return typeof result?.url === "string" ? result.url : parsed.href;
+}
+
+export async function getTelegramBotUsername(
+  botToken: string,
+  fetcher: typeof fetch = fetch
+): Promise<string | null> {
+  const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/getMe", {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error("Telegram bot verification failed with HTTP " + response.status + ".");
+  let payload: unknown;
+  try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable bot profile."); }
+  if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true) {
+    throw new Error("Telegram did not confirm the bot profile.");
+  }
+  const result = (payload as { result?: { username?: unknown } }).result;
+  return typeof result?.username === "string" ? result.username : null;
+}
