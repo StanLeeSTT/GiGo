@@ -7,7 +7,8 @@ const source = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8")
 test("collection run creation attempts only the trusted server-side batch dispatch", () => {
   assert.ok(source.includes('import { dispatchCollectionBatch } from "./collection/dispatch";'));
   assert.ok(source.includes("GITHUB_COLLECTION_DISPATCH_TOKEN?: string;"));
-  assert.ok(source.includes("dispatchCollectionBatch(env.GITHUB_COLLECTION_DISPATCH_TOKEN)"));
+  assert.ok(source.includes("GITHUB_COLLECTION_RUNNER_REF?: string;"));
+  assert.ok(source.includes("dispatchCollectionBatch(env.GITHUB_COLLECTION_DISPATCH_TOKEN, fetch, env.GITHUB_COLLECTION_RUNNER_REF)"));
   assert.ok(source.includes('dispatch.status === "dispatched"'));
   assert.ok(source.includes('dispatch.status === "not_configured"'));
   assert.ok(source.includes('dispatch.status === "failed"'));
