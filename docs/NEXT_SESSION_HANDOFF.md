@@ -10,7 +10,7 @@
 - `memory.md` and this handoff are updated together in one documentation commit; fetch current HEAD before acting.
 
 **Latest paired documentation checkpoint:** `791d475c256658ab11d5ec4eca0300c15bdb605a` — all four GitHub Actions checks passed. Cloudflare Workers Builds preview for this exact head failed (build `36c90511-880e-4df6-8d46-bc917959a9e6`); owner log excerpt is required.  
-**Current feature branch HEAD (2026-11-30):** `00a4d14c8fc2df9159e643dcaa78d0067eac2723` — paired documentation checkpoint; implementation checkpoint `f264457f` passed CI, latest docs-head CI pending.  
+**Current feature branch HEAD (2026-11-30):** `5d3d9436968681435cd5585c93d4467381a6ac01` — both current-head GitHub Actions workflows passed; 230/230 tests.  
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
 
@@ -113,8 +113,8 @@ The user explicitly instructed: continue building; if PR #1 is not ready, finish
 
 ### Next engineering priorities
 
-1. Operations event audit-log integrity hardening is implemented in code (commit `4cee24f593db1d971a459a79ddb1c184fed1c1f3`); verify the two corrected-head Actions runs before marking it complete. The first intermediate CI failure was a misplaced guard and has been corrected.
-2. Ask owner for the Cloudflare Workers Builds failure excerpt and diagnose the actual error; do not guess.
+1. **Current exact next task:** ask owner for the actual Cloudflare Workers Builds failure excerpt for build `36c90511-880e-4df6-8d46-bc917959a9e6` and diagnose the error from its log. No dashboard log access is available through GitHub; do not guess or deploy.
+2. Operations audit-log integrity hardening is complete at source level; current head CI is green (230/230 tests). Migration 0049 remains unapplied.
 3. Build YouTube API retention/refresh/deletion and privacy-policy controls before implementing any YouTube Data API actor.
 4. Add authenticated end-to-end smoke tests only against a safe staging/test Supabase project after owner authorizes test credentials; never touch production DB from chat.
 5. Evaluate bounded PDF text extraction/OCR separately; distinguish stored PDFs from searchable extracted text.
@@ -125,8 +125,9 @@ The user explicitly instructed: continue building; if PR #1 is not ready, finish
 
 - GiGo is a unified personal AI/business operating system, not just a scraper or CRM. Preserve the scope in the master blueprint.
 - The current collection engine is not universal social scraping. Authorized platform APIs/public data only; no bypassing login, CAPTCHA, access controls, rate limits or terms.
-- Decodo has an adapter scaffold/integration, but no key/request/live provider activation is confirmed. Its internal 10k monthly quota ledger is still a gap.
-- Apify, Decode and other listed tools must be described according to verified integration status. Decode is an unverified candidate, not an operational provider.
+- Decodo has a real adapter (`src/collection/decodo.ts`) and a monthly quota ledger in migration 0048; expected Actions secret is `DECODO_API_KEY`. Its health check consumes one request and health promotion requires migration 0050. No key or health status is confirmed.
+- Apify has a real adapter (`src/collection/apify.ts`); owner reports adding its Actions secret, but exact name and credential validity are unverified. Workflow expects `APIFY_API_TOKEN`; provider quota and per-run USD cap remain required.
+- Decode is a separate user-requested research candidate, not Decodo. No exact product URL/API docs or pricing/free-tier details are available; do not invent a credential name or adapter.
 - Whop is intended for read-only purchase/refund/dispute monitoring. Never handle checkout, payouts, withdrawals or settlements.
 - Outreach must remain disabled until sender/provider/webhook, contact eligibility, suppression, approved templates, consent, pre-send rechecks and audit controls are verified. No real outreach during tests.
 - Financial actions/money movement are permanently prohibited.
@@ -184,3 +185,27 @@ Then ask it to read the two handoff files before continuing.
 - TypeScript, browser JavaScript syntax, Wrangler dry-run, SQL bundle parity (0010-0050) and all 230 Node tests passed. Wrangler ran with --dry-run and did not upload/deploy.
 - Current branch HEAD at this paired-doc update: 00a4d14c8fc2df9159e643dcaa78d0067eac2723. Documentation-head runs 46361383214 and 46361383364 were in progress; check those before declaring the docs head green.
 - Migration 0049 remains unapplied; do not rerun the one-file bundle. PR #1 remains open/draft; no merge/deployment/live SQL/secrets/provider activation/outreach/financial action.
+
+## Recovery checkpoint — 2026-11-30
+
+### Exact branch and CI state
+- Current branch HEAD: `5d3d9436968681435cd5585c93d4467381a6ac01`.
+- Current-head Actions both passed: GiGo checks `46361423015`; TypeScript typecheck `46361423028`. The full suite reports 230 passed, 0 failed; Wrangler dry-run and SQL bundle parity passed. No deployment occurred.
+- Branch comparison: 835 ahead / 6 behind main. PR #1 remains open/draft/unmerged.
+- Operations audit-log hardening is completed in source and CI. Migrations 0049 and 0050 remain unapplied. Do not rerun the consolidated SQL bundle; the user previously applied it through 0048.
+
+### Recovered unfinished task
+- Previous chat ended while waiting to diagnose Cloudflare Workers Builds preview build `36c90511-880e-4df6-8d46-bc917959a9e6` for commit `791d475c256658ab11d5ec4eca0300c15bdb605a`. The dashboard log is private/inaccessible through GitHub tools. Owner must share the actual error excerpt/screenshot. Do not guess or retry/deploy.
+- Older preview build `7ae8ad5b-ec99-4596-957b-329ed712a5bc` was recorded for source head `01fc377...`. Current HEAD's Cloudflare preview status is not verified.
+
+### Provider onboarding notes — Apify vs Decodo vs Decode
+- Owner reports adding an Apify key to repository Actions secrets; exact name cannot be read/verified here. Runner expects `APIFY_API_TOKEN`. This is not proof that Apify is registered, healthy, quota-enabled or running.
+- Decodo is already implemented (not Decode): adapter `src/collection/decodo.ts`; Actions secret expected `DECODO_API_KEY`. Add it at GitHub repository Settings → Secrets and variables → Actions → New repository secret. In GiGo, Research → Research Collection → Register Decodo; then Settings → Collection provider quotas to choose and enable a monthly request ceiling. Only after review and explicit authorization apply migration 0049 then 0050 and run the manual `GiGo safe collection provider health check`. The Decodo check consumes one request via its `/scrape` probe; do not run it without approval. Registration does not store keys.
+- Decode is separately named in the user's roadmap and remains an unverified candidate. No URL/domain/API documentation/pricing/free tier was supplied. Obtain its exact official product URL/docs before selecting a secret name, implementing adapter code or claiming compatibility.
+- Existing workflows expect `APIFY_API_TOKEN` and `DECODO_API_KEY` as GitHub Actions repository secrets. They are not Cloudflare Worker secrets, Supabase values, frontend values or browser storage.
+
+### Next
+1. Get the Cloudflare build failure log excerpt and diagnose.
+2. Continue YouTube API refresh/retention/deletion/privacy and quota controls after resolving the build-first blocker.
+3. Research Decode only after its exact product identity/API docs are supplied.
+4. Keep PR #1 open/draft; no merge, deploy, live SQL, provider activation, outreach or financial action without explicit authorization.
