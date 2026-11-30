@@ -47,6 +47,7 @@ Requirements: Node.js 22+, npm, a Supabase project, and (for Worker preview) Wra
 ```bash
 npm install
 npm run typecheck
+npm run build # Wrangler dry-run bundle validation; does not deploy
 npm test
 find public -maxdepth 1 -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 ```
