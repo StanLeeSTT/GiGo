@@ -83,3 +83,24 @@ test("external robots preflight requires a wildcard policy and fails closed on u
   assert.equal(robotsAllowsExternal(wildcard, "https://example.com/private/data"), false);
   assert.equal(robotsAllowsExternal("User-agent: *\\nDisallow: /private*", "https://example.com/public"), false);
 });
+
+
+test("external robots preflight respects the actor page limit", async () => {
+  const checked = [], received = [];
+  const base = {
+    key: "decodo",
+    executionModes: ["batch_runner"],
+    supports: () => true,
+    async execute(_actor, input) {
+      received.push(...input.urls);
+      return { status: "completed", counters: { pages: 1, items: 0, requests: 1 }, checkpoint: { completed_urls: input.urls } };
+    }
+  };
+  const adapter = createRobotsPreflightAdapter(base, async url => { checked.push(url.toString()); return true; });
+  const result = await adapter.execute({}, {
+    urls: ["https://first.example/page", "https://second.example/page"], max_pages: 1
+  }, executionContext().value);
+  assert.deepEqual(received, ["https://first.example/page"]);
+  assert.deepEqual(checked, ["https://first.example/page"]);
+  assert.equal(result.counters.requests, 2);
+});
