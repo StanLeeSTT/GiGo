@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test",
     "db:bundle": "node scripts/build-supabase-bundle.mjs",
-    "db:bundle:check": "node scripts/build-supabase-bundle.mjs --check"
+    "db:bundle:check": "node scripts/build-supabase-bundle.mjs --check",
+    "build": "wrangler deploy --dry-run --outdir .wrangler/deploy"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261119.1",
