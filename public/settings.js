@@ -122,12 +122,14 @@ for(const key of ["decodo","apify"]){
 }
 loadCollectionQuotas();
 
-const telegramStatus=document.querySelector("#telegram-status"),telegramPair=document.querySelector("#telegram-pair"),telegramWebhookSetup=document.querySelector("#telegram-webhook-setup"),telegramDisconnect=document.querySelector("#telegram-disconnect"),telegramPairing=document.querySelector("#telegram-pairing");
+const telegramStatus=document.querySelector("#telegram-status"),telegramPair=document.querySelector("#telegram-pair"),telegramWebhookSetup=document.querySelector("#telegram-webhook-setup"),telegramDisconnect=document.querySelector("#telegram-disconnect"),telegramPairing=document.querySelector("#telegram-pairing"),telegramDeliveryLog=document.querySelector("#telegram-delivery-log");
 async function loadTelegramStatus(){
   if(!telegramStatus)return;
   try{
     const data=await api.request("/api/v1/integrations/telegram");
-    const connection=data.data;
+    const connection=data.data?.connection;
+    const deliveries=Array.isArray(data.data?.recent_deliveries)?data.data.recent_deliveries:[];
+    if(telegramDeliveryLog)telegramDeliveryLog.innerHTML=deliveries.length?deliveries.map(item=>'<article class="data-card"><div><strong>'+api.esc(item.status)+' · '+api.esc(new Date(item.created_at).toLocaleString())+'</strong><p>Attempts: '+api.esc(item.attempts)+' · '+api.esc(item.last_error|| (item.sent_at?"Delivered":"No delivery receipt yet"))+'</p></div></article>').join(""):'<div class="empty-card">No Telegram briefing deliveries yet.</div>';
     if(connection?.is_enabled){
       telegramStatus.textContent="Connected to your private Telegram account"+(connection.username?" (@"+connection.username+")":"")+". Notifications "+(connection.notifications_enabled?"enabled":"paused")+".";
       telegramDisconnect.disabled=false;
