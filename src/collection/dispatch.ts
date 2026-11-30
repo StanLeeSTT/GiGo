@@ -3,14 +3,23 @@ export type CollectionDispatchResult =
   | { status: "not_configured" }
   | { status: "failed" };
 
+function trustedWorkflowRef(value?: string): string {
+  const ref = typeof value === "string" && value.trim() ? value.trim() : "main";
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/.test(ref)
+    || ref.includes("..") || ref.includes("//") || ref.endsWith("/")) return "main";
+  return ref;
+}
+
 /**
- * Dispatch the trusted GitHub Actions runner for one or more already-queued,
- * owner-approved collection jobs. The token is a server-only, repository-scoped
- * Actions:write credential. Never include it in logs or API responses.
+ * Dispatch the trusted GitHub Actions runner for already-queued collection jobs.
+ * The token and optional ref are server-side configuration; never accept a ref
+ * from the browser or job payload. Production defaults to main, while a trusted
+ * preview Worker can explicitly select the feature branch during pre-merge tests.
  */
 export async function dispatchCollectionBatch(
   token: string | undefined,
-  fetcher: typeof fetch = fetch
+  fetcher: typeof fetch = fetch,
+  runnerRef?: string
 ): Promise<CollectionDispatchResult> {
   if (!token?.trim()) return { status: "not_configured" };
   try {
@@ -25,7 +34,7 @@ export async function dispatchCollectionBatch(
           "x-github-api-version": "2022-11-28",
           "user-agent": "GiGo-Collection-Dispatcher"
         },
-        body: JSON.stringify({ ref: "main" }),
+        body: JSON.stringify({ ref: trustedWorkflowRef(runnerRef) }),
         signal: AbortSignal.timeout(8000)
       }
     );
