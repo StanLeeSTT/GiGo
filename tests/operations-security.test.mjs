@@ -71,3 +71,13 @@ test("daily briefing assembles research, opportunity, partner and sales-pipeline
   assert.ok(source.includes("Give the owner three specific next actions"));
   assert.ok(source.includes("Call a record new only when its timestamp supports that claim"));
 });
+
+test("scheduled business reviews include evidence-backed partners and opportunities", () => {
+  const start = source.indexOf('} else if (job.job_type === "business_review") {');
+  const end = source.indexOf('} else if (job.job_type === "daily_briefing") {', start);
+  const block = source.slice(start, end);
+  assert.ok(block.includes('ownerRows(env,"partner_candidates"'));
+  assert.ok(block.includes('ownerRows(env,"research_opportunities"'));
+  assert.ok(source.includes("do not invent missing follower counts, average views or score values"));
+  assert.ok(source.includes("not an accepted agreement"));
+});
