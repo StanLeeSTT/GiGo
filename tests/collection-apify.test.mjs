@@ -110,3 +110,12 @@ test("Apify adapter ignores provider results from origins not submitted by the o
   assert.equal(state.emitted[0].sourceUrl, "https://example.com/page");
   assert.deepEqual(result.checkpoint.completed_urls, ["https://example.com/page"]);
 });
+
+
+test("Apify adapter enforces a hard response byte limit", async () => {
+  const adapter = createApifyAdapter({
+    apiToken: "test-token",
+    fetcher: async () => new Response(JSON.stringify([{ url: "https://example.com/page", text: "x".repeat(2 * 1024 * 1024) }]), { status: 200 })
+  });
+  await assert.rejects(() => adapter.execute({}, { urls: ["https://example.com/page"] }, context().value), /response exceeded/i);
+});
