@@ -127,3 +127,27 @@ export async function getTelegramBotUsername(
   const result = (payload as { result?: { username?: unknown } }).result;
   return typeof result?.username === "string" ? result.username : null;
 }
+
+export async function configureTelegramCommands(botToken: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const commands = [
+    { command: "start", description: "Connect or reopen your private GiGo assistant" },
+    { command: "help", description: "Show GiGo bot commands" },
+    { command: "status", description: "Review recent GiGo job activity" },
+    { command: "briefing", description: "Get your latest saved morning briefing" },
+    { command: "research", description: "Queue an internal research scan" },
+    { command: "pause", description: "Pause Telegram notifications" },
+    { command: "resume", description: "Resume Telegram notifications" }
+  ];
+  const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/setMyCommands", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ commands }),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error("Telegram command setup failed with HTTP " + response.status + ".");
+  let payload: unknown;
+  try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable command setup response."); }
+  if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true) {
+    throw new Error("Telegram did not confirm command setup.");
+  }
+}
