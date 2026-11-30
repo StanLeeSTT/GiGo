@@ -304,3 +304,37 @@ Then ask it to read the two handoff files before continuing.
 4. Implement Web Push (owner-only subscription, VAPID secrets, notification deep link and delivery log).
 5. Then implement optional WhatsApp Cloud API text templates; confirm business sender, recipient opt-in and costs.
 6. Prepare Decodo /scrape activation checklist; no secret/migration/provider activation or paid health probe until explicit approval.
+
+
+## Continuation — Collection dispatch ref, GitHub workflow limitation and Nigeria voice options — 2026-11-30
+
+### Source and test checkpoint
+- Functional source checkpoint: `4e30661e3e0d78b47fefec17e120fa0a8790965b`.
+- Current memory update: `3a816e7a21cddcb02c36a5ab1eac4bd950554065`.
+- PR #1 remains open, draft, unmerged. Do not merge/deploy.
+
+### Collection runner ref
+- `src/collection/dispatch.ts`: added optional trusted server-side runner ref with safe validation; default is still main. Functional commit `ae48512f44974bc54d73711b584b615abf07d94c`; comment correction `75576ce71c53dd0d156b9729073252e7c9da1024`.
+- `src/index.ts`: added `GITHUB_COLLECTION_RUNNER_REF` Env config and passed it from the Worker only. Commit `e7bee44a87aeadc9a7db9ce8d5fe341dfa7e6670`.
+- `tests/collection-dispatch.test.mjs`: test default main, feature ref, invalid ref fallback. Commit `a6d4b2ba659de11c7170b4f16e269e1e7ba66d3a`.
+- `tests/collection-dispatch-route.test.mjs`: verify Worker config wiring. Commit `aa9ced600bd1f3ed2632b35eb03ea91636b41ec0`.
+- `.env.example` and `docs/UNIVERSAL_COLLECTION_ENGINE.md` document the setting; latest doc correction `2723743062ca54d90c45f50a18428234c35f615f`.
+
+**Critical correction:** the configurable ref does not bypass GitHub's rule that a `workflow_dispatch` workflow file must exist on the repository default branch. Both collection workflows currently exist only on the feature branch, not `main`; therefore REST dispatch and live Decodo health workflow dispatch remain unavailable until the workflow file is integrated onto the default branch. Do not claim the ref change makes pre-merge live dispatch possible. Keep PR draft/unmerged; use CI/mock tests for now. Do not add workflow files to main without approval.
+
+### Tests and failures
+- A temporary test attempted to dynamically import `src/index.ts` to exercise the Worker routes; Node could not resolve its extensionless TypeScript imports. This was a test harness resolution failure. Removed the dynamic import test and retained the static History UI/API route tests.
+- Commit `4e30661e3e0d78b47fefec17e120fa0a8790965b`: GitHub Actions GiGo run `46386462033` and typecheck `46386462078` succeeded; **239/239 tests passed**. Typecheck, build, SQL bundle parity and Node suite passed. No deployment. Later commits `75576ce`, `c02acec`, `2723743` only adjust comments/docs.
+
+### Nigeria voice provider review
+- Twilio official Nigeria mobile outbound call rate: USD 0.2349/minute. Simplest verified standard PSTN call option but paid.
+- Africa's Talking confirms Voice service availability in Nigeria; number acquisition requires voice-service request, KYC/contract and payment. The exact 2026 Nigeria rate PDF has not yet been extracted, so do not quote an unverified rate.
+- Plivo shows USD 0.1630/min for Nigerian mobile on its country pricing page, but its official Professional pay-as-you-go plan can call only US/India; calling Nigeria requires Enterprise, so it is not a viable no-budget option.
+- WhatsApp business-initiated calls from +234 sender numbers are not supported by Meta. Do not use unofficial WhatsApp clients or workarounds.
+- Preferred order: PWA/Web Push first (free), WhatsApp Cloud API text template if the owner has a separate business sender and accepts template fees, then normal PSTN call through a Nigeria-capable provider with an explicit spend cap. Start with one-way spoken briefing, not real-time conversational voice.
+- Details and official links are in `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md`.
+
+### Activation state
+- No dispatch token/ref, Decodo key, phone provider credentials, VAPID keys, WhatsApp token, phone destination or push subscription has been configured.
+- No live SQL migrations 0049/0050/0051 applied, provider registration/health check, push notification, WhatsApp message or phone call has occurred.
+- Operations Centre already supports a daily routine with 24-hour time and timezone `Africa/Lagos`; owner time confirmation pending. 07:00 is only a suggested default.
