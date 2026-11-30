@@ -1423,7 +1423,11 @@ export default {
       if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
       if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return json({ error: { code: "TELEGRAM_NOT_CONFIGURED", message: "Configure TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET as Cloudflare Worker secrets first." } }, 503, headers);
       try {
-        const webhookUrl = new URL("/api/v1/integrations/telegram/webhook", request.url).href;
+        const webhookOrigin = (env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).find(value => {
+          try { const candidate = new URL(value); return candidate.protocol === "https:" && !candidate.username && !candidate.password; } catch { return false; }
+        });
+        if (!webhookOrigin) return json({ error: { code: "TELEGRAM_WEBHOOK_ORIGIN_NOT_CONFIGURED", message: "Set the trusted HTTPS Worker origin in ALLOWED_ORIGINS before configuring Telegram." } }, 503, headers);
+        const webhookUrl = new URL("/api/v1/integrations/telegram/webhook", webhookOrigin).href;
         const username = await getTelegramBotUsername(env.TELEGRAM_BOT_TOKEN);
         await configureTelegramCommands(env.TELEGRAM_BOT_TOKEN);
         const configuredUrl = await configureTelegramWebhook(env.TELEGRAM_BOT_TOKEN, webhookUrl, env.TELEGRAM_WEBHOOK_SECRET);
