@@ -5,7 +5,7 @@
 **Last updated:** 2026-11-30  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
-**Current feature branch HEAD (2026-11-30):** `00a4d14c8fc2df9159e643dcaa78d0067eac2723` (paired documentation head; source checkpoint f264457 is CI-green, documentation-head CI pending).  
+**Current feature branch HEAD (2026-11-30):** `5d3d9436968681435cd5585c93d4467381a6ac01` (paired documentation checkpoint; both current-head GitHub Actions workflows passed).  
 **Latest verified source/build checkpoint:** `01fc377a266691a67d40c39eee88bb12f509f0ef` (strict wildcard robots preflight, actor page-limit enforcement and fully passing 229-test CI).  
 **Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
@@ -41,7 +41,7 @@ The current priority is to build a zero-budget foundation that can help discover
 - Worker URL: https://gigo-api.thegreatmind601.workers.dev
 - Supabase project URL: https://evluebrvgleewebddhjl.supabase.co
 - A Supabase secret key with `sb_secret_` prefix is configured in Cloudflare server environment (never expose it).
-- GitHub Actions secrets for worker jobs are not confirmed configured.
+- Owner reports adding the Apify API credential to GiGo repository Actions secrets on 2026-11-30. The secret name cannot be inspected through this session; the workflow requires the exact name `APIFY_API_TOKEN`. Do not claim it is connected/verified until the provider health check succeeds. `DECODO_API_KEY` is separate and has not been reported as added.
 - Do not apply Supabase migrations, deploy, merge, create a PR, add secrets, or manually dispatch secret-dependent workflows unless the user explicitly asks.
 
 ### Latest verified commit at this update
@@ -1834,3 +1834,25 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Verified steps: TypeScript typecheck PASS; Wrangler 4.166.0 deploy dry-run PASS (no upload/deploy); SQL bundle parity PASS for canonical migrations 0010-0050; browser JavaScript syntax PASS; full Node suite PASS, 230/230 (including the new operation-events audit-log regression test).
 - Current feature branch HEAD is 00a4d14c8fc2df9159e643dcaa78d0067eac2723, a documentation-only paired handoff checkpoint. Its own Actions runs 46361383214 (GiGo checks) and 46361383364 (TypeScript typecheck) were still in progress when recorded; check those exact runs before reporting the documentation head green.
 - Migration 0049 remains source-only/unapplied. The user previously applied the old setup bundle only through 0048. Never rerun the updated one-file bundle; standalone 0049 then 0050 require review and explicit authorization. PR #1 remains open/draft; main unchanged; no deployment or external side effects.
+
+## Continuation recovery and provider onboarding — 2026-11-30
+
+### Recovered task and current branch verification
+- Recovered the previous chat's last unfinished task: diagnose the Cloudflare Workers Builds preview failure for build `36c90511-880e-4df6-8d46-bc917959a9e6`, associated with docs head `791d475c256658ab11d5ec4eca0300c15bdb605a`. The private Cloudflare dashboard build log is not accessible through the connected GitHub tools. The owner must provide the actual failing log excerpt or screenshot; do not guess the cause, rerun deployment, or claim resolved. An earlier source-head preview failure is also recorded for build `7ae8ad5b-ec99-4596-957b-329ed712a5bc` on source `01fc377a...`. The current feature head's Cloudflare preview result is not independently verified.
+- Actual current branch HEAD fetched: `5d3d9436968681435cd5585c93d4467381a6ac01`; main remains `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`; comparison is 835 commits ahead / 6 behind. PR #1 remains OPEN/DRAFT/unmerged.
+- Current-head GitHub Actions: GiGo checks run `46361423015` and TypeScript workflow run `46361423028` both completed successfully. Typecheck, Worker Wrangler dry-run, SQL bundle parity, browser JavaScript syntax and full Node tests passed; test summary `230 passed, 0 failed`. Wrangler was dry-run only; nothing deployed.
+- Operations audit-log hardening is complete at source level and CI-green: authenticated API clients cannot POST/PATCH `operation_events`; authenticated reads remain owner-scoped; migration 0049 removes authenticated insert and grants only owner SELECT plus service-role SELECT/INSERT. Migration 0049 is still unapplied to the user's Supabase database. Migration 0050 is also unapplied. The existing database was previously brought through migration 0048; never rerun the updated one-file bundle.
+- No merge, deploy, live SQL, provider health run, collection execution, outreach, publishing, commerce action or financial action occurred.
+
+### Apify, Decodo and Decode — keep names distinct
+- **Apify:** owner reports that an Apify API key was added to GiGo repository Actions secrets. The exact secret name is not independently visible; the existing workflow expects `APIFY_API_TOKEN`. Treat it as user-reported secret storage only, not as verified credential connectivity or provider activation. Apify adapter code exists in `src/collection/apify.ts`; official credential check is read-only `GET https://api.apify.com/v2/users/me`. An enabled owner quota and a per-run USD cap are required before collection execution.
+- **Decodo (not Decode):** a working integration adapter already exists in `src/collection/decodo.ts`; expected GitHub Actions secret is `DECODO_API_KEY`. Its credential health check sends one usage-counted `/scrape` request to `https://data.decodo.com/v1/scrape` with probe URL `https://ip.decodo.com/json`, and reserves/consumes one request. Do not run it without explicit owner authorization.
+- Decodo setup path: add repository Actions secret `DECODO_API_KEY`; sign into GiGo and open Research → Research Collection → Register Decodo (registration stores fixed metadata only, never the key); open Settings → Collection provider quotas, set a deliberate monthly request ceiling and enable/save only when authorized. The provider must then pass the manual GitHub Actions workflow `GiGo safe collection provider health check`. The health RPC is migration 0050; apply/review migrations 0049 then 0050 in order only with explicit authorization. The collection UI only offers healthy providers. Do not dispatch the health check or enable quota just because a key exists.
+- **Decode (separate product name):** the user's earlier roadmap separately names a tool called Decode, alongside Apify and Decodo. No exact website/domain, API documentation, authentication scheme, pricing/free tier, card requirement or Nigeria availability has been supplied or verified. It remains an unverified research candidate, not the same thing as Decodo. Do not create a secret name, adapter or workflow until its exact product identity and official API docs are established.
+- All providers remain subject to GiGo's public-HTTPS, robots preflight, provenance, response-size, cancellation, quotas and provider-terms restrictions. Never bypass logins, CAPTCHAs, access controls, platform rules or rate limits.
+
+### Next actions
+1. **Blocked on owner input:** obtain the actual Cloudflare build log excerpt for build `36c90511-880e-4df6-8d46-bc917959a9e6`; diagnose only from that evidence.
+2. For Decodo, provide the owner the exact secret/setup instructions; wait for explicit authorization before quota enablement or health workflow (one request is consumed).
+3. Ask for Decode's exact official website/API documentation before research can identify its real service and free-tier suitability.
+4. After the Cloudflare issue is understood and build-first priority is met, implement YouTube Data API retention/refresh/deletion, privacy disclosure and quota controls before any YouTube actor.
