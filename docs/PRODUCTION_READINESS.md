@@ -165,13 +165,14 @@ This schema does not itself upload or extract PDF/HTML/CSV files, perform OCR, c
 
 Research document binaries use a private bucket in the existing GiGo Supabase project. Cloudflare R2 is not required.
 
-- Migration `0052_supabase_private_research_storage.sql` creates/updates private bucket `gigo-research-private`, with a 5 MiB limit and TXT, HTML, CSV and PDF MIME types.
+- Owner confirmed migration `0052_supabase_private_research_storage.sql` ran successfully on 2026-11-30. Treat it as applied; do not rerun it. It creates/updates private bucket `gigo-research-private`, with a 5 MiB limit and TXT, HTML, CSV and PDF MIME types.
 - Storage policies allow authenticated users to read, upload and delete only objects whose first path segment is their own Supabase user ID.
 - The Worker uses the signed-in owner's JWT and Supabase publishable/anon key for Storage operations. No service-role key is sent to Storage.
 - Metadata remains owner/run scoped under migration 0044. Object keys use `user_id/research_run_id/document_id`; SHA-256 and byte size are checked before extraction.
+- Owner-authenticated API: `POST /api/v1/research/documents` uploads; `GET /api/v1/research/documents?research_run_id=<uuid>` lists; `GET /api/v1/research/documents?id=<uuid>` downloads; `DELETE /api/v1/research/documents?id=<uuid>` deletes the private object first and then its metadata. The Research UI asks for confirmation before deletion. If object deletion succeeds but metadata deletion fails, API returns `DOCUMENT_METADATA_DELETE_FAILED`; retry deletion to finish cleanup.
 - Do not make the bucket public or widen its object policies.
 - Supabase Storage quotas and project-plan limits still apply. The 5 MiB cap is per file, not unlimited storage. Check current project quota before bulk uploads.
-- Migration 0052 has not yet been applied to the live project. Verify migration 0051 first, then apply 0052 exactly once. Never rerun the historical one-file bootstrap bundle.
+- GitHub Actions passed on the storage-delete source commit `6a2fb99d64ccca03fe8f2bf78eece73dd3eb2192` (typecheck, build, bundle parity and tests). This does not replace the required authenticated live upload/download/delete smoke test through the deployed Worker. Never rerun the historical one-file bootstrap bundle.
 - PDF binary text extraction/OCR is not implemented; TXT, HTML and CSV extraction remains supported.
 
 
