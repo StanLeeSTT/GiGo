@@ -37,6 +37,7 @@ test("Apify adapter uses a fixed Actor, bounded inputs and bearer authentication
   assert.equal(new URL(calledUrl).searchParams.get("maxTotalChargeUsd"), "0.0250");
   assert.equal(new URL(calledUrl).searchParams.get("maxItems"), "1");
   assert.equal(calledInit.headers.authorization, "Bearer test-token");
+  assert.equal(calledInit.signal, state.value.signal);
   assert.equal(JSON.parse(calledInit.body).maxPagesPerCrawl, 1);
   assert.equal(result.status, "completed");
   assert.equal(state.emitted.length, 1);
