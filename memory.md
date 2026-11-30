@@ -1792,7 +1792,7 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 
 ### Latest docs-head verification and Cloudflare preview — 2026-11-30
 
-- Paired documentation/source branch head: `27cefe2e8befa632d0820d0b257555e0b8560137`.
+- Paired documentation/source branch head: `791d475c256658ab11d5ec4eca0300c15bdb605a`.
 - Four GitHub Actions runs for that exact head all passed: `46359315603`, `46359315540`, `46359307192`, `46359307243`.
 - The last source/test checkpoint remains `01fc377a266691a67d40c39eee88bb12f509f0ef`: 229/229 Node tests, Wrangler dry-run, SQL bundle parity, TypeScript and browser syntax all passed.
 - Cloudflare Workers Builds preview for exact docs head `791d475c256658ab11d5ec4eca0300c15bdb605a` failed: build ID `36c90511-880e-4df6-8d46-bc917959a9e6`; no preview URL. Dashboard log: https://dash.cloudflare.com/b6de1b53e37fcd468e78440b22bbf113/workers/services/view/gigo-api/production/builds/36c90511-880e-4df6-8d46-bc917959a9e6. Owner must provide the actual log excerpt; do not guess.
