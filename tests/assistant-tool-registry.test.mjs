@@ -59,3 +59,13 @@ test("assistant capability guidance matches the implemented document and workspa
   assert.ok(runtime.includes("Media generation, customer messaging, outbound outreach delivery and public launch publishing are not enabled"));
   assert.doesNotMatch(runtime, /It does not currently ingest uploaded PDFs, HTML or CSV files/);
 });
+
+test("GiGo operating prompt enforces single-owner always-on and product-factory standards", () => {
+  assert.ok(runtime.includes("private assistant for one configured owner only"));
+  assert.ok(runtime.includes("scheduled triggers, durable queues, bounded jobs, checkpoints, retries and event-driven notifications"));
+  assert.ok(runtime.includes("A cron heartbeat or queued job is not proof of completed work"));
+  assert.ok(runtime.includes("A saved product brief or outline is not a finished sellable product"));
+  assert.ok(runtime.includes("A 40-page guide is a possible target for substantial products, never a page-count quota"));
+  assert.ok(runtime.includes("website and any approved Telegram bot must share the same configured owner identity"));
+  assert.ok(runtime.includes("Deduplicate by event and date, respect quiet hours and pause settings"));
+});
