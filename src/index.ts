@@ -515,6 +515,7 @@ async function handleResearchResource(request: Request, env: Env, headers: Heade
   if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to access research." } }, 401, headers);
   const method = request.method;
   if (!["GET","POST","PATCH"].includes(method)) return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Method not allowed." } }, 405, headers);
+  if (resource === "operation_events" && method !== "GET") return json({ error: { code: "READ_ONLY_RESOURCE", message: "Operation events are an audit log. Authenticated clients may read them but cannot create or modify entries." } }, 405, headers);
   const url = new URL(request.url);
   const id = url.searchParams.get("id");
   const runId = url.searchParams.get("research_run_id");
@@ -1079,7 +1080,7 @@ async function handleOperationsResource(request: Request, env: Env, headers: Hea
 
     }
   }
-  const protectedMutation = resource !== "operation_events" && method !== "GET";
+  const protectedMutation = method !== "GET";
   if (protectedMutation) {
     if (!ownerId) return json({ error: { code: "INVALID_SESSION", message: "Your session could not be verified." } }, 401, headers);
     const action = method === "POST"
