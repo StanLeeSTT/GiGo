@@ -43,6 +43,23 @@ create table if not exists public.telegram_update_receipts (
 create index if not exists telegram_update_receipts_user_received_idx
   on public.telegram_update_receipts (user_id, received_at desc);
 
+create table if not exists public.telegram_delivery_receipts (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null unique references public.jobs(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'queued' check (status in ('queued','sending','sent','failed','skipped')),
+  attempts integer not null default 0 check (attempts >= 0 and attempts <= 5),
+  next_attempt_at timestamptz not null default now(),
+  last_error text,
+  sent_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists telegram_delivery_due_idx
+  on public.telegram_delivery_receipts (status, next_attempt_at)
+  where status in ('queued','failed');
+
 create or replace function public.gigo_telegram_set_updated_at()
 returns trigger
 language plpgsql
@@ -54,6 +71,11 @@ begin
 end;
 $$;
 
+drop trigger if exists telegram_delivery_receipts_set_updated_at on public.telegram_delivery_receipts;
+create trigger telegram_delivery_receipts_set_updated_at
+before update on public.telegram_delivery_receipts
+for each row execute function public.gigo_telegram_set_updated_at();
+
 drop trigger if exists telegram_connections_set_updated_at on public.telegram_connections;
 create trigger telegram_connections_set_updated_at
 before update on public.telegram_connections
@@ -62,13 +84,16 @@ for each row execute function public.gigo_telegram_set_updated_at();
 alter table public.telegram_connections enable row level security;
 alter table public.telegram_pairing_tokens enable row level security;
 alter table public.telegram_update_receipts enable row level security;
+alter table public.telegram_delivery_receipts enable row level security;
 
 revoke all on public.telegram_connections from public, anon, authenticated;
 revoke all on public.telegram_pairing_tokens from public, anon, authenticated;
 revoke all on public.telegram_update_receipts from public, anon, authenticated;
+revoke all on public.telegram_delivery_receipts from public, anon, authenticated;
 grant select, insert, update, delete on public.telegram_connections to service_role;
 grant select, insert, update, delete on public.telegram_pairing_tokens to service_role;
 grant select, insert, update, delete on public.telegram_update_receipts to service_role;
+grant select, insert, update, delete on public.telegram_delivery_receipts to service_role;
 
 comment on table public.telegram_connections is
   'Single-owner Telegram Bot API connection. Only the trusted GiGo Worker may access it.';
@@ -76,3 +101,5 @@ comment on table public.telegram_pairing_tokens is
   'Short-lived SHA-256 pairing tokens. Raw pairing codes are never stored.';
 comment on table public.telegram_update_receipts is
   'Idempotency ledger for Telegram webhook update IDs.';
+comment on table public.telegram_delivery_receipts is
+  'Durable, bounded retry queue for owner Telegram notifications; one receipt per completed job.';
