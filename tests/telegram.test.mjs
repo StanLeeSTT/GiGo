@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "../src/integrations/telegram.ts";
+import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "../src/integrations/telegram.ts";
 
 test("Telegram webhook secret comparison requires a configured exact match", () => {
   assert.equal(verifyTelegramWebhookSecret("secret-token", "secret-token"), true);
@@ -73,4 +73,14 @@ test("Telegram bot identity is read without exposing the bot token", async () =>
     return new Response(JSON.stringify({ ok: true, result: { username: "gigo_private_bot" } }), { status: 200 });
   });
   assert.equal(username, "gigo_private_bot");
+});
+
+test("Telegram webhook setup publishes the private assistant command menu", async () => {
+  let body;
+  await configureTelegramCommands("bot-token", async (url, init) => {
+    assert.equal(url, "https://api.telegram.org/botbot-token/setMyCommands");
+    body = JSON.parse(init.body);
+    return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+  });
+  assert.deepEqual(body.commands.map(command => command.command), ["start","help","status","briefing","research","pause","resume"]);
 });
