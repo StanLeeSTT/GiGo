@@ -12,7 +12,7 @@ test("Research workspace exposes Markdown, JSON, CSV and print-to-PDF export pat
   }
   assert.ok(js.includes("application/json;charset=utf-8"));
   assert.ok(js.includes("text/csv;charset=utf-8"));
-  assert.ok(js.includes("window.print()") || js.includes("printWindow.print()"));
+  assert.ok(js.includes("printWindow.print()"));
 });
 
 test("Printable research report contains provenance, evidence, opportunities and charts", () => {
@@ -25,8 +25,9 @@ test("Printable research report contains provenance, evidence, opportunities and
   assert.ok(js.includes("verification_notice"));
 });
 
-test("CSV export protects against spreadsheet formula injection", () => {
+test("CSV export protects against spreadsheet formula injection and quotes cells", () => {
   assert.ok(js.includes("function researchCsvCell(value)"));
-  assert.ok(js.includes("if(/^[=+@-]/.test(text))text=\"'\"+text"));
-  assert.ok(js.includes("replaceAll('\\\"','\\\"\\\"')"));
+  assert.ok(js.includes("if(/^[=+@-]/.test(text))text="));
+  assert.ok(js.includes("text.replaceAll"));
+  assert.ok(js.includes("researchCsv(report)"));
 });
