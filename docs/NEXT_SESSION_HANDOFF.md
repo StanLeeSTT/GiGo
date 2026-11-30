@@ -277,3 +277,30 @@ Then ask it to read the two handoff files before continuing.
 4. Implement Web Push first; then WhatsApp Cloud API text templates under opt-in and billing safeguards.
 5. Prepare the owner-facing Decodo secret/registration/quota steps; request explicit approval before migrations 0049/0050 and the billable health check.
 6. Only then consider an optional paid phone-call provider with an explicit monthly cap.
+
+
+## Continuation — Saved conversation restore and daily schedule clarification — 2026-11-30
+
+- Latest implementation checkpoint: `9d39f8ad12709da9af5a6575664eb51de1d11645`.
+- Daily briefing design clarification: `0dc66aadc51a61cb896d02bef6c2f06bb579956c`.
+- Memory update: `9035ee4e839d3dff2cc9508b4fd19c972c72bb47`.
+- `public/assistant.html`: added History toggle, saved conversation panel and refresh control.
+- `public/assistant.js`: added owner-scoped saved conversation listing and message restore. It loads conversations via `GET /api/v1/conversations`, messages via `GET /api/v1/messages?conversation_id=...`, and restores them into the chat feed; new session closes the history panel.
+- `public/styles.css`: added responsive history panel and selectable conversation styles.
+- `tests/assistant-history-ui.test.mjs`: added tests for UI controls and authenticated API resource wiring.
+- Green CI checkpoint `9d39f8ad12709da9af5a6575664eb51de1d11645`: GiGo checks run `46385718693` succeeded; **237/237 tests passed**. Typecheck run `46385718286` was still in progress at the last query; separate run `46385710108` succeeded. Recheck latest CI status.
+- Not live-verified: conversation restore against actual Supabase owner records. No production DB operations, deployments or real outreach were performed.
+
+### Daily schedule UI already exists
+- `public/operations.js` already supports schedule_type=daily, validates a 24-hour HH:MM time and stores timezone `Africa/Lagos`. The schedule form can create a `daily_briefing` job.
+- The existing daily briefing job compiles tasks, approvals, recent jobs and operation events. The current delivery still only creates an in-app notification. No push/WhatsApp/telephone delivery adapter exists.
+- The owner has not confirmed the morning time. Suggested 07:00 Africa/Lagos remains only a proposed default. Do not create/enable a live schedule without the owner's explicit time and activation approval.
+- Design document `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md` now records the existing scheduler UI and the remaining channel-delivery work.
+
+### Next
+1. Recheck current PR head, CI, main comparison and draft/unmerged status.
+2. Exercise conversation list/restore against a safe owner test workspace; diagnose any remaining "Failed to fetch" with Cloudflare logs.
+3. Continue safe runtime tests of the 50 Assistant tools; static parity does not prove every DB write/read works.
+4. Implement Web Push (owner-only subscription, VAPID secrets, notification deep link and delivery log).
+5. Then implement optional WhatsApp Cloud API text templates; confirm business sender, recipient opt-in and costs.
+6. Prepare Decodo /scrape activation checklist; no secret/migration/provider activation or paid health probe until explicit approval.
