@@ -10,7 +10,7 @@
 - `memory.md` and this handoff are updated together in one documentation commit; fetch current HEAD before acting.
 
 **Latest paired documentation checkpoint:** `791d475c256658ab11d5ec4eca0300c15bdb605a` — all four GitHub Actions checks passed. Cloudflare Workers Builds preview for this exact head failed (build `36c90511-880e-4df6-8d46-bc917959a9e6`); owner log excerpt is required.  
-**Current feature branch HEAD (2026-11-30):** `4cee24f593db1d971a459a79ddb1c184fed1c1f3` — Operations audit-log hardening committed; corrected-head CI pending.  
+**Current feature branch HEAD (2026-11-30):** `f264457f8253d48de3ad6288aa0b583b796389ab` — Operations audit-log hardening and exact SQL bundle correction committed; corrected-head CI pending.  
 
 **Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
 
@@ -168,3 +168,11 @@ Then ask it to read the two handoff files before continuing.
 - Verification of fetched files: API guard is inside handleOperationsResource; canonical 0049 SQL is byte-for-byte matched by the embedded bundle block; tests include API and SQL assertions. Intermediate CI for 7803e1b failed with TS2367 because the first broad text replacement placed the guard in a Research handler. This was fixed in 4cee24f; corrected-head runs 46361203881 and 46361203885 were pending at handoff time.
 - Migration 0049 remains unapplied. The old setup bundle was previously applied only through 0048; do not rerun the updated bundle. If separately approved, apply standalone 0049 then 0050 once each in order. No deployment, merge, secrets, provider activation, collection, outreach or financial action occurred. PR #1 remains open/draft.
 - Next: verify corrected-head CI; then obtain the actual Cloudflare preview failure log excerpt (build 36c90511-880e-4df6-8d46-bc917959a9e6) and continue YouTube API retention/refresh/deletion/privacy controls before building an actor.
+
+
+### SQL bundle parity correction — 2026-11-30
+
+- The corrected API code at 4cee24f passed typecheck and build, but CI caught that the 0049 block embedded in the one-file bundle was missing the canonical migration's final newline. The bundle equality test and bundle check failed; the full test run had 229/230 passing, with only the canonical bundle equality test failing.
+- Fixed the bundle in commit f264457f8253d48de3ad6288aa0b583b796389ab. A fresh fetch confirms the embedded 0049 migration is byte-for-byte identical to the canonical migration.
+- Fresh Actions runs on f264457: GiGo checks 46361327663 and TypeScript typecheck 46361327664; both were in progress at this checkpoint. Re-check these before marking the task complete.
+- Current branch HEAD at this checkpoint: f264457f8253d48de3ad6288aa0b583b796389ab. Do not rerun the setup bundle against the existing Supabase project; migration 0049 remains unapplied.
