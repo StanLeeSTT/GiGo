@@ -60,3 +60,14 @@ test("operation event audit ledger is read-only to authenticated clients and app
   assert.match(migration, /grant select on table public\.operation_events to authenticated/);
   assert.match(migration, /grant select, insert on table public\.operation_events to service_role/);
 });
+
+test("daily briefing assembles research, opportunity, partner and sales-pipeline context", () => {
+  const start = source.indexOf('} else if (job.job_type === "daily_briefing") {');
+  const end = source.indexOf('} else if (job.job_type === "lead_review") {', start);
+  const block = source.slice(start, end);
+  for (const table of ["research_runs","research_opportunities","partner_candidates","leads","products","offers"]) {
+    assert.ok(block.includes('ownerRows(env,"' + table + '"'), "daily briefing is missing " + table);
+  }
+  assert.ok(source.includes("Give the owner three specific next actions"));
+  assert.ok(source.includes("Call a record new only when its timestamp supports that claim"));
+});
