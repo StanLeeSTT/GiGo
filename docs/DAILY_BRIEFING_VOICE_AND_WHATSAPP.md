@@ -7,6 +7,7 @@
 - Cloudflare Worker cron runs every minute (wrangler.toml).
 - The scheduler calls the durable schedule dispatcher and claims due jobs only when server-side Supabase credentials are configured.
 - daily_briefing is already a supported internal job. It reads owner tasks, approval requests, recent jobs and Operations Centre events, then asks the configured AI provider to prepare a concise report.
+- The Operations Centre already has a daily routine form that accepts a 24-hour time and sets the timezone to Africa/Lagos; it can create a daily_briefing schedule without a new scheduling UI. The owner still needs to create/enable the routine and confirm the preferred time.
 - Completed jobs currently create an in-app notification_events record only. There is no active WhatsApp sender, push sender or telephone-call provider.
 - The current browser voice controls use the device/browser microphone and speech synthesis while the Assistant page is open. They are not background calling.
 
