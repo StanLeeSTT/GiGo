@@ -216,3 +216,64 @@ Then ask it to read the two handoff files before continuing.
 - Recovery/provider updates were committed in `memory.md` (`2fcc2bd4a8cce43c1d863abb812ffebed92e755d`), this handoff (`9553e7d2ea7bd675e312d86165cfc84c61d6edba`) and `docs/WHOP_APIFY_INTEGRATION.md` (`4d9351a400583c470c88dc05a70f2ff566b203bd`). Files were fetched again and key updated content was verified.
 - The last verified source/test checkpoint is `5d3d9436968681435cd5585c93d4467381a6ac01`, with runs `46361423015` and `46361423028` green and 230/230 tests. No Actions run/status was returned for docs-only commit `4d9351a`; don't claim the latest docs-only commit has CI.
 - Fetch the actual branch HEAD before the next source or documentation edit.
+
+
+## Continuation — Assistant tool audit and morning delivery architecture — 2026-11-30
+
+### Exact current checkpoint
+- Branch: `feat/universal-collection-engine`.
+- Latest verified implementation checkpoint: `b20d6afd205940a6c6c7f00ce544312f8f446020`.
+- Paired design document: `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md` at `636af1ecd43d2691ee9fccbb97510184d51a6d15`.
+- `memory.md` update: `06492c4f38f102338e0cc4b017fcd84bc0dc2b20`.
+- PR #1 remains open/draft/unmerged. Do not merge or deploy.
+
+### Assistant registry/runtime audit — fixed in source
+- The model runtime has 50 callable tool definitions and 50 matching execution handlers.
+- Registry initially had two available-tool naming mismatches: `marketing.write_assets` and `creative.generate_assets`. Corrected to `marketing.create_asset` and `creative.create_brief`.
+- Corrected stale conversation creation wording: `conversations.create` is callable.
+- The three genuinely unimplemented external actions remain planned: `outreach.send`, `launch.publish`, `commerce.manage_payments`.
+- Added `tests/assistant-tool-registry.test.mjs` to enforce exact available registry/runtime parity, unique IDs, an execution handler for every model-exposed tool, planned-only boundaries, and correct conversation-create claims.
+- Updated `tests/autonomy-policy.test.mjs` to assert the corrected IDs.
+- Corrected stale Assistant system guidance about supported HTML/CSV/text extraction, stored-but-not-extracted PDFs, and the internal creative/support/analytics/learning tools versus unavailable external delivery.
+- Improved `public/shared.js` so browser fetch failures show an actionable GiGo API connectivity message instead of raw `Failed to fetch`; added `tests/shared-api-errors.test.mjs`.
+- Important limitation: this proves registry parity and source-level handler presence, not successful live Supabase/RLS execution of all 50 tools. A staging harness and per-tool read/write/cleanup tests are still required.
+- Conversation search/list/message tools exist, but the current Assistant page does not automatically restore a saved conversation visually after reload. Build conversation history/restore UI and test recovery. The exact cause of the user's previous network failure is not established without Cloudflare/Worker logs.
+
+### Exact files and commit sequence
+- `src/assistant/registry.ts` — `2057e560225df63c974699b04ce7eb24e5da0941`
+- `tests/assistant-tool-registry.test.mjs` — `a69066b97c91c4ddd787878f7fc22503afbbea4b`, `7506a7f830cc23dab09acf910e0891fd2c260d1f`, `b20d6afd205940a6c6c7f00ce544312f8f446020`
+- `tests/autonomy-policy.test.mjs` — `8db893f7ac373eb8b5bc4b1ecb45bdb3395b6021`
+- `src/assistant/runtime.ts` — `9ed5254f83a416498e5b72ac952b9ef3c4d3634d`
+- `public/shared.js` — `637dd8cc95dc1e654b381fb2ca957156193a21bf`
+- `tests/shared-api-errors.test.mjs` — `b38ecb27e436b92885f17bf04db46d820049969f`
+- `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md` — `636af1ecd43d2691ee9fccbb97510184d51a6d15`
+- `memory.md` — `06492c4f38f102338e0cc4b017fcd84bc0dc2b20`
+
+### Verification
+- First test run failed two stale registry assertions in `tests/autonomy-policy.test.mjs`; corrected.
+- Green implementation checkpoint `b20d6afd205940a6c6c7f00ce544312f8f446020`: GiGo checks run `46385427562` and TypeScript typecheck `46385427509` succeeded. Full Node suite **235/235 passed**. Typecheck, browser JS syntax, collection tests, Wrangler dry-run and SQL bundle parity passed. No deployment.
+- The later docs-only commits have not been separately CI-verified.
+
+### Morning briefing and communications findings
+- Existing one-minute Cloudflare cron and durable `daily_briefing` job already create an internal report from tasks, approvals, recent jobs and Operations Centre events. Completion currently creates only an in-app notification.
+- Existing browser speech input/output requires the Assistant page to be open; it is not a telephone call or background wake-up.
+- Free-first sequence: idempotent daily schedule (suggested `Africa/Lagos`, 07:00, owner confirmation pending) → PWA/Web Push → optional WhatsApp text template → optional paid normal telephone call.
+- Meta's current Calling API excludes Nigerian (+234) business sender numbers from business-initiated WhatsApp calls. User-initiated calls remain possible but require the owner to call GiGo. Do not bypass this restriction.
+- Proactive WhatsApp templates can incur per-delivered-message charges; non-template audio messages require an open 24-hour customer-service window. The monthly 1,000-message free tier is for service messages, not proactive template messages.
+- Twilio's published Nigeria mobile outbound call rate is approximately USD 0.2349/minute. Do not activate a call provider until owner approves a budget cap and phone destination in secure Settings.
+- Design details and official references are in `docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md`.
+
+### Decodo state
+- Decodo adapter is already in `src/collection/decodo.ts`, currently using /scrape only; /search, /map and /crawl are not yet implemented as GiGo actors.
+- Secret name expected by the trusted GitHub Actions runner: `DECODO_API_KEY`. Never paste it in chat or browser settings.
+- Connection still needs provider registration, enabled owner quota, migrations 0049/0050 and a successful manual provider health check. Decodo health check consumes one request. No secret/registration/health status has been verified.
+- Official Decodo page advertises up to 10K free requests / $5 credit with no card; confirm exact allowance in the owner's dashboard before activation: https://decodo.com/web-data-api.
+- User's existing Supabase setup bundle was applied through 0048. Do not rerun the bundle. Migrations 0049 and 0050 remain source-only. No live SQL, secret configuration, provider registration/activation, or health probe has occurred.
+
+### Next tasks
+1. Build a safe runtime test harness for the actual 50 tools (owner-scoped read/write checks, error paths, test records and cleanup); do not test against production.
+2. Build conversation history/restore UI and an authenticated recovery test; request Cloudflare logs if the raw failure persists.
+3. Verify daily schedule dispatch is idempotent per owner/local date; add timezone/time/channel preferences and delivery status.
+4. Implement Web Push first; then WhatsApp Cloud API text templates under opt-in and billing safeguards.
+5. Prepare the owner-facing Decodo secret/registration/quota steps; request explicit approval before migrations 0049/0050 and the billable health check.
+6. Only then consider an optional paid phone-call provider with an explicit monthly cap.
