@@ -121,3 +121,38 @@ for(const key of ["decodo","apify"]){
   });
 }
 loadCollectionQuotas();
+
+const telegramStatus=document.querySelector("#telegram-status"),telegramPair=document.querySelector("#telegram-pair"),telegramDisconnect=document.querySelector("#telegram-disconnect"),telegramPairing=document.querySelector("#telegram-pairing");
+async function loadTelegramStatus(){
+  if(!telegramStatus)return;
+  try{
+    const data=await api.request("/api/v1/integrations/telegram");
+    const connection=data.data;
+    if(connection?.is_enabled){
+      telegramStatus.textContent="Connected to your private Telegram account"+(connection.username?" (@"+connection.username+")":"")+". Notifications "+(connection.notifications_enabled?"enabled":"paused")+".";
+      telegramDisconnect.disabled=false;
+    }else{
+      telegramStatus.textContent="Telegram is not paired. Configure the bot secrets, then create a one-time pairing code.";
+      telegramDisconnect.disabled=true;
+    }
+  }catch(error){telegramStatus.textContent="Telegram status unavailable: "+error.message;telegramDisconnect.disabled=true;}
+}
+if(telegramPair)telegramPair.addEventListener("click",async()=>{
+  telegramPair.disabled=true;telegramPairing.hidden=false;telegramPairing.textContent="Creating secure pairing code…";
+  try{
+    const data=await api.request("/api/v1/integrations/telegram",{method:"POST",body:JSON.stringify({})});
+    const item=data.data;
+    telegramPairing.textContent="Pairing code: "+item.pairing_code+" · Expires: "+new Date(item.expires_at).toLocaleTimeString()+". In your Telegram bot's private chat, send /start followed by this code.";
+    if(item.bot_username){
+      const link=document.createElement("a");link.href="https://t.me/"+encodeURIComponent(item.bot_username)+"?start="+encodeURIComponent(item.pairing_code);link.target="_blank";link.rel="noopener noreferrer";link.textContent=" Open your GiGo Telegram bot";telegramPairing.appendChild(link);
+    }
+  }catch(error){telegramPairing.textContent="Could not create pairing code: "+error.message;}
+  finally{telegramPair.disabled=false;}
+});
+if(telegramDisconnect)telegramDisconnect.addEventListener("click",async()=>{
+  if(!confirm("Disconnect GiGo from Telegram? The bot will stop replying and sending briefings."))return;
+  telegramDisconnect.disabled=true;telegramStatus.textContent="Disconnecting Telegram…";
+  try{await api.request("/api/v1/integrations/telegram",{method:"DELETE",body:JSON.stringify({})});telegramPairing.hidden=true;await loadTelegramStatus();}
+  catch(error){telegramStatus.textContent="Could not disconnect Telegram: "+error.message;telegramDisconnect.disabled=false;}
+});
+loadTelegramStatus();
