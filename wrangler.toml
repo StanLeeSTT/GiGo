@@ -3,6 +3,10 @@ main = "src/index.ts"
 compatibility_date = "2026-11-17"
 workers_dev = true
 
+# Preview is intentionally isolated: no production secrets or storage bindings.
+# Research document endpoints already return a controlled error when R2 is absent.
+previews = {}
+
 [vars]
 APP_ENV = "production"
 ALLOWED_ORIGINS = "https://gigo-api.thegreatmind601.workers.dev"
