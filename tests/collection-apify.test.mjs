@@ -94,3 +94,19 @@ test("Apify refuses to call the provider without a quota-derived per-run USD cap
   await assert.rejects(() => adapter.execute({}, { urls: ["https://example.com/page"] }, state.value), /per-run USD ceiling/i);
   assert.equal(calls, 0);
 });
+
+
+test("Apify adapter ignores provider results from origins not submitted by the owner", async () => {
+  const adapter = createApifyAdapter({
+    apiToken: "test-token",
+    fetcher: async () => new Response(JSON.stringify([
+      { url: "https://example.com/page", text: "Expected result" },
+      { url: "https://unrelated.example/private", text: "Unexpected result" }
+    ]), { status: 200 })
+  });
+  const state = context();
+  const result = await adapter.execute({}, { urls: ["https://example.com/page"] }, state.value);
+  assert.equal(state.emitted.length, 1);
+  assert.equal(state.emitted[0].sourceUrl, "https://example.com/page");
+  assert.deepEqual(result.checkpoint.completed_urls, ["https://example.com/page"]);
+});
