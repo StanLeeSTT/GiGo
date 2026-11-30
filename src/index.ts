@@ -11,7 +11,7 @@ import { buildSafeHttpProviderRegistration, buildExternalCollectionProviderRegis
 import { buildResearchDocumentIngestionPlan } from "./research/ingest";
 import { normalizeWhopSalesEvent, verifyWhopWebhook } from "./integrations/whop";
 import { dispatchCollectionBatch } from "./collection/dispatch";
-import { configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
+import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
 export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -1418,6 +1418,7 @@ export default {
       try {
         const webhookUrl = new URL("/api/v1/integrations/telegram/webhook", request.url).href;
         const configuredUrl = await configureTelegramWebhook(env.TELEGRAM_BOT_TOKEN, webhookUrl, env.TELEGRAM_WEBHOOK_SECRET);
+        await configureTelegramCommands(env.TELEGRAM_BOT_TOKEN);
         const username = await getTelegramBotUsername(env.TELEGRAM_BOT_TOKEN);
         return json({ data: { configured: true, webhook_url: configuredUrl, bot_username: username } }, 200, headers);
       } catch (error) {
@@ -1472,6 +1473,8 @@ export default {
       try { rawUpdate = await request.json(); } catch { return json({ error: { code: "INVALID_TELEGRAM_UPDATE", message: "Webhook body must be valid JSON." } }, 400, headers); }
       const message = parseTelegramPrivateMessage(rawUpdate);
       if (!message) return json({ ok: true, ignored: true }, 200, headers);
+      let receiptOwnerId: string | null = null;
+      let receiptCreated = false;
       try {
         const textValue = message.text;
         if (textValue.startsWith("/start")) {
@@ -1513,8 +1516,10 @@ export default {
         }
         const connection = connections[0];
         const ownerId = String(connection.user_id);
+        receiptOwnerId = ownerId;
         const receipts = await serviceRest(env, "/rest/v1/telegram_update_receipts?on_conflict=update_id", "POST", { update_id: message.updateId, user_id: ownerId, status: "processing" }, "resolution=ignore-duplicates,return=representation") as JsonRecord[];
         if (!Array.isArray(receipts) || !receipts.length) return json({ ok: true, duplicate: true }, 200, headers);
+        receiptCreated = true;
         const completeReceipt = async (status: "completed" | "failed", errorCode?: string) => {
           await serviceRest(env, "/rest/v1/telegram_update_receipts?update_id=eq." + message.updateId, "PATCH", { status, error_code: errorCode ?? null, processed_at: new Date().toISOString() });
         };
@@ -1596,7 +1601,10 @@ export default {
         await completeReceipt("completed");
         return json({ ok: true }, 200, headers);
       } catch {
-        try { await sendTelegramMessage(env.TELEGRAM_BOT_TOKEN, message.chatId, "I couldn't complete that Telegram request. Your message may have been saved; please retry or open GiGo for details."); } catch { /* delivery failure is recorded by Telegram's webhook retry mechanism */ }
+        if (receiptCreated && receiptOwnerId) {
+          await serviceRest(env, "/rest/v1/telegram_update_receipts?update_id=eq." + message.updateId + "&user_id=eq." + encodeURIComponent(receiptOwnerId), "PATCH", { status: "failed", error_code: "PROCESSING_FAILED", processed_at: new Date().toISOString() }).catch(() => undefined);
+        }
+        try { await sendTelegramMessage(env.TELEGRAM_BOT_TOKEN, message.chatId, "I couldn't complete that Telegram request. Your message may have been saved; please retry or open GiGo for details."); } catch { /* delivery failure is not treated as a successful reply */ }
         return json({ ok: true, processed: false }, 200, headers);
       }
     }
