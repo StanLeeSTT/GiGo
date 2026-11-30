@@ -400,3 +400,14 @@ Then ask it to read the two handoff files before continuing.
 - Memory final verification note commit: 1e8a970eb60c923a69068e5208cc1aee9ccedce7.
 - At branch head 41eec8cc0a25bb8404bc24cd0fdfda0c40e42a95, GiGo checks run 46400117442 and TypeScript typecheck run 46400117389 both succeeded. npm run typecheck, npm run build, npm run db:bundle:check and npm test passed; 257 tests passed, 0 failed.
 - The memory append and this handoff append are documentation-only changes after the verified source checkpoint. Recheck CI at the new latest head before any source changes or deployment.
+
+
+## Owner update — Telegram bot created; Decode key obtained (2026-11-30)
+
+- The owner has created the Telegram bot and saved its BotFather API token. The owner has also obtained an API key for a separately named tool, “Decode”. Neither key has been shared in chat or configured as a secret. No live bot connection or scraping request has occurred.
+- Secret destinations are different:
+  - Cloudflare Worker secrets: `TELEGRAM_BOT_TOKEN` and a separate random `TELEGRAM_WEBHOOK_SECRET` (32–64 URL-safe characters). Optional plain variable: `TELEGRAM_BOT_USERNAME`.
+  - GitHub repository → Settings → Secrets and variables → Actions: `DECODO_API_KEY` for the already implemented Decodo collection adapter. The workflow also expects `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and optionally `APIFY_API_TOKEN`.
+- Do not add a Decode secret or implement a Decode adapter until its exact official product URL/API documentation is supplied. Do not assume Decode is Decodo.
+- Telegram activation still requires migration 0049→0050→0051, a successful approved deployment, webhook registration and private pairing. The Decodo provider health workflow makes a real provider request and must not be run without explicit approval; it also requires migration 0050, registration and owner quota configuration.
+- Current inspected feature branch head: `693e936c86f89ea6893df53776b2ac7546df3fcd`; PR #1 remains open/draft/unmerged. Current-head Actions runs `46400291916` and `46400292218` passed (257 tests in the GiGo checks run). No secret, live SQL, deployment or provider activation was performed.
