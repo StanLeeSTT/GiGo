@@ -1,0 +1,74 @@
+export interface TelegramPrivateMessage {
+  updateId: number;
+  telegramUserId: string;
+  chatId: string;
+  username: string | null;
+  firstName: string | null;
+  text: string;
+}
+
+type TelegramUpdate = {
+  update_id?: unknown;
+  message?: {
+    text?: unknown;
+    from?: { id?: unknown; is_bot?: unknown; username?: unknown; first_name?: unknown };
+    chat?: { id?: unknown; type?: unknown };
+  };
+};
+
+export function verifyTelegramWebhookSecret(received: string | null, expected: string | undefined): boolean {
+  if (!received || !expected || received.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < expected.length; index++) {
+    difference |= received.charCodeAt(index) ^ expected.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
+export function parseTelegramPrivateMessage(value: unknown): TelegramPrivateMessage | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const update = value as TelegramUpdate;
+  const message = update.message;
+  const from = message?.from;
+  const chat = message?.chat;
+  const updateId = update.update_id;
+  const text = message?.text;
+  if (!Number.isSafeInteger(updateId) || Number(updateId) < 0
+    || !Number.isSafeInteger(from?.id) || Number(from?.id) <= 0 || from?.is_bot === true
+    || !Number.isSafeInteger(chat?.id) || chat?.type !== "private"
+    || typeof text !== "string" || !text.trim() || text.length > 12000) return null;
+  return {
+    updateId: Number(updateId),
+    telegramUserId: String(from.id),
+    chatId: String(chat.id),
+    username: typeof from.username === "string" ? from.username.slice(0, 64) : null,
+    firstName: typeof from.first_name === "string" ? from.first_name.slice(0, 100) : null,
+    text: text.trim()
+  };
+}
+
+export async function sendTelegramMessage(
+  botToken: string,
+  chatId: string,
+  text: string,
+  fetcher: typeof fetch = fetch
+): Promise<void> {
+  if (!botToken.trim() || !/^-?\d{1,24}$/.test(chatId) || !text.trim()) {
+    throw new Error("Telegram message configuration is invalid.");
+  }
+  // Telegram's Bot API accepts up to 4096 characters for plain-text messages.
+  // Keep a little margin and never split a Unicode surrogate pair.
+  const safeText = Array.from(text.trim()).slice(0, 4000).join("");
+  const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/sendMessage", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text: safeText, disable_web_page_preview: true }),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error("Telegram delivery failed with HTTP " + response.status + ".");
+  let payload: unknown;
+  try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable response."); }
+  if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true) {
+    throw new Error("Telegram did not confirm message delivery.");
+  }
+}
