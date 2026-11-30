@@ -515,7 +515,6 @@ async function handleResearchResource(request: Request, env: Env, headers: Heade
   if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to access research." } }, 401, headers);
   const method = request.method;
   if (!["GET","POST","PATCH"].includes(method)) return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Method not allowed." } }, 405, headers);
-  if (resource === "operation_events" && method !== "GET") return json({ error: { code: "READ_ONLY_RESOURCE", message: "Operation events are an audit log. Authenticated clients may read them but cannot create or modify entries." } }, 405, headers);
   const url = new URL(request.url);
   const id = url.searchParams.get("id");
   const runId = url.searchParams.get("research_run_id");
@@ -971,6 +970,7 @@ async function handleOperationsResource(request: Request, env: Env, headers: Hea
   const url = new URL(request.url);
   const id = url.searchParams.get("id");
   if (!["GET","POST","PATCH"].includes(method)) return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Method not allowed." } }, 405, headers);
+  if (resource === "operation_events" && method !== "GET") return json({ error: { code: "READ_ONLY_RESOURCE", message: "Operation events are an audit log. Authenticated clients may read them but cannot create or modify entries." } }, 405, headers);
   if (method === "PATCH" && (!id || !/^[0-9a-f-]{36}$/i.test(id))) return json({ error: { code: "INVALID_ID", message: "A valid record ID is required." } }, 400, headers);
   let ownerId: string | null = null;
   if (method !== "GET") {
