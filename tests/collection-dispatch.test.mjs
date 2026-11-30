@@ -33,3 +33,22 @@ test("collection dispatch handles network errors without leaking the token", asy
   const result = await dispatchCollectionBatch("secret-token", async () => { throw new Error("secret-token network failure"); });
   assert.deepEqual(result, { status: "failed" });
 });
+
+test("collection dispatch can target a trusted feature branch for pre-merge runner verification", async () => {
+  let body;
+  const result = await dispatchCollectionBatch("test-token", async (_url, init) => {
+    body = JSON.parse(init.body);
+    return new Response(null, { status: 204 });
+  }, "feat/universal-collection-engine");
+  assert.deepEqual(result, { status: "dispatched" });
+  assert.deepEqual(body, { ref: "feat/universal-collection-engine" });
+});
+
+test("collection dispatch rejects malformed runner refs and safely falls back to main", async () => {
+  let body;
+  await dispatchCollectionBatch("test-token", async (_url, init) => {
+    body = JSON.parse(init.body);
+    return new Response(null, { status: 204 });
+  }, "../untrusted");
+  assert.deepEqual(body, { ref: "main" });
+});
