@@ -67,13 +67,13 @@ function metadata(html: string, url: string) {
   return { title, description, canonical_url: canonicalUrl };
 }
 
-export async function decodoRequest(apiKey: string, endpoint: "scrape" | "search" | "map" | "crawl", payload: Record<string, unknown>, fetcher: typeof fetch = fetch) {
+export async function decodoRequest(apiKey: string, endpoint: "scrape" | "search" | "map" | "crawl", payload: Record<string, unknown>, fetcher: typeof fetch = fetch, signal?: AbortSignal) {
   if (!apiKey || apiKey.length > 512) throw new Error("Decodo API key is not configured.");
   const response = await fetcher(`${API_BASE}/${endpoint}`, {
     method: "POST",
     headers: { accept: "application/json", authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(25000)
+    signal: signal ?? AbortSignal.timeout(25000)
   });
   if (response.status === 429) throw new Error("Decodo rate limit reached; retry later.");
   if (!response.ok) throw new Error(`Decodo request failed with HTTP ${response.status}.`);
@@ -99,7 +99,7 @@ export function createDecodoAdapter(apiKey: string, fetcher: typeof fetch = fetc
         if (completed.has(suppliedUrl)) continue;
         const url = safePublicHttpsUrl(suppliedUrl);
         await context.reserveProviderUsage(1);
-        const result = await decodoRequest(apiKey, "scrape", { url: url.toString(), headless: "html" }, fetcher);
+        const result = await decodoRequest(apiKey, "scrape", { url: url.toString(), headless: "html" }, fetcher, context.signal);
         requests++;
         const results = Array.isArray(result.results) ? result.results as Record<string, unknown>[] : [];
         const first = results[0];
