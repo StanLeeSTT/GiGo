@@ -357,11 +357,20 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
     const file = form.get("file");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(runId) || !(file instanceof File)) return json({ error: { code: "INVALID_UPLOAD", message: "Provide a research_run_id and one file." } },400,headers);
     if (file.size<1 || file.size>5*1024*1024) return json({ error: { code: "FILE_TOO_LARGE", message: "Research files must be between 1 byte and 5 MiB." } },413,headers);
-    const allowedTypes = ["text/plain","text/html","text/csv","application/pdf"];
+    // Store arbitrary file formats; normalize missing or malformed browser MIME values.
+    // Automatic extraction remains restricted to the supported text formats.
+    const reportedType = file.type.toLowerCase().split(";")[0].trim();
+    const type = /^[a-z0-9][a-z0-9!#    const allowedTypes = ["text/plain","text/html","text/csv","application/pdf"];
     const type = file.type.toLowerCase().split(";")[0].trim();
     const extension = file.name.toLowerCase().split(".").pop() || "";
     const expectedExtensions: Record<string,string[]> = { "text/plain":["txt"], "text/html":["html","htm"], "text/csv":["csv"], "application/pdf":["pdf"] };
     if (!allowedTypes.includes(type) || !expectedExtensions[type]?.includes(extension)) return json({ error: { code: "UNSUPPORTED_FILE_TYPE", message: "File extension and MIME type must match. Only TXT, HTML, CSV and PDF files are accepted." } },415,headers);
+    if (type === "application/pdf") {^_.+-]*\/[a-z0-9][a-z0-9!#    const allowedTypes = ["text/plain","text/html","text/csv","application/pdf"];
+    const type = file.type.toLowerCase().split(";")[0].trim();
+    const extension = file.name.toLowerCase().split(".").pop() || "";
+    const expectedExtensions: Record<string,string[]> = { "text/plain":["txt"], "text/html":["html","htm"], "text/csv":["csv"], "application/pdf":["pdf"] };
+    if (!allowedTypes.includes(type) || !expectedExtensions[type]?.includes(extension)) return json({ error: { code: "UNSUPPORTED_FILE_TYPE", message: "File extension and MIME type must match. Only TXT, HTML, CSV and PDF files are accepted." } },415,headers);
+    if (type === "application/pdf") {^_.+-]*$/.test(reportedType) ? reportedType : "application/octet-stream";
     if (type === "application/pdf") {
       const signature = new Uint8Array(await file.slice(0,5).arrayBuffer());
       if (new TextDecoder().decode(signature) !== "%PDF-") return json({ error: { code: "INVALID_FILE_SIGNATURE", message: "The PDF file signature is invalid." } },415,headers);
