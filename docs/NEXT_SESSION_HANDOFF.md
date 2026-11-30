@@ -32,40 +32,42 @@ The user explicitly instructed: continue building; if PR #1 is not ready, finish
 
 - Repository: `StanLeeSTT/GiGo`.
 - Working branch: `feat/universal-collection-engine`.
-- Latest verified source/build checkpoint before this paired documentation update: `04aeeee672734023471e496dfd41780a2d97f2bc`.
+- Latest verified source/test head: `01fc377a266691a67d40c39eee88bb12f509f0ef`.
 - Main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
-- Feature comparison: 801 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
-- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature; last verified 159 changed files, 21,497 additions, 209 deletions.
-- Main has not been updated by this work. Recent feature implementation is not yet in main. Do not create a duplicate PR.
-- `memory.md` and this handoff are being updated together. Fetch the actual branch HEAD and both docs again before the next task; this checkpoint SHA is not guaranteed to be the current head after the paired docs commit.
+- Feature comparison: 812 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
+- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature; last verified 159 changed files, 21,654 additions, 209 deletions.
+- Main has not been updated by this work. Do not create a duplicate PR.
+- `memory.md` and this handoff are paired. Fetch the actual branch HEAD and both files again before the next task; this checkpoint SHA may be superseded by the paired docs update.
 
-### Latest build: Apify/Decodo external collection safeguards
+### Latest collection safety hardening
 
 - Apify result URLs are accepted only when their origin matches a URL explicitly submitted by the owner. Unrelated provider-returned origins are ignored.
 - Decodo provider-returned result URLs and HTML canonical URLs are validated as public HTTPS before becoming provenance; unsafe values fall back to the submitted URL or null.
-- Apify and Decodo provider JSON responses are read as streams with a hard 2 MiB byte limit before JSON parsing.
-- External provider adapters now receive the collection runner's AbortSignal. Cancellation/deadline can abort an in-flight provider request.
+- Apify and Decodo provider JSON responses are streamed with a hard 2 MiB byte limit before JSON parsing.
+- External provider adapters receive the collection runner's AbortSignal. Cancellation/deadline can abort an in-flight provider request.
 - Public-page actor execution deadline is 90 seconds to accommodate Apify's fixed synchronous-run timeout. The job lease is 120 seconds and is renewed by the existing heartbeat.
-- New `createRobotsPreflightAdapter` in `scripts/collection-batch-worker.mjs` wraps Apify and Decodo. Before a URL is sent to either third party, GiGo checks robots.txt using its DNS-pinned public-HTTPS client. Disallowed URLs are skipped and checkpointed; a robots retrieval/policy failure fails closed. Robots requests are included in counters. A run with blocked URLs is reported partial.
-- Safe HTTP keeps its own DNS-pinned fetch and robots handling.
-- New `tests/collection-robots-preflight.test.mjs` covers blocked URLs not forwarded, all-blocked provider non-execution, and fail-closed robots errors. Apify and Decodo tests cover origin/provenance restrictions, response caps and cancellation signal propagation.
+- Apify/Decodo are wrapped by `createRobotsPreflightAdapter` in `scripts/collection-batch-worker.mjs`. GiGo checks robots.txt with its DNS-pinned public-HTTPS client before forwarding URLs to a third-party provider.
+- **External crawler identity is not guaranteed to match GiGo's own user-agent.** The external preflight therefore requires an explicit `User-agent: *` robots group. Named-agent-only robots files, unsupported wildcard/end-anchor rules, or robots retrieval failures fail closed. The original Safe HTTP adapter retains its own GiGo user-agent policy check.
+- Only URLs within the actor's requested `max_pages` limit are preflighted. Blocked URLs are checkpointed, never sent to the provider, and make the run partial. Robots requests are counted.
+- New tests cover blocked URLs, fail-closed behavior, wildcard group parsing, requested page limits, Apify provenance, provider response caps and cancellation propagation.
 
-### Wrangler dry-run added to CI
+### Wrangler dry-run in CI
 
 - `package.json`: `npm run build` executes `wrangler deploy --dry-run --outdir .wrangler/deploy`; it builds but does not upload/deploy.
 - `.github/workflows/ci.yml`: runs the Wrangler dry-run after TypeScript typecheck.
 - `README.md`: documents the dry-run command.
-- CI confirms the Worker can be bundled with Wrangler 4.166.0. This does **not** validate a remote Cloudflare preview, Worker secrets, live bindings or production.
+- The exact source head passed Wrangler 4.166.0 dry-run; log reported 353.28 KiB / 71.53 KiB gzip estimate, then `--dry-run: exiting now`. Nothing was uploaded.
+- This does not validate remote Cloudflare preview deployment, Worker secrets, live bindings or production.
 
 ### YouTube Data API decision
 
-- The catalogue contains a `youtube_data_api` official-API candidate, but no YouTube adapter/actor or key is active.
-- Current Google quota docs report a separate default `search.list` bucket of 100 calls/day (1 quota per call) and 10,000 units/day for other methods by default. The actual project quota must be checked in Google Cloud; policies may change.
-- Google developer policy generally requires non-authorized API data to be refreshed or deleted within 30 days and requires clear privacy disclosures and a user deletion path.
-- Do not build/enable YouTube lead discovery until enforceable retention/refresh/deletion controls, privacy disclosures and quota accounting exist. No unofficial scraping fallback.
+- The catalogue lists `youtube_data_api` as an official-API candidate, but no YouTube adapter/actor or key is active.
+- Current Google quota docs report a separate default `search.list` bucket of 100 calls/day (1 quota per call) and 10,000 units/day for other methods by default. Check the actual Google Cloud project; allocations/rules may change.
+- Google developer policy generally requires non-authorized API data to be refreshed or deleted within 30 days and requires clear privacy disclosures and a data deletion path.
+- Do not implement/enable YouTube lead discovery until enforceable retention/refresh/deletion controls, privacy disclosures and quota accounting exist. No unofficial scraping fallback.
 - References: https://developers.google.com/youtube/data/determine_quota_cost and https://developers.google.com/youtube/terms/developer-policies.
 
-### Exact changed files in this build
+### Exact files changed in the latest collection hardening/build
 
 - `src/collection/apify.ts`
 - `src/collection/decodo.ts`
@@ -81,42 +83,39 @@ The user explicitly instructed: continue building; if PR #1 is not ready, finish
 - `docs/PRODUCTION_READINESS.md`
 - `memory.md` and this handoff.
 
-### CI verification at source checkpoint 04aeeee
+### CI verification at exact source/test head 01fc377
 
-- Full CI run `46358470309`: success.
-- TypeScript/browser/collection test run `46358470175`: success.
-- Corresponding other branch/PR runs `46358462642` and `46358462653`: success.
-- Full Node suite: **227 passed, 0 failed**.
-- TypeScript typecheck: passed.
-- Wrangler dry-run bundle build: passed; no upload or deployment.
-- SQL bundle parity: passed; 41 canonical migrations 0010–0050.
-- Browser JavaScript syntax and collection tests: passed.
-- Re-run CI against the exact current branch head after this documentation update before any future integration decision.
+- Full CI run `46359009819`: success — TypeScript, Wrangler dry-run, SQL bundle parity and **229 tests passed, 0 failed**.
+- TypeScript/browser/collection run `46359009888`: success.
+- Corresponding earlier checks `46359004885` and `46359004937`: success.
+- SQL bundle parity: 41 canonical migrations 0010–0050.
+- The first two runs for this robots parser failed due to over-escaped line breaks in the source parser/test fixture; both were corrected and the final exact source head is green. Do not hide the earlier failure; use only the latest green checkpoint for readiness claims.
 
-### Cloudflare preview remains unresolved
+### Cloudflare preview — still failed at latest source head
 
-- Latest known Workers Builds preview failure is commit `51eaf8a`, build ID `7141afc9-4747-49f4-bbc7-94326ed6328c`: https://dash.cloudflare.com/b6de1b53e37fcd468e78440b22bbf113/workers/services/view/gigo-api/production/builds/7141afc9-4747-49f4-bbc7-94326ed6328c
-- Earlier preview attempts also failed and produced no preview URL.
-- Cloudflare dashboard logs cannot be retrieved through the connected GitHub integration or public web access. The owner must inspect the dashboard and provide the failure excerpt. Do not guess the root cause or mark the preview resolved based only on Wrangler dry-run.
+- Workers Builds preview for exact source head `01fc377a266691a67d40c39eee88bb12f509f0ef` failed. Build ID `7ae8ad5b-ec99-4596-957b-329ed712a5bc`.
+- Dashboard log: https://dash.cloudflare.com/b6de1b53e37fcd468e78440b22bbf113/workers/services/view/gigo-api/production/builds/7ae8ad5b-ec99-4596-957b-329ed712a5bc
+- No preview URL was produced. The Cloudflare dashboard log is inaccessible through GitHub integration/public web. Ask owner to inspect it and paste the actual error excerpt; do not guess root cause.
+- Wrangler dry-run success does not resolve the Cloudflare preview failure.
 - Do not run `wrangler preview`, `wrangler deploy`, or any remote Cloudflare deployment without explicit authorization.
 
 ### Live state — do not assume
 
 - No live Supabase SQL was run.
 - Migrations 0049 and 0050 remain source-only.
-- Owner previously applied the older one-file bundle through 0048. **Never rerun the updated bundle.** After review and separate explicit approval, apply only standalone migrations 0049 then 0050, once each and in order.
-- No Cloudflare Worker secret, GitHub PAT, GitHub repository variable, provider credential, provider activation or scheduled recovery was configured.
+- Owner previously applied older one-file bundle through 0048. **Never rerun the updated bundle.** After review and separate explicit approval, apply only standalone migrations 0049 then 0050, once each and in order.
+- No Cloudflare Worker secret, GitHub PAT, repository variable, provider credential, provider activation or scheduled recovery was configured.
 - No collection run was created/executed. No external outreach, publishing, commerce or financial action occurred.
 - PR #1 remains open/draft/unmerged; no main update or deployment.
 
 ### Next engineering priorities
 
-1. Continue source-level MVP hardening on the feature branch. Fetch current HEAD and inspect the relevant source before edits.
-2. Ask the owner for the Cloudflare Workers Builds failure excerpt and diagnose the actual error; do not guess.
+1. Continue source-level MVP hardening on feature branch. Fetch current HEAD and inspect relevant source before edits.
+2. Ask owner for the Cloudflare Workers Builds failure excerpt and diagnose the actual error; do not guess.
 3. Build YouTube API retention/refresh/deletion and privacy-policy controls before implementing any YouTube Data API actor.
-4. Add authenticated end-to-end smoke tests only against a safe staging/test Supabase project after the owner authorizes test credentials; never touch production DB from chat.
-5. Evaluate bounded PDF text extraction/OCR as a separate ingestion task and clearly distinguish stored PDFs from searchable extracted text.
-6. Preserve all safeguards: no login/CAPTCHA/access-control/rate-limit bypass; no real outreach; no email sending; no publishing; no external commerce; no money movement.
+4. Add authenticated end-to-end smoke tests only against a safe staging/test Supabase project after owner authorizes test credentials; never touch production DB from chat.
+5. Evaluate bounded PDF text extraction/OCR separately; distinguish stored PDFs from searchable extracted text.
+6. Preserve safeguards: no login/CAPTCHA/access-control/rate-limit bypass; no real outreach; no email sending; no publishing; no external commerce; no money movement.
 7. Keep PR #1 open/draft. Integration and deployment are separate later decisions and require explicit user authorization.
 
 ## Current high-priority known boundaries
