@@ -1772,3 +1772,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - No live SQL, secret/token configuration, provider activation, collection execution, outreach, publishing, financial action, main update or deployment occurred.
 - Migrations 0049 and 0050 remain source-only. User already applied old one-file bundle through 0048. Never rerun the updated bundle; after explicit owner approval apply only standalone 0049 then 0050 once each and in order.
 - User instruction remains: finish building first; do not merge, deploy (including preview), run live SQL or configure secrets without separate authorization.
+
+
+### Final handoff/PR sync — 2026-11-30
+
+- Rewrote `docs/NEXT_SESSION_HANDOFF.md` in commit `68046fcf08f3a59f486bfb631df6970ebe79d44a` to reflect the exact green source/test checkpoint `01fc377a266691a67d40c39eee88bb12f509f0ef`, strict external robots policy, 229 passing tests, latest Cloudflare preview failure, unapplied migrations and next priorities.
+- Refreshed PR #1 body at the same head with the strict robots policy, exact CI results and the latest Cloudflare build failure link. PR remains OPEN/DRAFT/unmerged.
+- The handoff and PR both explicitly state: no merge, no preview/production deploy, no live SQL, no secret configuration, no provider activation or external side effects.
+- Fetch and verify the paired files after this commit. New documentation commits will trigger fresh CI; the last exact source/test head `01fc377...` is green. If a later docs-only head is tested, record its check status separately.
