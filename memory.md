@@ -5,6 +5,7 @@
 **Last updated:** 2026-11-30  
 **Repository:** `StanLeeSTT/GiGo`  
 **Active branch:** `feat/universal-collection-engine`  
+**Current feature branch HEAD (2026-11-30):** `4cee24f593db1d971a459a79ddb1c184fed1c1f3` (Operations audit-log hardening; corrected source is awaiting CI).  
 **Latest verified source/build checkpoint:** `01fc377a266691a67d40c39eee88bb12f509f0ef` (strict wildcard robots preflight, actor page-limit enforcement and fully passing 229-test CI).  
 **Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
 
@@ -1806,3 +1807,14 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Cloudflare Workers Builds preview for that exact head failed; build ID `36c90511-880e-4df6-8d46-bc917959a9e6`. No preview URL. The Cloudflare dashboard log remains inaccessible via GitHub integration; owner log excerpt required.
 - PR #1 body refreshed to show this latest CI and preview state; remains OPEN/DRAFT/unmerged.
 - No main update, merge, deployment, live SQL, secrets, provider activation or external side effects occurred.
+
+
+## Operations audit-log integrity hardening — 2026-11-30
+
+- Finding: the operation_events table was an audit ledger, but migration 0008 allowed authenticated owners to insert rows and handleOperationsResource exposed POST. This permitted client-authored/forged operational history. The Operations Centre UI only reads this resource; no UI workflow depends on owner-authored events.
+- Implementation: authenticated API requests to POST/PATCH operation_events now return READ_ONLY_RESOURCE; GET remains owner-scoped. Migration 0049_operations_mutation_rpc_and_privileges.sql now drops operation_events_owner_insert, recreates the owner SELECT policy, revokes all table privileges from public/anon/authenticated/service_role, then grants authenticated SELECT and service_role SELECT/INSERT only. The trusted Worker can append events; clients cannot forge, update or delete them through granted privileges.
+- Exact files: src/index.ts; supabase/migrations/0049_operations_mutation_rpc_and_privileges.sql; tests/operations-security.test.mjs; supabase/GIGO_ONE_FILE_SETUP.sql; scripts/build-supabase-bundle.mjs; docs/PRODUCTION_READINESS.md.
+- Commit sequence: API first edit 75bd1bec2b3d6767dc9db1e7053fb0ee10f4a1b6; migration f1d2a7ef8ff8e4d3ce1dc522393502204e7db78c; tests f9e9eeeb1a05fc007827e022ac2fdcae744912d3; bundle bf9d3b56341c8afbf4f56e139c3392d57378c582; bundle-script output correction ef18e3b757ff435c7a910940d9ade6f417d61adf; production-readiness docs 7803e1b8549a6665830d4211639340438b026d45; API guard placement correction 4cee24f593db1d971a459a79ddb1c184fed1c1f3.
+- Verification: fetched source verifies the guard is inside handleOperationsResource; the SQL bundle's embedded 0049 block exactly matches the canonical migration; tests cover API rejection, policy removal and role grants. The initial CI on intermediate commit 7803e1b failed typecheck because the first guard edit matched a different handler (TS2367 at src/index.ts:518); corrected in 4cee24f. Corrected-head Actions runs 46361203881 (GiGo checks) and 46361203885 (TypeScript typecheck) were in progress at the time of this update. Do not report the corrected head green until those exact runs finish successfully.
+- Live/deployment state: migration 0049 remains unapplied in Supabase. The API guard is committed code, but direct PostgREST insertion remains possible against the existing database until migration 0049 is deliberately applied. The owner previously applied the old one-file bundle through 0048; never rerun the updated bundle. Apply standalone 0049 then 0050 only after review and explicit authorization. No live SQL, deploy, merge, secret changes, provider activation, collection run, outreach or financial action occurred. PR #1 remains open/draft.
+- Next: verify corrected-head CI. Then request the actual Cloudflare Workers Builds failure excerpt for build 36c90511-880e-4df6-8d46-bc917959a9e6 (do not guess). Continue with YouTube Data API refresh/deletion/retention and privacy controls before any YouTube actor is implemented.
