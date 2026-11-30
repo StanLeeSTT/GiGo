@@ -100,6 +100,11 @@ test("Decodo adapter enforces a hard response byte limit", async () => {
   const adapter = createDecodoAdapter("test-key", async () => new Response(JSON.stringify({
     results: [{ status_code: 200, content: "<html>" + "x".repeat(2 * 1024 * 1024) + "</html>" }]
   }), { status: 200 }));
-  const ctx = context();
-  await assert.rejects(() => adapter.execute({}, { urls: ["https://example.com/page"], max_pages: 1 }, ctx.value), /response exceeded/i);
+  const ctx = {
+    userId: "owner", runId: "run", providerKey: "decodo", signal: new AbortController().signal,
+    deadlineAt: new Date(Date.now() + 30000).toISOString(), checkpoint: {},
+    async reserveProviderUsage() { return { maxCostPerRunUsd: null }; },
+    async reportProgress() {}, async emitItem() {}
+  };
+  await assert.rejects(() => adapter.execute({}, { urls: ["https://example.com/page"], max_pages: 1 }, ctx), /response exceeded/i);
 });
