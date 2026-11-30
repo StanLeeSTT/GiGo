@@ -372,7 +372,8 @@ export function createRobotsPreflightAdapter(adapter, checkPolicy = checkRobotsE
   return {
     ...adapter,
     async execute(actor, input, context) {
-      const urls = Array.isArray(input.urls) ? input.urls : [];
+      const pageLimit = Number.isSafeInteger(input.max_pages) && Number(input.max_pages) >= 1 && Number(input.max_pages) <= 10 ? Number(input.max_pages) : 5;
+      const urls = Array.isArray(input.urls) ? input.urls.slice(0, pageLimit) : [];
       const previousCompleted = Array.isArray(context.checkpoint?.completed_urls)
         ? context.checkpoint.completed_urls.filter(value => typeof value === "string")
         : [];
