@@ -1735,3 +1735,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 3. Add authenticated end-to-end smoke tests against a safe staging/test Supabase project only after the owner authorizes use of test credentials; do not touch production DB from chat.
 4. Evaluate PDF extraction/OCR as a separate bounded ingestion task; do not store/extract unsupported formats while claiming they are searchable.
 5. Keep all external side effects disabled: no real outreach, email sending, social publishing, commerce actions or money movement.
+
+
+### Paired handoff verification update — 2026-11-30
+
+- Updated `docs/NEXT_SESSION_HANDOFF.md` in commit `e8adeafbf2b227a54f37beb304b02ccf70939474` with the complete collection safety/CI checkpoint, Cloudflare preview hold, current source/live state and next build priorities.
+- Fetched and verified that handoff file after the commit; its source checkpoint is `04aeeee672734023471e496dfd41780a2d97f2bc` and its explicit next-task section preserves the user's build-first/no-deployment instruction.
+- At the time of this verification, feature HEAD was `e8adeafbf2b227a54f37beb304b02ccf70939474`; PR #1 was OPEN/DRAFT/unmerged, 159 changed files, 21,575 additions, 209 deletions; main remained `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
+- Four GitHub Actions checks for the docs-updated branch head were queued/in progress at fetch time. The preceding exact code head `04aeeee...` had all four checks green and the full 227/227 test suite. Recheck the exact latest HEAD's checks before any further integration or handoff claim.
+- No deployment, main update, live SQL, secret or provider activation occurred.
