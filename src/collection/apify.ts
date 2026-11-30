@@ -4,6 +4,35 @@ const API_BASE = "https://api.apify.com/v2";
 const MAX_PAGES_PER_RUN = 10;
 const MAX_RESPONSE_ITEMS = 10;
 const MAX_ITEM_CHARS = 30000;
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+async function readBoundedJson(response: Response): Promise<unknown> {
+  const declared = Number(response.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) throw new Error("Apify response exceeded the permitted size.");
+  if (!response.body) throw new Error("Apify returned an empty response.");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error("Apify response exceeded the permitted size.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { throw new Error("Apify returned invalid JSON."); }
+}
 const ALLOWED_ACTOR = "apify~web-scraper";
 
 function publicHttpsUrl(value: string): URL {
@@ -89,7 +118,7 @@ export function createApifyAdapter(config: ApifyAdapterConfig): CollectionAdapte
       if (response.status === 429) throw new Error("Apify rate limit reached; retry after the provider's retry window.");
       if (response.status >= 500) throw new Error("Apify is temporarily unavailable (HTTP " + response.status + ").");
       if (!response.ok) throw new Error("Apify rejected the collection request (HTTP " + response.status + ").");
-      const payload: unknown = await response.json();
+      const payload: unknown = await readBoundedJson(response);
       if (!Array.isArray(payload)) throw new Error("Apify returned an invalid dataset response.");
 
       let items = 0;
