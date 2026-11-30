@@ -28,5 +28,5 @@ test("Printable research report contains provenance, evidence, opportunities and
 test("CSV export protects against spreadsheet formula injection", () => {
   assert.ok(js.includes("function researchCsvCell(value)"));
   assert.ok(js.includes("if(/^[=+@-]/.test(text))text=\"'\"+text"));
-  assert.ok(js.includes('replaceAll('"','""')'));
+  assert.ok(js.includes("replaceAll('\\\"','\\\"\\\"')"));
 });
