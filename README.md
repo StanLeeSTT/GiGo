@@ -119,3 +119,12 @@ No production deployment, third-party sender, or external social collector shoul
 ## Whop and Apify integration status
 
 GiGo's Whop integration is read-only: signed payment, refund and dispute events feed the Analytics sales monitor. Whop retains checkout and all partner settlement. GiGo has no payout, withdrawal, transfer or balance controls. The Apify Web Scraper and Decodo Web Data API adapters are registered only when their GitHub Actions repository secrets are configured; both require an enabled monthly quota policy and a successful provider-specific health check. Register either provider in the Research Collection panel. Apify health verification uses its read-only `GET /v2/users/me` endpoint; Decodo health verification uses one billable `/scrape` request. Neither credential is stored in Supabase or browser code. Apify also requires a provider-enforced `maxTotalChargeUsd` ceiling. Both quota policies default to disabled. See [the integration handover](docs/WHOP_APIFY_INTEGRATION.md) before configuring either service.
+
+
+## Product direction and private Telegram
+
+- [Single-owner always-on operating system and Product Factory blueprint](docs/GIGO_PERSONAL_AUTONOMY_AND_PRODUCT_FACTORY.md)
+- [Private Telegram bot setup and commands](docs/TELEGRAM_BOT_SETUP.md)
+- [Daily briefing and notification architecture](docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md)
+
+GiGo is currently built for one private owner. Its scheduled Worker is event-driven; it does not require an always-open browser or a machine kept awake. The Telegram implementation is feature-branch source only until approved deployment and migration setup.
