@@ -1,4 +1,4 @@
-# GiGo daily briefing, voice calls and personal WhatsApp
+# GiGo daily briefing, Telegram and optional voice channels
 
 **Status:** architecture decision and implementation plan only. No phone number, WhatsApp account, telephony credential, message template, push subscription or external notification provider is configured by this document.
 
@@ -21,6 +21,28 @@
 - Quiet hours, owner pause, delivery deduplication, retry limits and an owner-visible delivery log are required.
 
 ## Delivery channels
+
+## 1. Telegram — first external channel
+
+Telegram is the chosen first messaging channel for the single-owner phase. The official Bot API is free for normal one-to-one bot messaging, subject to platform rate limits. GiGo does not need paid broadcasts, Telegram Stars, payments or a multi-user bot.
+
+The implementation uses:
+- BotFather-created bot token stored only as the Worker secret `TELEGRAM_BOT_TOKEN`;
+- separate `TELEGRAM_WEBHOOK_SECRET` verified from Telegram's `X-Telegram-Bot-Api-Secret-Token` header;
+- one-time 10-minute pairing code, stored only as SHA-256 hash;
+- a single global Telegram connection bound to the owner user ID, Telegram user ID and private chat ID;
+- webhook update receipts to prevent duplicate processing;
+- shared owner-scoped conversation/message storage;
+- durable delivery receipts for daily briefing messages with bounded retries;
+- /help, /status, /briefing, /research, /pause and /resume commands.
+
+The first release supports private text conversation and research-scan queueing. It does not yet expose the website's full tool suite, voice transcription, audio replies or file handling. See `docs/TELEGRAM_BOT_SETUP.md` for the step-by-step setup.
+
+Official references:
+- https://core.telegram.org/bots/api
+- https://core.telegram.org/bots/faq
+- https://core.telegram.org/bots/webhooks
+
 
 ### 1. Web push — first, free-first option
 
@@ -76,10 +98,9 @@ Official documentation:
 
 1. Finish the assistant tool registry/runtime audit and fix misleading capability descriptions.
 2. Verify and improve the existing durable daily briefing schedule and its idempotency.
-3. Add owner-controlled daily briefing settings (timezone, time, channels, quiet hours and pause).
-4. Add Web Push delivery and test on Android.
-5. Add WhatsApp Cloud API text delivery with opt-in, approved template, webhook status and cost visibility.
-6. Add an optional normal telephone call adapter only after the owner chooses a provider and approves the spending limit.
-7. Add spoken briefing playback inside GiGo; do not promise background playback or a real phone call until the relevant provider has passed end-to-end tests.
+3. Complete the owner-only Telegram bot, including shared tool execution, notification preferences and delivery monitoring.
+4. Add Web Push delivery and test on Android as a fallback channel.
+5. Add Telegram voice-note transcription and spoken briefing playback after text reliability is proven.
+6. Add an optional normal telephone call adapter only after the owner chooses a provider and approves the spending limit. WhatsApp remains deferred unless the owner explicitly reconsiders its cost.
 
 No live sending, phone call, secret configuration, push subscription, migration or provider activation is performed by this document.
