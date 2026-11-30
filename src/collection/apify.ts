@@ -113,7 +113,7 @@ export function createApifyAdapter(config: ApifyAdapterConfig): CollectionAdapte
           saveMarkdown: false,
           saveScreenshots: false
         }),
-        signal: AbortSignal.timeout(70000)
+        signal: context.signal
       });
       if (response.status === 429) throw new Error("Apify rate limit reached; retry after the provider's retry window.");
       if (response.status >= 500) throw new Error("Apify is temporarily unavailable (HTTP " + response.status + ").");
