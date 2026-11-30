@@ -2090,4 +2090,4 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Existing metadata owner/run RLS and integrity trigger remain unchanged. Worker still verifies file signature, type, size, SHA-256 and extraction integrity; cleanup uses Storage delete if metadata save fails.
 - Updated tests, bundle generator, consolidated SQL bundle and readiness docs. Migration 0052 is not yet applied live; owner must verify 0051 then apply 0052 exactly once. Do not rerun historical bootstrap SQL.
 - Supabase Storage quota is governed by the existing project's plan/usage. This avoids Cloudflare's card requirement but does not bypass Supabase quotas.
-- CI pending. No live SQL, secrets, upload or deployment action was performed.
+- Initial CI review found outdated assertions still referring to R2 SDK method names; corrected those test expectations in follow-up commit. No live SQL, secrets, upload or deployment action was performed.

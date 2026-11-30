@@ -465,4 +465,4 @@ Then ask it to read the two handoff files before continuing.
 - Updated research document tests, bundle generator, consolidated SQL bundle and production readiness documentation.
 - Migration 0052 is not applied to live Supabase yet. Verify 0051, then apply 0052 once. Do not rerun the historical one-file bundle.
 - Supabase Storage free-tier/project quota limits still apply; no Cloudflare R2 or payment card is needed for this design.
-- CI and runtime upload verification pending. No live SQL, secret change, or deployment occurred.
+- Initial CI review found outdated R2 SDK test assertions; corrected them in a follow-up commit. CI and runtime upload verification pending. No live SQL, secret change, or deployment occurred.

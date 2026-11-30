@@ -14,7 +14,7 @@ test("private research document storage uses Supabase Storage, owner session and
  const end=source.indexOf("async function handleResearchReport",start);
  const handler=source.slice(start,end);
  assert.ok(start>=0&&end>start);
- for(const text of ["gigo-research-private","verifiedUserId(token, env)","research_runs?select=id","file.size>5*1024*1024","text/plain","text/html","text/csv","application/pdf","expectedExtensions","INVALID_FILE_SIGNATURE","crypto.subtle.digest","gigo-research-private.put","gigo-research-private.get"]) assert.ok(handler.includes(text),text);
+ for(const text of ["gigo-research-private","verifiedUserId(token, env)","research_runs?select=id","file.size>5*1024*1024","text/plain","text/html","text/csv","application/pdf","expectedExtensions","INVALID_FILE_SIGNATURE","crypto.subtle.digest","fetchSupabaseResearchObject","fetchSupabaseResearchObject"]) assert.ok(handler.includes(text),text);
  assert.ok(source.includes('url.pathname === "/api/v1/research/documents"'));
 });
 
@@ -41,7 +41,7 @@ test("private document extraction verifies integrity and persists idempotent own
  const end=source.indexOf("async function handleResearchReport",start);
  const handler=source.slice(start,end);
  assert.ok(start>=0&&end>start);
- for(const text of ["verifiedUserId(token, env)","gigo-research-private.get","crypto.subtle.digest","DOCUMENT_INTEGRITY_FAILED","buildResearchDocumentIngestionPlan","research_sources?on_conflict=research_run_id,url","research_document_id,locator_type,locator_value","review_status: \"unreviewed\"","claim_verification"]) assert.ok(handler.includes(text),text);
+ for(const text of ["verifiedUserId(token, env)","fetchSupabaseResearchObject","crypto.subtle.digest","DOCUMENT_INTEGRITY_FAILED","buildResearchDocumentIngestionPlan","research_sources?on_conflict=research_run_id,url","research_document_id,locator_type,locator_value","review_status: \"unreviewed\"","claim_verification"]) assert.ok(handler.includes(text),text);
  assert.ok(source.includes('url.pathname === "/api/v1/research/documents/extract"'));
 });
 
@@ -65,14 +65,14 @@ test("private upload catch path cleans up Supabase Storage objects when metadata
  assert.match(handler,/deleteSupabaseResearchObject/);
 });
 
-test("production remains deployable without an unprovisioned R2 bucket and document routes fail closed",()=>{
+test("production document routes use Supabase Storage without Cloudflare R2",()=>{
  assert.doesNotMatch(wrangler,/\[\[r2_buckets\]\]/);
  const upload=source.slice(source.indexOf("async function handleResearchDocuments"),source.indexOf("async function handleResearchDocumentExtraction"));
  assert.match(upload,/fetchSupabaseResearchObject/);
- assert.match(upload,/fetchSupabaseResearchObject/);
+ assert.match(upload,/deleteSupabaseResearchObject/);
  const extraction=source.slice(source.indexOf("async function handleResearchDocumentExtraction"),source.indexOf("async function handleResearchReport"));
  assert.match(extraction,/fetchSupabaseResearchObject/);
- assert.match(extraction,/fetchSupabaseResearchObject/);
+ assert.doesNotMatch(extraction,/PRIVATE_STORAGE_NOT_CONFIGURED/);
 });
 
 test("Supabase research storage is private, capped and owner-folder isolated",()=>{
