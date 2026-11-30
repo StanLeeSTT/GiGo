@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRobotsPreflightAdapter } from "../scripts/collection-batch-worker.mjs";
+import { createRobotsPreflightAdapter, robotsAllowsExternal } from "../scripts/collection-batch-worker.mjs";
 
 function executionContext() {
   const progress = [];
@@ -73,4 +73,13 @@ test("external provider fails closed when robots preflight cannot be completed",
   const state = executionContext();
   await assert.rejects(() => adapter.execute({}, { urls: ["https://example.com/page"] }, state.value), /robots unavailable/);
   assert.equal(calls, 0);
+});
+
+
+test("external robots preflight requires a wildcard policy and fails closed on unsupported rules", () => {
+  assert.equal(robotsAllowsExternal("User-agent: Googlebot\\nDisallow: /", "https://example.com/page"), false);
+  const wildcard = "User-agent: *\\nDisallow: /private\\nAllow: /private/public";
+  assert.equal(robotsAllowsExternal(wildcard, "https://example.com/public"), true);
+  assert.equal(robotsAllowsExternal(wildcard, "https://example.com/private/data"), false);
+  assert.equal(robotsAllowsExternal("User-agent: *\\nDisallow: /private*", "https://example.com/public"), false);
 });
