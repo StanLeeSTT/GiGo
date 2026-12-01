@@ -363,7 +363,6 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
     const type = /^[a-z0-9][a-z0-9!#_$&^.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/.test(reportedType)
       ? reportedType
       : "application/octet-stream";
-    if (type === "application/pdf") {^_.+-]*$/.test(reportedType) ? reportedType : "application/octet-stream";
     if (type === "application/pdf") {
       const signature = new Uint8Array(await file.slice(0,5).arrayBuffer());
       if (new TextDecoder().decode(signature) !== "%PDF-") return json({ error: { code: "INVALID_FILE_SIGNATURE", message: "The PDF file signature is invalid." } },415,headers);
