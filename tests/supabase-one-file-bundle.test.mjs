@@ -19,7 +19,7 @@ test('one-file Supabase bundle contains canonical migrations 0010-0053 exactly o
   assert.deepEqual(embedded.map((match) => match[1]), expectedFiles);
   for (const match of embedded) {
     const canonical = readFileSync(join(migrationsDir, match[1]), 'utf8');
-    assert.equal(match[2], canonical.replace(/\\r?\\n$/, ""), `bundle content differs from ${match[1]}`);
+    assert.equal(match[2], canonical.replace(/\r?\n$/, ""), `bundle content differs from ${match[1]}`);
   }
 
   assert.match(bundle, /BEGIN;\s*DO \$gigo_preflight\$/);
@@ -43,5 +43,6 @@ test('canonical migration files remain the source of truth', () => {
   assert.ok(readdirSync(migrationsDir).includes('0048_collection_provider_quota_ledger.sql'));
   assert.ok(readdirSync(migrationsDir).includes('0050_external_collection_provider_health.sql'));
   assert.ok(readdirSync(migrationsDir).includes('0051_telegram_owner_connection.sql'));
-  assert.ok(readdirSync(migrationsDir).includes('0053_supabase_private_research_storage.sql'));
+  assert.ok(readdirSync(migrationsDir).includes('0052_supabase_private_research_storage.sql'));
+  assert.ok(readdirSync(migrationsDir).includes('0053_allow_all_research_file_types.sql'));
 });
