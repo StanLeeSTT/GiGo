@@ -379,7 +379,7 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
     const objectKey = ownerId+"/"+runId+"/"+id;
     pendingObjectKey = objectKey;
     const stored = await fetchSupabaseResearchObject(env, token, objectKey, { method: "POST", body: bytes, headers: { "content-type": type, "x-upsert": "false" } });
-    if (!stored.ok) throw new Error("SUPABASE_STORAGE_UPLOAD_FAILED");
+    if (!stored.ok) throw new Error("SUPABASE_STORAGE_UPLOAD_FAILED:" + stored.status);
     const record = {id,user_id:ownerId,research_run_id:runId,object_key:objectKey,original_filename:originalName,content_type:type,byte_size:file.size,content_sha256:hash,ingestion_status:"uploaded"};
     const saved = await fetch(new URL("/rest/v1/research_documents?select=id,research_run_id,original_filename,content_type,byte_size,content_sha256,ingestion_status,created_at",env.SUPABASE_URL!),{method:"POST",headers:{...dbHeaders,prefer:"return=representation"},body:JSON.stringify(record),signal:AbortSignal.timeout(10000)});
     if (!saved.ok) {
@@ -390,9 +390,13 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
     metadataPersisted = true;
     const rows = await saved.json();
     return json({data:Array.isArray(rows)?rows[0]:rows},201,headers);
-  } catch {
+  } catch (error) {
     if (pendingObjectKey && !metadataPersisted) await deleteSupabaseResearchObject(env, token, pendingObjectKey).catch(()=>undefined);
-    return json({ error: { code: "DOCUMENT_STORAGE_FAILED", message: "Could not safely store the private research document. Temporary object cleanup was attempted when metadata was not saved." } },502,headers);
+    const reason = error instanceof Error ? error.message : "";
+    if (reason === "SUPABASE_STORAGE_NOT_CONFIGURED") return json({ error: { code: "SUPABASE_STORAGE_NOT_CONFIGURED", message: "Private file storage is not configured on the live GiGo Worker. The upload was not completed." } },503,headers);
+    const storageStatus = /^SUPABASE_STORAGE_UPLOAD_FAILED:(\d{3})$/.exec(reason);
+    if (storageStatus) return json({ error: { code: "SUPABASE_STORAGE_UPLOAD_FAILED", message: "Supabase Storage rejected the upload (HTTP " + storageStatus[1] + "). Check the private bucket and owner upload permissions." } },502,headers);
+    return json({ error: { code: "DOCUMENT_STORAGE_FAILED", message: "GiGo could not safely store this file. Temporary object cleanup was attempted when metadata was not saved." } },502,headers);
   }
 }
 
