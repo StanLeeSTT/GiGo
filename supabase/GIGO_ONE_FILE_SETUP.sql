@@ -5498,6 +5498,7 @@ set allowed_mime_types = null,
     public = false
 where id = 'gigo-research-private';
 
+
 -- END CANONICAL MIGRATION 0053_allow_all_research_file_types.sql
 -- ============================================================================
 
