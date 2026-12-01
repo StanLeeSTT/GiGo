@@ -19,7 +19,7 @@ test('one-file Supabase bundle contains canonical migrations 0010-0053 exactly o
   assert.deepEqual(embedded.map((match) => match[1]), expectedFiles);
   for (const match of embedded) {
     const canonical = readFileSync(join(migrationsDir, match[1]), 'utf8');
-    assert.equal(match[2], canonical.replace(/\r?\n$/, ""), `bundle content differs from ${match[1]}`);
+    assert.equal(match[2], canonical, `bundle content differs from ${match[1]}`);
   }
 
   assert.match(bundle, /BEGIN;\s*DO \$gigo_preflight\$/);
