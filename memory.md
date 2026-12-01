@@ -2167,3 +2167,10 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Owner confirmed Supabase migration 0053 was applied successfully. Do not rerun migrations 0052 or 0053.
 - Deployment state: GitHub merge is verified; Cloudflare Worker deployment is not yet verified. No manual deployment or secret changes were performed.
 - Next: verify Cloudflare Workers Builds deployed merge commit 20a601dde62f98a9ce51c9f5cb08308f569821d5. Then owner should test a small PDF from Android by uploading, downloading and deleting it. If successful, mark storage live smoke test complete and resume the deferred image-generation side-hustle workflow.
+
+## 2026-12-01 — Main branch CI confirmation
+
+- Verified main HEAD at 718db477bf7d50df72819ac161957208cfd54f4e after PR #5 merge and memory/handoff updates.
+- Main push workflow run 46668619300 completed successfully: npm typecheck, Wrangler dry-run build, SQL bundle parity and full npm test suite all passed.
+- Cloudflare deployment itself remains unverified. The Worker health endpoint is /healthz, but direct external access from this session was unavailable. Do not claim the Worker is deployed until Cloudflare Workers Builds confirms the production build or the owner confirms a successful live health check.
+- Owner's next action after Cloudflare confirms deployment: upload a small non-sensitive PDF from Android to an existing research run, then verify download and delete. Do not rerun migrations 0052 or 0053.
