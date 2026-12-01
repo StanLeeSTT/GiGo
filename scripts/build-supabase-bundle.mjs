@@ -44,7 +44,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const embedded = [...current.matchAll(marker)];
     const names = canonicalNames();
     const exact = embedded.length === names.length && embedded.every((match, index) =>
-      match[1] === names[index] && match[2] === readFileSync(join(migrationsDir, names[index]), "utf8").replace(/\\r?\\n$/, "")
+      match[1] === names[index] && match[2] === readFileSync(join(migrationsDir, names[index]), "utf8").replace(/\r?\n$/, "")
     );
     const wrapper = current.includes("DO $gigo_preflight$") && current.includes("DO $gigo_postflight$") && /COMMIT;\s*$/.test(current);
     if (!exact || !wrapper) {
