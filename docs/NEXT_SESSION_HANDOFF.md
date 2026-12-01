@@ -549,3 +549,28 @@ Then ask it to read the two handoff files before continuing.
 - Main push workflow run 46668619300 completed successfully: npm typecheck, Wrangler dry-run build, SQL bundle parity and full npm test suite all passed.
 - Cloudflare deployment itself remains unverified. The Worker health endpoint is /healthz, but direct external access from this session was unavailable. Do not claim the Worker is deployed until Cloudflare Workers Builds confirms the production build or the owner confirms a successful live health check.
 - Owner's next action after Cloudflare confirms deployment: upload a small non-sensitive PDF from Android to an existing research run, then verify download and delete. Do not rerun migrations 0052 or 0053.
+
+
+## 2026-12-01 — Research document controls repair in progress
+
+The owner reported that private research document upload still fails. Latest main inspection found a frontend event-registration defect: the research brief form handler remained open and swallowed registration of passage, claim, upload, download, delete and extraction handlers until a new brief was submitted. The JavaScript parsed successfully, which explains why the prior syntax-only workflow did not catch it.
+
+A repair is being prepared on fix/research-document-upload-ui:
+- Close the research brief submit handler immediately after saving/reloading the brief.
+- Register all research and document control handlers during page initialization.
+- Explain the precise Android path: Research → select an existing brief → Private research documents → Choose file from device → Downloads/Documents/device storage → Upload to selected research brief.
+- Add selected-brief and file-size guards and selected filename feedback.
+- Return safe actionable Supabase Storage configuration/rejection errors rather than collapsing all failures into a generic storage error.
+- Add regression tests to protect event-handler placement and the documented upload route.
+
+Migrations 0052 and 0053 are owner-confirmed applied; do not rerun. No secrets or SQL changed. No merge or deployment until PR checks are green. Live upload/download/delete remains pending.
+
+
+CI follow-up: PR #6 first run passed typecheck, Wrangler build, SQL bundle parity and browser JavaScript syntax, but one new test assertion was over-escaped and failed. The failure is isolated to the new test's assertion expression; application checks passed. Correct the assertion and rerun CI. Do not merge or deploy until all checks pass.
+
+
+## 2026-12-01 — Research upload repair CI update
+
+The corrected PR #6 code/test head 2b8eb5224071998863bfc5e8cca37559e1201dd1 passed the GiGo checks workflow (run 46707661888): typecheck, Wrangler dry-run build, SQL bundle parity and 264/264 tests. The separate browser/typecheck workflow run 46707662129 was still at dependency installation at last inspection; final status pending.
+
+PR #6 remains draft/open. No merge, deployment, SQL or secret changes. The owner must not rerun migrations 0052/0053. Once code is deployed, verify authenticated upload/download/delete from Android.

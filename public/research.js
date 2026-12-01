@@ -78,7 +78,14 @@ if(exportReportButton) exportReportButton.addEventListener("click",async()=>{
 
 document.querySelector("#research-form").addEventListener("submit",async event=>{
  event.preventDefault();const form=event.currentTarget;const data=formData(form);status.textContent="Saving research brief…";
- try{const result=await api.request("/api/v1/research/runs",{method:"POST",body:JSON.stringify(data)});form.reset();status.textContent="Research brief saved.";await 
+ try{
+  const result=await api.request("/api/v1/research/runs",{method:"POST",body:JSON.stringify(data)});
+  form.reset();status.textContent="Research brief saved.";
+  await loadRuns();
+  if(result?.[0])await selectRun(result[0]);
+ }catch(error){showError(error);}
+});
+
 document.querySelector("#passage-form").addEventListener("submit",async event=>{
  event.preventDefault();if(!selected)return;const form=event.currentTarget;const data=formData(form);status.textContent="Saving exact evidence passage…";
  try{await api.request("/api/v1/research/evidence-passages",{method:"POST",body:JSON.stringify({...data,research_run_id:selected.id})});form.reset();status.textContent="Passage saved as unreviewed evidence.";await loadRelated();}
@@ -105,21 +112,25 @@ document.querySelector("#claim-list").addEventListener("click",async event=>{
  finally{button.disabled=false;}
 });
 
-loadRuns();if(result?.[0])await selectRun(result[0]);}
- catch(error){showError(error);}
-});
 
+
+const researchDocumentInput=document.querySelector("#research-document-file");
+if(researchDocumentInput)researchDocumentInput.addEventListener("change",()=>{
+ const file=researchDocumentInput.files?.[0],selection=document.querySelector("#research-document-selection");
+ if(selection)selection.textContent=file?("Selected: "+file.name+" · "+Math.max(1,Math.ceil(file.size/1024))+" KB"):"No file selected.";
+});
 document.querySelector("#research-document-form").addEventListener("submit",async event=>{
- event.preventDefault();if(!selected)return;
+ event.preventDefault();
+ if(!selected){showError(new Error("First select a research brief under “Your research briefs” above."));return;}
  const form=event.currentTarget,file=form.querySelector('input[type="file"]').files[0];
- if(!file)return;
+ if(!file){showError(new Error("Choose a file from your device before uploading."));return;}
+ if(file.size<1||file.size>5*1024*1024){showError(new Error("Choose a file between 1 byte and 5 MiB."));return;}
  const data=new FormData();data.append("research_run_id",selected.id);data.append("file",file);
- const button=form.querySelector("button");button.disabled=true;status.textContent="Uploading private research document…";
- try{await api.request("/api/v1/research/documents",{method:"POST",body:data});form.reset();status.textContent="Private document uploaded and hashed. Extraction is a separate step.";await loadRelated();}
+ const button=form.querySelector("button");button.disabled=true;status.textContent="Uploading "+file.name+" to the selected research brief…";
+ try{await api.request("/api/v1/research/documents",{method:"POST",body:data});form.reset();const selection=document.querySelector("#research-document-selection");if(selection)selection.textContent="No file selected.";status.textContent="Private document uploaded and hashed. Extraction is a separate step.";await loadRelated();}
  catch(error){showError(error);}
  finally{button.disabled=false;}
 });
-
 
 document.querySelector("#research-document-list").addEventListener("click",async event=>{
  const button=event.target.closest("[data-delete-document]");if(!button)return;
