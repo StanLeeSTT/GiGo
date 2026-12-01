@@ -2191,3 +2191,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 
 
 - PR #6 first CI attempt: typecheck, Wrangler build, SQL bundle parity and browser JavaScript syntax all passed; one new regression assertion failed because its regular-expression assertion was over-escaped. The failure is in the test assertion, not the application code. Replacing it with a direct source-string assertion; rerun CI before merge.
+
+
+## 2026-12-01 — Research upload control repair verification update
+
+- Corrected the over-escaped regression assertion that caused the first PR CI run to fail. The application code had already passed typecheck, Wrangler dry-run build, SQL bundle parity and browser JavaScript syntax validation.
+- Latest code/test commit before this documentation update: 2b8eb5224071998863bfc5e8cca37559e1201dd1.
+- GitHub Actions GiGo checks run 46707661888 passed: typecheck, Wrangler dry-run build, SQL bundle parity and all 264 tests (264 passed, 0 failed).
+- The separate browser/typecheck workflow run 46707662129 was still in progress at the last check, stalled at dependency installation; its final result remains unverified.
+- PR #6 remains open and draft, not merged. No Cloudflare deployment, SQL execution, migration rerun or secret change. Live authenticated upload/download/delete is not yet verified.
+- Next: verify the remaining workflow and current PR head checks. Do not merge or deploy without explicit owner instruction. After deployment, ask owner to follow the Android path recorded above and test one small PDF.
