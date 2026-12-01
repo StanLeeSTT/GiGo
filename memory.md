@@ -2188,3 +2188,6 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Verification is pending PR CI. The live Worker deployment and authenticated upload/download/delete smoke test remain unverified.
 - Exact upload route for the owner: sign in to GiGo → Research → scroll to “Your research briefs” → tap an existing brief to open it → scroll within that selected brief to “Private research documents” → tap “Choose file from your device” → Android picker → Downloads/Documents/device storage → select one file up to 5 MiB → tap “Upload to selected research brief”. The file must be attached to a selected research brief; it is not uploaded from the AI Assistant, GitHub or Supabase dashboard.
 - Next: open a draft PR, wait for CI, fix any failures, then merge only after green checks and owner approval. After deployment, repeat the authenticated PDF upload/download/delete test and capture any safe error code if it still fails.
+
+
+- PR #6 first CI attempt: typecheck, Wrangler build, SQL bundle parity and browser JavaScript syntax all passed; one new regression assertion failed because its regular-expression assertion was over-escaped. The failure is in the test assertion, not the application code. Replacing it with a direct source-string assertion; rerun CI before merge.
