@@ -363,11 +363,6 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
     const type = /^[a-z0-9][a-z0-9!#_$&^.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/.test(reportedType)
       ? reportedType
       : "application/octet-stream";
-    if (type === "application/pdf") {^_.+-]*\/[a-z0-9][a-z0-9!#    const allowedTypes = ["text/plain","text/html","text/csv","application/pdf"];
-    const type = file.type.toLowerCase().split(";")[0].trim();
-    const extension = file.name.toLowerCase().split(".").pop() || "";
-    const expectedExtensions: Record<string,string[]> = { "text/plain":["txt"], "text/html":["html","htm"], "text/csv":["csv"], "application/pdf":["pdf"] };
-    if (!allowedTypes.includes(type) || !expectedExtensions[type]?.includes(extension)) return json({ error: { code: "UNSUPPORTED_FILE_TYPE", message: "File extension and MIME type must match. Only TXT, HTML, CSV and PDF files are accepted." } },415,headers);
     if (type === "application/pdf") {^_.+-]*$/.test(reportedType) ? reportedType : "application/octet-stream";
     if (type === "application/pdf") {
       const signature = new Uint8Array(await file.slice(0,5).arrayBuffer());
