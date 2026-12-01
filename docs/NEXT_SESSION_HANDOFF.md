@@ -564,3 +564,6 @@ A repair is being prepared on fix/research-document-upload-ui:
 - Add regression tests to protect event-handler placement and the documented upload route.
 
 Migrations 0052 and 0053 are owner-confirmed applied; do not rerun. No secrets or SQL changed. No merge or deployment until PR checks are green. Live upload/download/delete remains pending.
+
+
+CI follow-up: PR #6 first run passed typecheck, Wrangler build, SQL bundle parity and browser JavaScript syntax, but one new test assertion was over-escaped and failed. The failure is isolated to the new test's assertion expression; application checks passed. Correct the assertion and rerun CI. Do not merge or deploy until all checks pass.
