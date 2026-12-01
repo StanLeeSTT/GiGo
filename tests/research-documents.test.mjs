@@ -130,6 +130,6 @@ test("research upload reports actionable Supabase Storage failure codes",()=>{
  const start=source.indexOf("async function handleResearchDocuments");
  const end=source.indexOf("async function handleResearchDocumentExtraction",start);
  const handler=source.slice(start,end);
- assert.match(handler,/SUPABASE_STORAGE_UPLOAD_FAILED:\\d\{3\}/);
+ assert.ok(handler.includes("SUPABASE_STORAGE_UPLOAD_FAILED:(\\d{3})"));
  assert.match(handler,/SUPABASE_STORAGE_NOT_CONFIGURED/);
 });
