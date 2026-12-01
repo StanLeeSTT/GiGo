@@ -2201,3 +2201,14 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - The separate browser/typecheck workflow run 46707662129 was still in progress at the last check, stalled at dependency installation; its final result remains unverified.
 - PR #6 remains open and draft, not merged. No Cloudflare deployment, SQL execution, migration rerun or secret change. Live authenticated upload/download/delete is not yet verified.
 - Next: verify the remaining workflow and current PR head checks. Do not merge or deploy without explicit owner instruction. After deployment, ask owner to follow the Android path recorded above and test one small PDF.
+
+
+## 2026-12-01 — Research document controls repair merged
+
+- PR #6, “Fix research document upload controls and Android file selection,” was marked ready and successfully squash-merged into `main`.
+- Merge commit / verified `main` HEAD: `3ba26976f498a17a1587366efc2e88529eda97e8`. GitHub reports PR #6 closed and merged at 2026-12-01 18:02:23 UTC. PR: https://github.com/StanLeeSTT/GiGo/pull/6.
+- The merged change set contains six files: `public/research.js`, `public/research.html`, `src/index.ts`, `tests/research-documents.test.mjs`, `memory.md`, and `docs/NEXT_SESSION_HANDOFF.md`.
+- Verified PR-head CI before merge: GiGo checks run `46707888188` passed, including typecheck, Wrangler dry-run build, SQL bundle parity and full tests (264/264). TypeScript/browser checks run `46707888389` passed. Cloudflare Workers Builds PR preview check also succeeded on PR head `0800739019e0dd78c953919c524c738e7c916e4d`; this is a preview build, not proof of production deployment.
+- Merge commit is present on `main`. At the time of this entry, no post-merge production check run had yet appeared for merge SHA `3ba26976f498a17a1587366efc2e88529eda97e8`. Confirm Cloudflare production build/deployment separately before claiming the fix is live.
+- No migrations or secrets changed. Migrations 0052 and 0053 remain owner-confirmed applied; do not rerun them.
+- Next: verify the Cloudflare Workers Builds production deployment for merge SHA `3ba26976f498a17a1587366efc2e88529eda97e8`; then owner performs authenticated Android upload/download/delete smoke test with a small non-sensitive PDF. Upload path: Research → Your research briefs → select an existing brief → Private research documents → Choose file from your device → Downloads/Documents/device storage → Upload to selected research brief. 5 MiB maximum; extraction supports TXT/HTML/CSV only.
