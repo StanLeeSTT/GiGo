@@ -1,13 +1,13 @@
 -- =============================================================================
 -- GiGo: ONE-FILE PENDING DATABASE SETUP
 -- =============================================================================
--- Scope: embeds canonical migrations 0010 through 0051 in their exact order. This is a historical bootstrap bundle, not an incremental update.
+-- Scope: embeds canonical migrations 0010 through 0053 in their exact order. This is a historical bootstrap bundle, not an incremental update.
 --
 -- IMPORTANT: This bundle is specifically for the existing GiGo Supabase
 -- project. The known baseline migrations 0001 and 0004-0009 are already
 -- applied there. Migrations 0010-0048 have already been applied to the existing owner project. Migration files 0049-0051 are subsequent standalone changes. The application status of 0002/0003 was uncertain when this historical bundle was assembled; it safely re-applies their idempotent trigger/function/index definitions before migrations 0010+.
 --
--- DO NOT RUN THIS FILE AGAIN against the existing GiGo project: its 0010-0048 migrations are already applied, and its preflight intentionally stops when collection tables exist. After reviewing the current database state and obtaining explicit approval, apply only standalone migrations 0049, 0050 and 0051 in order, once each. Do not use this historical bundle as an incremental migration.
+-- DO NOT RUN THIS FILE AGAIN against the existing GiGo project: its 0010-0048 migrations are already applied, and its preflight intentionally stops when collection tables exist. After reviewing the current database state and obtaining explicit approval, apply only standalone migrations 0049 through 0053 in order, once each. Do not use this historical bundle as an incremental migration.
 --
 -- The canonical individual files in supabase/migrations/ are deliberately
 -- retained. Do NOT delete them: they are the source of truth for migration
@@ -5484,6 +5484,21 @@ using (bucket_id='gigo-research-private' and (storage.foldername(name))[1]=(sele
 
 
 -- END CANONICAL MIGRATION 0052_supabase_private_research_storage.sql
+-- ============================================================================
+
+-- ============================================================================
+-- BEGIN CANONICAL MIGRATION 0053_allow_all_research_file_types.sql
+-- ============================================================================
+
+-- Allow any file format in GiGo's private research bucket.
+-- Keep the existing 5 MiB limit and owner-folder isolation policies unchanged.
+update storage.buckets
+set allowed_mime_types = null,
+    file_size_limit = 5242880,
+    public = false
+where id = 'gigo-research-private';
+
+-- END CANONICAL MIGRATION 0053_allow_all_research_file_types.sql
 -- ============================================================================
 
 DO $gigo_postflight$
