@@ -574,3 +574,12 @@ CI follow-up: PR #6 first run passed typecheck, Wrangler build, SQL bundle parit
 The corrected PR #6 code/test head 2b8eb5224071998863bfc5e8cca37559e1201dd1 passed the GiGo checks workflow (run 46707661888): typecheck, Wrangler dry-run build, SQL bundle parity and 264/264 tests. The separate browser/typecheck workflow run 46707662129 was still at dependency installation at last inspection; final status pending.
 
 PR #6 remains draft/open. No merge, deployment, SQL or secret changes. The owner must not rerun migrations 0052/0053. Once code is deployed, verify authenticated upload/download/delete from Android.
+
+
+## 2026-12-01 — PR #6 merged; production smoke test pending
+
+- PR #6 (research document controls and Android file selection) was successfully squash-merged to `main`. Merge commit: `3ba26976f498a17a1587366efc2e88529eda97e8`. GitHub confirms PR closed/merged: https://github.com/StanLeeSTT/GiGo/pull/6.
+- Pre-merge CI on PR head `0800739019e0dd78c953919c524c738e7c916e4d` passed: GiGo checks run `46707888188` (264/264 tests, typecheck, Wrangler build, SQL bundle parity) and TypeScript/browser workflow run `46707888389`. Cloudflare PR preview build also succeeded, but preview success is not production deployment confirmation.
+- Verified `main` points to merge commit `3ba26976f498a17a1587366efc2e88529eda97e8`. No post-merge production deployment check was visible at verification time.
+- Migrations 0052 and 0053 are owner-confirmed applied. Do not rerun. No secrets changed.
+- Next: verify Cloudflare Workers Builds production deployment for the merge SHA. Then owner should test a small non-sensitive PDF: Research → Your research briefs → select an existing brief → Private research documents → Choose file from your device → Downloads/Documents/device storage → Upload to selected research brief. Confirm upload, download and delete. Maximum 5 MiB; automatic extraction remains TXT/HTML/CSV only.
