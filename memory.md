@@ -2174,3 +2174,17 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Main push workflow run 46668619300 completed successfully: npm typecheck, Wrangler dry-run build, SQL bundle parity and full npm test suite all passed.
 - Cloudflare deployment itself remains unverified. The Worker health endpoint is /healthz, but direct external access from this session was unavailable. Do not claim the Worker is deployed until Cloudflare Workers Builds confirms the production build or the owner confirms a successful live health check.
 - Owner's next action after Cloudflare confirms deployment: upload a small non-sensitive PDF from Android to an existing research run, then verify download and delete. Do not rerun migrations 0052 or 0053.
+
+
+## 2026-12-01 — Repair research page document controls
+
+- Owner reported that research document upload still failed and asked for the buttons to be checked and the exact upload location to be clarified.
+- Verified latest main at 18417592cfff99c8042f6d38c892332b4eedb9bf. Inspection found a frontend event-wiring defect in public/research.js: the research-brief submit handler was left open after an await, and the code that completed it was misplaced after the passage/claim handlers. This caused the passage, claim, upload, download, delete and extraction listeners to be registered only after submitting a new research brief, instead of at page load. The JS remained syntactically valid, so the existing syntax check did not catch this behavior.
+- On branch fix/research-document-upload-ui, repaired the research-brief submit handler and restored page-load registration of all subsequent controls. Added an explicit Android file-picker path and selected-brief instruction; the upload button now identifies the selected brief, validates the 5 MiB limit client-side, and reports a clear message if no research brief or file is selected.
+- Improved upload failure diagnostics: the API now distinguishes missing live Supabase Storage configuration from an upstream Supabase Storage rejection and exposes the safe HTTP status code, while retaining cleanup of unregistered objects.
+- Added regression tests asserting handler placement, the upload destination instructions, all document controls and actionable Storage errors.
+- Changed files: public/research.js, public/research.html, src/index.ts, tests/research-documents.test.mjs, memory.md, docs/NEXT_SESSION_HANDOFF.md.
+- No migration rerun, SQL execution, secret access/change, merge or deployment performed. Migrations 0052 and 0053 remain owner-confirmed applied; do not rerun them.
+- Verification is pending PR CI. The live Worker deployment and authenticated upload/download/delete smoke test remain unverified.
+- Exact upload route for the owner: sign in to GiGo → Research → scroll to “Your research briefs” → tap an existing brief to open it → scroll within that selected brief to “Private research documents” → tap “Choose file from your device” → Android picker → Downloads/Documents/device storage → select one file up to 5 MiB → tap “Upload to selected research brief”. The file must be attached to a selected research brief; it is not uploaded from the AI Assistant, GitHub or Supabase dashboard.
+- Next: open a draft PR, wait for CI, fix any failures, then merge only after green checks and owner approval. After deployment, repeat the authenticated PDF upload/download/delete test and capture any safe error code if it still fails.
