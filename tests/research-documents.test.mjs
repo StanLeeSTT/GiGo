@@ -104,3 +104,32 @@ test("private research upload accepts arbitrary file extensions and MIME types",
  assert.match(page,/accept="\*\/\*"/);
  assert.match(anyFileMigration,/allowed_mime_types = null/);
 });
+
+
+test("research page registers every research and document control at page load",()=>{
+ const researchFormStart=client.indexOf('document.querySelector("#research-form").addEventListener("submit"');
+ const passageFormStart=client.indexOf('document.querySelector("#passage-form").addEventListener("submit"');
+ assert.ok(researchFormStart>=0&&passageFormStart>researchFormStart);
+ const researchFormHandler=client.slice(researchFormStart,passageFormStart);
+ assert.match(researchFormHandler,/await loadRuns\(\)/);
+ assert.match(researchFormHandler,/if\(result\?\.\[0\]\)await selectRun\(result\[0\]\)/);
+ assert.doesNotMatch(researchFormHandler,/research-document-form|research-document-list/);
+ assert.match(client,/document\.querySelector\("#research-document-form"\)\.addEventListener\("submit"/);
+ assert.match(client,/data-download-document/);
+ assert.match(client,/data-delete-document/);
+ assert.match(client,/data-extract-document/);
+});
+test("research upload UI explains selected-brief destination and Android file-picker path",()=>{
+ assert.match(page,/First select a saved research brief/);
+ assert.match(page,/Downloads, Documents, or your device storage/);
+ assert.match(page,/id="research-document-file" type="file" name="file" accept="\*\/\*"/);
+ assert.match(client,/First select a research brief under/);
+ assert.match(client,/5 MiB/);
+});
+test("research upload reports actionable Supabase Storage failure codes",()=>{
+ const start=source.indexOf("async function handleResearchDocuments");
+ const end=source.indexOf("async function handleResearchDocumentExtraction",start);
+ const handler=source.slice(start,end);
+ assert.match(handler,/SUPABASE_STORAGE_UPLOAD_FAILED:\\d\{3\}/);
+ assert.match(handler,/SUPABASE_STORAGE_NOT_CONFIGURED/);
+});
