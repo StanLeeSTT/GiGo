@@ -534,3 +534,11 @@ Then ask it to read the two handoff files before continuing.
 - Migration 0053 was applied by the owner in Supabase on 2026-12-01. Do not rerun 0052 or 0053. Storage remains private, owner-folder isolated and capped at 5 MiB. Arbitrary file types can be uploaded/stored/downloaded; automatic extraction remains TXT/HTML/CSV only.
 - PR #5 remains open and unmerged at this checkpoint. Cloudflare deployment is not yet verified. No secrets changed and no manual deployment was performed.
 - Next: merge PR #5 now that latest code CI is green; then verify main contains the merge commit and confirm Cloudflare Workers Builds deployed it. Ask owner to test one small PDF upload/download/delete from Android. If successful, complete the live storage smoke test and then resume the previously deferred image-generation side-hustle workflow.
+
+## 2026-12-01 — PR #5 merged to main
+
+- PR #5 (Allow arbitrary private research file uploads) was successfully merged into main. Merge commit: 20a601dde62f98a9ce51c9f5cb08308f569821d5. GitHub confirms PR state closed/merged; main memory and handoff contain the final verification entry.
+- Final code CI was green on source head 0ba9e000062368f38328879f4187ea9efc8615d9 before two documentation-only commits. TypeScript workflow run 46668332641 passed typecheck, browser JavaScript syntax and collection engine tests. GiGo checks run 46668332476 passed typecheck, Wrangler dry-run build, SQL bundle parity and all 261 tests. The two later commits changed only memory.md and docs/NEXT_SESSION_HANDOFF.md.
+- Owner confirmed Supabase migration 0053 was applied successfully. Do not rerun migrations 0052 or 0053.
+- Deployment state: GitHub merge is verified; Cloudflare Worker deployment is not yet verified. No manual deployment or secret changes were performed.
+- Next: verify Cloudflare Workers Builds deployed merge commit 20a601dde62f98a9ce51c9f5cb08308f569821d5. Then owner should test a small PDF from Android by uploading, downloading and deleting it. If successful, mark storage live smoke test complete and resume the deferred image-generation side-hustle workflow.
