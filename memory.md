@@ -1,17 +1,19 @@
 # GiGo Project Memory
 
-> **Living project handover.** Update this file in the same GitHub task/commit sequence whenever work is added, changed, tested, reverted, or its status changes. Record what changed, why, exact paths, commit(s), CI outcome, deployment state, remaining risks, and next task. Preserve all historical entries below.
+> **Living project handover.** Update this file after every meaningful repository task. Record exact paths, commits, verification, live/unapplied/deployment state and next task. Never rely on conversation history alone.
 
 **Last updated:** 2026-12-04  
 **Repository:** `StanLeeSTT/GiGo`  
-**Main branch HEAD (verified before this task):** `73dc8813244cca947d74d21a0822a4eb03f3ef65`.  
-**Current work branch:** `fix/research-upload-feedback-timeout` (created from the verified main HEAD).  
-**Open documentation PR:** #7, `chore/dec-2026-project-audit`, draft and unmerged; do not merge it as part of this upload repair.  
-**Latest main CI:** run `46710194100` passed typecheck, Wrangler dry-run, SQL bundle parity and 264/264 tests. This does not prove a live production deployment or authenticated Supabase upload.  
-**Current task:** repair the Android research upload experience with local status feedback, a bounded browser wait, and a follow-up document-list check after interrupted responses. Implementation commits are recorded in the 2026-12-04 entry below; PR CI and live deployment are pending.
+**Default branch:** `main`  
+**Verified main HEAD at audit:** `73dc8813244cca947d74d21a0822a4eb03f3ef65`  
+**Merged PRs:** #1 (main platform/collection/Whop work) and #6 (research document upload controls). No open PRs were returned by the GitHub API at audit time.  
+**Latest inspected main CI:** run `46710194100` passed typecheck, Wrangler dry-run build, SQL bundle parity and 264/264 tests.  
+**Database:** owner confirmed migrations `0052` and `0053` applied; owner previously reported `0049`–`0051` applied. This is owner-reported, not independently introspected. Never rerun `0052` or `0053`.  
+**Deployment:** Cloudflare production deployment and live authenticated upload/download/delete remain unverified.  
+**Current research file behavior:** private arbitrary-format upload, 5 MiB cap; automatic extraction supports TXT/HTML/CSV only. PDF/binary extraction and OCR remain unimplemented.  
+**Current next task:** verify exact Cloudflare production deployment, then owner smoke test Android upload/download/delete. After that, resume image-generation side-hustle workflow.
 
 ---
-
 
 ## 1. Product purpose and operating rules
 
@@ -2216,17 +2218,47 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Next: verify the Cloudflare Workers Builds production deployment for merge SHA `3ba26976f498a17a1587366efc2e88529eda97e8`; then owner performs authenticated Android upload/download/delete smoke test with a small non-sensitive PDF. Upload path: Research → Your research briefs → select an existing brief → Private research documents → Choose file from your device → Downloads/Documents/device storage → Upload to selected research brief. 5 MiB maximum; extraction supports TXT/HTML/CSV only.
 
 
-## 2026-12-04 — Android research upload feedback and timeout repair (verification pending)
+## 2026-12-04 — Full project-state and code-readiness audit
 
-- Owner reported that selecting `gigo-upload-test.txt` and tapping Upload left the button visually active/dimmed but showed no clear confirmation; the page still displayed “No private documents uploaded yet.”
-- Verified main HEAD before editing: `73dc8813244cca947d74d21a0822a4eb03f3ef65`. Checked the existing full `memory.md` and the upload route/client code before changes.
-- Confirmed the client disabled the upload button while awaiting the API but had no browser-side request timeout. Progress/errors were written only to the page-level `#research-status`, far from the upload control on a long mobile page. The Worker-side Supabase Storage request already has a 20-second timeout and database requests have 10-second timeouts; live Worker/Storage response could not be verified from this session.
-- Updated `public/research.html`: added an accessible, local `#research-document-status` live region directly below the upload button.
-- Updated `public/research.js`: added a reusable `loadResearchDocuments()` list refresh; set a 60-second browser-side abort limit; show upload progress/results beside the control; on interrupted/failed responses, refresh the private document list and reconcile by filename and byte size before saying the upload failed. The UI now distinguishes confirmed save, a listed file after response interruption, a confirmed failure, and an inability to verify.
-- Updated `tests/research-documents.test.mjs`: added regression assertions for local accessible feedback, the 60-second timeout, and post-timeout reconciliation.
-- Implementation commits: `d293b5bd989e7b3694bd2c3d45caab8dfca9de6b` (client logic), `15ce167cbdbc36791844944fa61642357a0d1678` (HTML status region), `7cad42f7a7685d3a1117d5846fac2a0e5f544b15` (regression test).
-- No migration, database change, secret access/change, external contact, or production deployment performed. Migrations 0052 and 0053 remain owner-confirmed applied; do not rerun.
-- PR #8 opened as a draft: https://github.com/StanLeeSTT/GiGo/pull/8, head `de36fbd3bb1d72d7583c67822cd75afc8a33cce2`, base main `73dc8813244cca947d74d21a0822a4eb03f3ef65`. It is unmerged and not deployed.
-- GitHub Actions runs started for PR head: GiGo checks `47404850723` and TypeScript typecheck `47404850842`; both were in progress at the latest check. Do not claim CI passed until final conclusions are read for the current PR head.
-- Wrangler dry-run is not production deployment proof. The live authenticated Android upload/download/delete test remains outstanding; if the server response is lost after storage succeeds, the new UI will attempt to detect the saved document before asking the owner to retry.
-- Next: wait for both checks, fix any failures, update this memory entry with the final verification state, and only then consider merging/deploying after owner approval.
+- Re-read prior GiGo context and inspected repository metadata, branches, PRs, current main commits, source files, migration list, main CI jobs and test logs.
+- Current verified main HEAD: `73dc8813244cca947d74d21a0822a4eb03f3ef65`. PR #1 and PR #6 are merged. GitHub returned no open PRs. Do not treat old divergent feature branches as pending PR work or merge them wholesale.
+- Latest inspected main CI run: `46710194100`, completed successfully. Steps passed: TypeScript typecheck, Wrangler dry-run build, migration bundle parity, full test suite. Test summary: 264 passed, 0 failed.
+- Research upload control regression was fixed in PR #6: event listeners for document upload/download/delete/extraction now register at page initialization. Tests cover event placement and safe Storage error reporting.
+- Owner confirmed migrations `0052` and `0053` were applied. Owner previously reported `0049`–`0051` applied. No direct Supabase introspection occurred in this audit; do not rerun `0052` or `0053`.
+- Migration inventory on main ends at `0053_allow_all_research_file_types.sql`; SQL bundle parity test covers canonical migrations `0010`–`0053`.
+- Confirmed extraction boundary in `src/research/extract.ts` and `src/research/ingest.ts`: TXT, HTML and CSV are extractable; PDF and binary formats fail closed. Arbitrary upload means private storage/download, not universal parsing. PDF text extraction/OCR remains a known gap.
+- Main CI's Wrangler command is `wrangler deploy --dry-run`; it does not deploy. Production Worker deployment, live Supabase state and authenticated end-to-end upload/download/delete remain unverified.
+- Documentation correction branch: `chore/dec-2026-project-audit`. Files updated: `README.md`, `docs/PRODUCTION_READINESS.md`, `docs/NEXT_SESSION_HANDOFF.md`, and this `memory.md`. CI must be checked after these documentation commits.
+- Next: verify Cloudflare Workers Builds production deployment for main HEAD `73dc8813`. Then owner tests a harmless small file through Research → Your research briefs → select an existing brief → Private research documents → Choose file from your device → Downloads/Documents/device storage → Upload to selected research brief; verify upload, download and delete. Do not rerun migrations `0052` or `0053`. Once live storage is verified, resume the deferred image-generation side-hustle workflow. PDF text extraction/OCR should be scoped as a separate bounded engineering task.
+
+
+## Documentation audit commit ledger — 2026-12-04
+
+- `README.md`: migration bundle and existing-project status corrected — commit `346a568db86c476b71e2a4a7d7616e4a1a0929a2`.
+- `docs/PRODUCTION_READINESS.md`: main/PR/CI state, migration 0052/0053 and PDF extraction boundary corrected — commit `c77d35735e2fca92e02d46433f3a75eaacd36623`.
+- `docs/NEXT_SESSION_HANDOFF.md`: stale PR #1/draft and branch instructions replaced; current next steps recorded — commits `a60408175cbbcafd1cd4991779a5d95c22f6811f` and `5c5b5374187ded7c94135b6bf558a8b180ad5dd0`.
+- `memory.md`: full prior project history preserved; current summary and audit entry recorded — commits `0585ebd9e5c170df21fc19f765af819526b31e05` and `be0d12a9941ea9d7a892e547aadceabba53a15dd`. A follow-up memory commit records this ledger.
+- These changes are documentation-only. No application source, migrations, secrets, live database or deployment were changed. The audit branch is six commits ahead of main and has no code changes. No CI checks were triggered for the documentation-only branch at time of writing; the previously inspected main CI remains the only verified build/test result.
+
+
+## PR #7 — Documentation reconciliation (2026-12-04)
+
+- Opened draft PR #7: https://github.com/StanLeeSTT/GiGo/pull/7, base `main`, head `chore/dec-2026-project-audit`.
+- Head before this memory update: `c8e4881c657d8025d9e692fc168a5b615eb30579`; seven commits, four documentation files changed. PR is mergeable and remains draft.
+- PR CI runs `47402933087` (GiGo checks) and `47402933120` (TypeScript typecheck) were in progress when last inspected. Do not call PR #7 verified until both finish successfully on its final head.
+- PR #7 contains documentation only; no application code or migrations. Do not merge automatically. Review final CI and merge only when the owner is ready.
+
+
+## 2026-12-04 — Android research upload feedback and timeout repair (PR #8)
+
+- Owner reported selecting `gigo-upload-test.txt` and tapping Upload left the button visually active/dimmed with no clear confirmation; the page still displayed “No private documents uploaded yet.”
+- Verified starting main HEAD before this task: `73dc8813244cca947d74d21a0822a4eb03f3ef65`. Inspected current upload form/client/API path and the full existing `memory.md` before editing.
+- Confirmed the client disabled the upload button while awaiting the API but had no browser-side request timeout; progress/errors were written only to the page-level `#research-status`, far from the upload control on a long mobile page. Worker-side Supabase Storage request has a 20-second timeout and database requests have 10-second timeouts; live Worker/Storage response was not verified.
+- Updated `public/research.html`: added accessible local `#research-document-status` live region directly below upload button.
+- Updated `public/research.js`: reusable `loadResearchDocuments()` refresh; 60-second browser-side abort limit; progress/results beside control; on interrupted/failed responses refresh private document list and reconcile by filename and byte size before reporting failure.
+- Updated `tests/research-documents.test.mjs`: regression assertions for local accessible feedback, 60-second timeout and post-timeout reconciliation.
+- Implementation commits: `d293b5bd989e7b3694bd2c3d45caab8dfca9de6b` (client), `15ce167cbdbc36791844944fa61642357a0d1678` (HTML), `7cad42f7a7685d3a1117d5846fac2a0e5f544b15` (tests), `964643b4f2cc64a988c64c7189ff7adf29ed4ba6` (memory/PR status).
+- PR #8: https://github.com/StanLeeSTT/GiGo/pull/8. Current PR head before conflict reconciliation: `964643b4f2cc64a988c64c7189ff7adf29ed4ba6`. CI runs `47404930837` (GiGo checks) and `47404930870` (TypeScript typecheck) both completed successfully on that head.
+- PR #7 was merged first as squash commit `bacf23546323cbbd3c14267b28397fb768ee657c`; PR #8 then became non-mergeable because both PRs edited this memory file. This branch memory has been reconciled to the new main memory, preserving PR #7 documentation/audit entries and appending this repair record. Recheck PR #8 mergeability and rerun CI for the new head before merge.
+- No migrations, database changes, secret changes, external contact, or production deployment. Migrations 0052 and 0053 remain owner-confirmed applied; do not rerun. Wrangler dry-run is not proof of live production deployment.
+- Next: verify PR #8 new head checks; merge only if clean; verify Cloudflare Workers Builds production deployment for the merge commit; then ask owner to retry TXT upload and verify upload/download/delete. PDF extraction/OCR and deferred image-generation workflow remain separate future tasks.
