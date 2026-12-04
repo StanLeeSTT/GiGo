@@ -2230,3 +2230,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Main CI's Wrangler command is `wrangler deploy --dry-run`; it does not deploy. Production Worker deployment, live Supabase state and authenticated end-to-end upload/download/delete remain unverified.
 - Documentation correction branch: `chore/dec-2026-project-audit`. Files updated: `README.md`, `docs/PRODUCTION_READINESS.md`, `docs/NEXT_SESSION_HANDOFF.md`, and this `memory.md`. CI must be checked after these documentation commits.
 - Next: verify Cloudflare Workers Builds production deployment for main HEAD `73dc8813`. Then owner tests a harmless small file through Research → Your research briefs → select an existing brief → Private research documents → Choose file from your device → Downloads/Documents/device storage → Upload to selected research brief; verify upload, download and delete. Do not rerun migrations `0052` or `0053`. Once live storage is verified, resume the deferred image-generation side-hustle workflow. PDF text extraction/OCR should be scoped as a separate bounded engineering task.
+
+
+## Documentation audit commit ledger — 2026-12-04
+
+- `README.md`: migration bundle and existing-project status corrected — commit `346a568db86c476b71e2a4a7d7616e4a1a0929a2`.
+- `docs/PRODUCTION_READINESS.md`: main/PR/CI state, migration 0052/0053 and PDF extraction boundary corrected — commit `c77d35735e2fca92e02d46433f3a75eaacd36623`.
+- `docs/NEXT_SESSION_HANDOFF.md`: stale PR #1/draft and branch instructions replaced; current next steps recorded — commits `a60408175cbbcafd1cd4991779a5d95c22f6811f` and `5c5b5374187ded7c94135b6bf558a8b180ad5dd0`.
+- `memory.md`: full prior project history preserved; current summary and audit entry recorded — commits `0585ebd9e5c170df21fc19f765af819526b31e05` and `be0d12a9941ea9d7a892e547aadceabba53a15dd`. A follow-up memory commit records this ledger.
+- These changes are documentation-only. No application source, migrations, secrets, live database or deployment were changed. The audit branch is six commits ahead of main and has no code changes. No CI checks were triggered for the documentation-only branch at time of writing; the previously inspected main CI remains the only verified build/test result.
