@@ -1,18 +1,45 @@
 # GiGo — Next ChatGPT Session Handoff
 
-> Read this file and `memory.md` before doing any work. Then inspect the live GitHub branch and relevant source files. This document is a checkpoint, not a substitute for verification.
+> Read this file and `memory.md` before doing any work. Always inspect the actual repository HEAD, branch state, CI and relevant source before editing.
 
-**Repository:** https://github.com/StanLeeSTT/GiGo
-**Branch:** `feat/universal-collection-engine`
-**Branch URL:** https://github.com/StanLeeSTT/GiGo/tree/feat/universal-collection-engine
-**Latest checkpoint (2026-11-29):**
-- Last verified code/test checkpoint before this paired update: `2f11c06e4ed3a7930a16ef110d8f1ca97e353a87` (Apify/Decodo onboarding, credential verification and migration 0050).
-- `memory.md` and this handoff are updated together in one documentation commit; fetch current HEAD before acting.
+**Repository:** https://github.com/StanLeeSTT/GiGo  
+**Default branch:** `main`  
+**Verified main HEAD at 2026-12-04 audit:** `73dc8813244cca947d74d21a0822a4eb03f3ef65`  
+**Merged PRs:** #1 and #6. GitHub returned no open PRs at audit time.  
+**Audit branch:** `chore/dec-2026-project-audit` (documentation reconciliation only; CI pending until pushed).  
+**Latest inspected main CI:** run `46710194100` passed typecheck, Wrangler dry-run build, SQL bundle parity and 264/264 tests.  
+**Migrations:** owner-confirmed `0052` and `0053` are applied; owner previously reported `0049`–`0051` applied. Do not rerun `0052`, `0053`, or the historical one-file bundle. No live DB introspection was performed in this audit.  
+**Deployment:** Cloudflare production deployment is not independently verified. Wrangler dry-run/CI success is not deployment proof.  
+**Current user-visible gap:** arbitrary research file types can be stored privately (5 MiB cap), but automatic extraction is only TXT/HTML/CSV. PDF/binary text extraction and OCR are not implemented.
 
-**Latest paired documentation checkpoint:** `791d475c256658ab11d5ec4eca0300c15bdb605a` — all four GitHub Actions checks passed. Cloudflare Workers Builds preview for this exact head failed (build `36c90511-880e-4df6-8d46-bc917959a9e6`); owner log excerpt is required.  
-**Last verified source/test checkpoint (2026-11-30):** `5d3d9436968681435cd5585c93d4467381a6ac01` — both GitHub Actions workflows passed; 230/230 tests. Subsequent commits are documentation-only; fetch the actual branch HEAD before the next edit.  
+## Current verified checkpoint
 
-**Important:** Fetch current branch HEAD before editing. These SHAs are last-known checkpoint references, not a guarantee that no newer commits exist.
+- Main HEAD: `73dc8813244cca947d74d21a0822a4eb03f3ef65`, commit message: `docs(handoff): record research upload repair merge`.
+- PR #6 merged upload-control repair: `3ba26976f498a17a1587366efc2e88529eda97e8`. The frontend event-wiring defect in `public/research.js` was repaired; upload/download/delete/extract listeners are registered during page initialization.
+- Main CI run `46710194100`: success. Tests: 264 passed, 0 failed. Wrangler command is a dry run only.
+- PR #1 was also merged (2026-11-30); its feature branch should not be treated as the current working branch merely because it contains a large historical diff.
+- Several old feature branches remain and have diverged from main. Do not merge them wholesale or cherry-pick their full histories. Compare individual commits/files and recover only changes proven absent from main.
+- The previous `memory.md` header and this handoff contained stale PR #1/draft and branch instructions; this audit corrects the current checkpoint.
+- No production Worker deployment, authenticated upload/download/delete smoke test, or live database introspection is proven by the GitHub CI result.
+
+## Immediate next step
+
+1. Verify that Cloudflare Workers Builds deployed the exact main commit `73dc8813244cca947d74d21a0822a4eb03f3ef65` to production. Do not infer this from GitHub CI.
+2. Once deployed, owner performs one harmless authenticated Android smoke test: Research → Your research briefs → select an existing brief → Private research documents → Choose file from your device → Downloads/Documents/device storage → Upload to selected research brief. Test upload, download and delete with a small non-sensitive file (maximum 5 MiB). Do not rerun migrations `0052` or `0053`.
+3. After storage is verified live, proceed to the next planned product task: design and build the image-generation side-hustle workflow requested by the owner. Keep generation, commercial-use/licensing checks, saved assets, product packaging and publishing approval as separate stages.
+4. PDF text extraction/OCR is a distinct engineering gap. Do not claim that arbitrary upload support means PDFs are searchable. Design a bounded, zero-budget extraction path and test it separately before enabling it.
+
+## Safety and operating constraints
+
+- Zero-budget-first; no paid APIs or card-required dependencies without explicit owner approval.
+- Private, single-owner, owner-scoped records and RLS.
+- Never expose credentials or ask the owner to paste secrets into chat.
+- No bypassing login, CAPTCHA, access controls, robots rules, platform rate limits or terms.
+- No real outreach, publishing, purchases, payments, payouts, transfers or money movement. Financial actions are permanently denied.
+- External side effects require explicit approval. Keep outreach disabled.
+- Keep Whop read-only for sales/refund/dispute monitoring; no checkout, payouts, withdrawals or transfers.
+- Apify/Decodo providers stay disabled until credential health, quota policies and provider permissions are verified.
+- Always update `memory.md` after meaningful repository work, with exact paths, commits, verification, deployment/live state and next task.
 
 ## User's immediate goal
 
@@ -27,20 +54,23 @@ The user is working from a Free ChatGPT account and regularly hits context-windo
 3. `README.md` — setup, current implementation boundaries and user-facing instructions.
 4. Then inspect actual source/tests/migrations for the task at hand. Never assume documentation alone proves runtime state.
 
-## Exact next task — finish build first; no integration or deployment
+## Current verified branch state — 2026-12-04 audit
 
-The user explicitly instructed: continue building; if PR #1 is not ready, finish the build first and wait before deployment. **Do not merge PR #1, push to main, deploy a Worker preview, or deploy production.** Keep PR #1 open and draft until the user explicitly says the build is ready.
+- `main` is the default branch and current verified HEAD is `73dc8813244cca947d74d21a0822a4eb03f3ef65`.
+- PR #1 and PR #6 are merged. GitHub returned no open PRs at audit time.
+- Latest inspected main CI run `46710194100` succeeded: TypeScript typecheck, Wrangler dry-run build, SQL bundle parity and 264/264 tests.
+- The historical `feat/universal-collection-engine` branch was merged through PR #1; do not treat its current branch ref as an unmerged work queue. Several old feature branches are now diverged from main; do not merge them wholesale.
+- Migrations 0052 and 0053 are owner-confirmed applied. Migrations 0049–0051 were previously owner-reported as applied. No direct Supabase introspection was performed in this audit. Never rerun 0052, 0053 or the one-file historical bundle.
+- Main's Wrangler build is a dry run only. Production Worker deployment and live authenticated document operations remain unverified.
+- The PR #6 upload-control repair is merged. File upload accepts arbitrary formats into private storage (5 MiB maximum); extraction remains TXT/HTML/CSV only. PDF/binary extraction and OCR are not implemented.
 
-### Verified branch state (2026-11-30)
+## Current next task
 
-- Repository: `StanLeeSTT/GiGo`.
-- Working branch: `feat/universal-collection-engine`.
-- Latest verified source/test head: `01fc377a266691a67d40c39eee88bb12f509f0ef`.
-- Main HEAD: `01fd34d5bd76c94f3d77cb5437806c3f02c59a46`.
-- Feature comparison: 812 commits ahead, 6 behind; merge base `1152261abad6d2eadfd4530bd7cafda5dad801d3`.
-- Existing PR #1: https://github.com/StanLeeSTT/GiGo/pull/1 — OPEN, DRAFT, unmerged, base main, head feature; last verified 159 changed files, 21,654 additions, 209 deletions.
-- Main has not been updated by this work. Do not create a duplicate PR.
-- `memory.md` and this handoff are paired. Fetch the actual branch HEAD and both files again before the next task; this checkpoint SHA may be superseded by the paired docs update.
+1. Verify Cloudflare Workers Builds deployed exact main HEAD `73dc8813244cca947d74d21a0822a4eb03f3ef65` to production.
+2. After deployment is confirmed, owner tests upload, download and delete of one harmless small file from Android using the exact path in the latest handoff entry below. Do not rerun migrations 0052 or 0053.
+3. Once the live storage smoke test passes, resume the deferred image-generation side-hustle workflow.
+4. Treat PDF text extraction/OCR as a separate engineering task. Do not claim that arbitrary file upload means PDF contents are searchable.
+
 
 ### Latest collection safety hardening
 
@@ -583,3 +613,15 @@ PR #6 remains draft/open. No merge, deployment, SQL or secret changes. The owner
 - Verified `main` points to merge commit `3ba26976f498a17a1587366efc2e88529eda97e8`. No post-merge production deployment check was visible at verification time.
 - Migrations 0052 and 0053 are owner-confirmed applied. Do not rerun. No secrets changed.
 - Next: verify Cloudflare Workers Builds production deployment for the merge SHA. Then owner should test a small non-sensitive PDF: Research → Your research briefs → select an existing brief → Private research documents → Choose file from your device → Downloads/Documents/device storage → Upload to selected research brief. Confirm upload, download and delete. Maximum 5 MiB; automatic extraction remains TXT/HTML/CSV only.
+
+
+## 2026-12-04 — Repository and development-state audit
+
+- Re-read the prior project context, then inspected GitHub repository metadata, all branches, PR state, main commits, current migration list, source extraction logic and the latest main CI job/log.
+- Confirmed main HEAD `73dc8813244cca947d74d21a0822a4eb03f3ef65`; PR #1 and PR #6 are merged; no open PRs returned.
+- Main CI run `46710194100` succeeded: TypeScript typecheck, Wrangler dry-run, SQL bundle parity, 264 tests passed and 0 failed.
+- Confirmed migrations `0052` and `0053` are owner-confirmed applied. No live database query was made; do not rerun them.
+- Confirmed upload handler placement repair is merged. Private arbitrary file uploads are capped at 5 MiB. Extraction accepts TXT/HTML/CSV; PDF/binary extraction intentionally fails closed. This is a known product gap, not a CI failure.
+- Confirmed Wrangler build is dry-run only and Worker production deployment/live upload smoke test remain unverified.
+- Old feature branches are diverged from main; no wholesale merge is safe. Current audit work is documentation reconciliation only.
+- Next: verify exact Cloudflare production deployment, owner smoke test upload/download/delete from Android, then resume image-generation side-hustle workflow. PDF extraction/OCR is a separate subsequent engineering task.
