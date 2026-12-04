@@ -1,13 +1,17 @@
 # GiGo Project Memory
 
-> **Living project handover.** Update this file in the same GitHub task/commit sequence whenever work is added, changed, tested, reverted, or its status changes. Record what changed, why, exact paths, commit(s), verification results, unapplied/deployment status, and the next concrete task. Never rely on conversation history alone.
+> **Living project handover.** Update this file after every meaningful repository task. Record exact paths, commits, verification, live/unapplied/deployment state and next task. Never rely on conversation history alone.
 
-**Last updated:** 2026-11-30  
+**Last updated:** 2026-12-04  
 **Repository:** `StanLeeSTT/GiGo`  
-**Active branch:** `feat/universal-collection-engine`  
-**Last verified source/test checkpoint (2026-11-30):** `5d3d9436968681435cd5585c93d4467381a6ac01` (both workflows passed; 230/230 tests). Later documentation-only commits update provider onboarding and session recovery; fetch the actual branch HEAD before the next edit.  
-**Latest verified source/build checkpoint:** `01fc377a266691a67d40c39eee88bb12f509f0ef` (strict wildcard robots preflight, actor page-limit enforcement and fully passing 229-test CI).  
-**Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
+**Default branch:** `main`  
+**Verified main HEAD at audit:** `73dc8813244cca947d74d21a0822a4eb03f3ef65`  
+**Merged PRs:** #1 (main platform/collection/Whop work) and #6 (research document upload controls). No open PRs were returned by the GitHub API at audit time.  
+**Latest inspected main CI:** run `46710194100` passed typecheck, Wrangler dry-run build, SQL bundle parity and 264/264 tests.  
+**Database:** owner confirmed migrations `0052` and `0053` applied; owner previously reported `0049`–`0051` applied. This is owner-reported, not independently introspected. Never rerun `0052` or `0053`.  
+**Deployment:** Cloudflare production deployment and live authenticated upload/download/delete remain unverified.  
+**Current research file behavior:** private arbitrary-format upload, 5 MiB cap; automatic extraction supports TXT/HTML/CSV only. PDF/binary extraction and OCR remain unimplemented.  
+**Current next task:** verify exact Cloudflare production deployment, then owner smoke test Android upload/download/delete. After that, resume image-generation side-hustle workflow.
 
 ---
 
@@ -2212,3 +2216,17 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Merge commit is present on `main`. At the time of this entry, no post-merge production check run had yet appeared for merge SHA `3ba26976f498a17a1587366efc2e88529eda97e8`. Confirm Cloudflare production build/deployment separately before claiming the fix is live.
 - No migrations or secrets changed. Migrations 0052 and 0053 remain owner-confirmed applied; do not rerun them.
 - Next: verify the Cloudflare Workers Builds production deployment for merge SHA `3ba26976f498a17a1587366efc2e88529eda97e8`; then owner performs authenticated Android upload/download/delete smoke test with a small non-sensitive PDF. Upload path: Research → Your research briefs → select an existing brief → Private research documents → Choose file from your device → Downloads/Documents/device storage → Upload to selected research brief. 5 MiB maximum; extraction supports TXT/HTML/CSV only.
+
+
+## 2026-12-04 — Full project-state and code-readiness audit
+
+- Re-read prior GiGo context and inspected repository metadata, branches, PRs, current main commits, source files, migration list, main CI jobs and test logs.
+- Current verified main HEAD: `73dc8813244cca947d74d21a0822a4eb03f3ef65`. PR #1 and PR #6 are merged. GitHub returned no open PRs. Do not treat old divergent feature branches as pending PR work or merge them wholesale.
+- Latest inspected main CI run: `46710194100`, completed successfully. Steps passed: TypeScript typecheck, Wrangler dry-run build, migration bundle parity, full test suite. Test summary: 264 passed, 0 failed.
+- Research upload control regression was fixed in PR #6: event listeners for document upload/download/delete/extraction now register at page initialization. Tests cover event placement and safe Storage error reporting.
+- Owner confirmed migrations `0052` and `0053` were applied. Owner previously reported `0049`–`0051` applied. No direct Supabase introspection occurred in this audit; do not rerun `0052` or `0053`.
+- Migration inventory on main ends at `0053_allow_all_research_file_types.sql`; SQL bundle parity test covers canonical migrations `0010`–`0053`.
+- Confirmed extraction boundary in `src/research/extract.ts` and `src/research/ingest.ts`: TXT, HTML and CSV are extractable; PDF and binary formats fail closed. Arbitrary upload means private storage/download, not universal parsing. PDF text extraction/OCR remains a known gap.
+- Main CI's Wrangler command is `wrangler deploy --dry-run`; it does not deploy. Production Worker deployment, live Supabase state and authenticated end-to-end upload/download/delete remain unverified.
+- Documentation correction branch: `chore/dec-2026-project-audit`. Files updated: `README.md`, `docs/PRODUCTION_READINESS.md`, `docs/NEXT_SESSION_HANDOFF.md`, and this `memory.md`. Exact commits are recorded by the GitHub branch history; CI must be checked after these documentation commits.
+- Next: verify Cloudflare Workers Builds production deployment for main HEAD `73dc8813`. Then owner tests a harmless small file (prefer TXT first, then PDF storage only) via Research → Your research briefs → select an existing brief → Private research documents → Choose file from your device → Downloads/Documents/device storage → Upload to selected research brief; verify upload, download and delete. Do not rerun migrations `0052` or `0053`. Once live storage is verified, resume the deferred image-generation side-hustle workflow. PDF text extraction/OCR should be scoped as a separate bounded engineering task.
