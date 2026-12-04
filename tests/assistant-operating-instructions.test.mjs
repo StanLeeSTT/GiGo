@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const runtime = readFileSync(new URL("../src/assistant/runtime.ts", import.meta.url), "utf8");
+const instructions = readFileSync(new URL("../src/assistant/operating-instructions.ts", import.meta.url), "utf8");
+const manual = readFileSync(new URL("../docs/GIGO_AUTONOMOUS_OPERATING_MANUAL.md", import.meta.url), "utf8");
+
+test("assistant runtime injects task-aware GiGo operating instructions", () => {
+  assert.match(runtime, /import \{ getOperatingPlaybook \} from "\.\/operating-instructions"/);
+  assert.match(runtime, /getOperatingPlaybook\(userMessage\)/);
+  assert.match(instructions, /export function getOperatingPlaybook/);
+});
+
+test("operating contract preserves single-owner identity and financial hard deny", () => {
+  assert.match(instructions, /single-owner assistant/);
+  assert.match(instructions, /STANLEE/);
+  assert.match(instructions, /Financial execution is permanently hard-denied/);
+  assert.match(instructions, /exact, unexpired owner approval/);
+  assert.match(manual, /Financial hard deny/);
+  assert.match(manual, /A general instruction such as “work on your own”/);
+});
+
+test("task-specific playbooks cover the core GiGo workflows", () => {
+  for (const term of ["START / RESUME", "RESEARCH", "PARTNERS / LEADS", "PRODUCT / OFFER", "OUTREACH / MARKETING", "CREATIVE", "OPERATIONS", "MEMORY", "DIAGNOSTICS"]) {
+    assert.ok(instructions.includes(term), "missing runtime playbook: " + term);
+  }
+  for (const term of ["Research and opportunity discovery", "Partner discovery and qualification", "Product Studio and Product Factory", "Operations Centre", "Current known implementation boundary"]) {
+    assert.ok(manual.includes(term), "missing manual section: " + term);
+  }
+});
+
+test("manual is detailed but bounded and does not claim planned features are live", () => {
+  const lines = manual.split("\n").length;
+  assert.ok(lines > 400 && lines <= 4000, "manual line count should be detailed and below 4,000");
+  assert.match(manual, /PDF text extraction\/OCR.*not implemented/i);
+  assert.match(manual, /production Worker deployment.*unverified/i);
+  assert.match(manual, /A saved brief, outline or prompt is not a finished sellable product/);
+});
