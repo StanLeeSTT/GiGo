@@ -2247,3 +2247,16 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Head before this memory update: `c8e4881c657d8025d9e692fc168a5b615eb30579`; seven commits, four documentation files changed. PR is mergeable and remains draft.
 - PR CI runs `47402933087` (GiGo checks) and `47402933120` (TypeScript typecheck) were in progress when last inspected. Do not call PR #7 verified until both finish successfully on its final head.
 - PR #7 contains documentation only; no application code or migrations. Do not merge automatically. Review final CI and merge only when the owner is ready.
+
+
+## 2026-12-04 — Android research upload feedback and timeout repair
+
+- Owner reported selecting `gigo-upload-test.txt` and tapping Upload left the button visually active/dimmed with no clear confirmation; page still showed “No private documents uploaded yet.”
+- Starting main HEAD for this repair branch: `bacf23546323cbbd3c14267b28397fb768ee657c` (includes merged PR #7 project-state and migration documentation).
+- Inspected current upload form/client/API route and full project memory. Client previously disabled the button while awaiting API with no browser-side timeout; progress/errors were written only to page-level `#research-status`, far from the upload control on a long mobile page. Worker Storage timeout is 20 seconds and DB request timeout 10 seconds; live Storage response was not verified.
+- Updated `public/research.html`: added accessible local `#research-document-status` live region below the upload button.
+- Updated `public/research.js`: reusable `loadResearchDocuments()`; 60-second browser-side abort limit; visible local progress/result; on interrupted/failed response refresh private document list and reconcile by filename and byte size before reporting failure.
+- Updated `tests/research-documents.test.mjs`: regression assertions for local feedback, timeout and post-timeout reconciliation.
+- Original PR #8 implementation commits: `d293b5bd989e7b3694bd2c3d45caab8dfca9de6b`, `15ce167cbdbc36791844944fa61642357a0d1678`, `7cad42f7a7685d3a1117d5846fac2a0e5f544b15`. PR #8 conflicted with newly merged PR #7 due shared memory history; this clean branch reapplies only the three app/test files on top of current main and preserves the current main memory history.
+- No migrations, database changes, secrets, external contact or deployment. Migrations 0052/0053 remain owner-confirmed applied; do not rerun. Wrangler dry-run is not production deployment proof.
+- Next: run CI on this clean branch, open/merge PR only after checks pass, verify Cloudflare production deployment, then owner repeats TXT upload and verifies download/delete.
