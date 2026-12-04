@@ -2260,3 +2260,15 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Original PR #8 implementation commits: `d293b5bd989e7b3694bd2c3d45caab8dfca9de6b`, `15ce167cbdbc36791844944fa61642357a0d1678`, `7cad42f7a7685d3a1117d5846fac2a0e5f544b15`. PR #8 conflicted with newly merged PR #7 due shared memory history; this clean branch reapplies only the three app/test files on top of current main and preserves the current main memory history.
 - No migrations, database changes, secrets, external contact or deployment. Migrations 0052/0053 remain owner-confirmed applied; do not rerun. Wrangler dry-run is not production deployment proof.
 - Next: run CI on this clean branch, open/merge PR only after checks pass, verify Cloudflare production deployment, then owner repeats TXT upload and verifies download/delete.
+
+
+## 2026-12-04 — Upload repair merged and CI verified
+
+- PR #7 documentation reconciliation merged by squash as `bacf23546323cbbd3c14267b28397fb768ee657c`.
+- PR #8 was closed unmerged because its branch conflicted with the newly merged PR #7 memory history. Its implementation was reapplied cleanly on top of the updated main branch in PR #9.
+- PR #9 `Fix mobile research upload confirmation and stalled requests` merged by squash as `c6f0be7eb4d5af294b33e58ca3bd0f3991fe24d1`. Main HEAD verified at this commit.
+- PR #9 CI: TypeScript typecheck run `47411810516` succeeded; GiGo checks PR run `47411810398` succeeded. Post-merge main GiGo checks run `47411942673` completed successfully.
+- Changed application files: `public/research.js`, `public/research.html`; regression tests: `tests/research-documents.test.mjs`; project memory preserved and updated.
+- Production deployment remains unverified. CI Wrangler command is a dry run, not a deploy. External network access to the deployed Worker could not be established from the audit environment. Do not tell the owner the new upload UI is live until Cloudflare Workers Builds/Deployments confirms merge SHA `c6f0be7eb4d5af294b33e58ca3bd0f3991fe24d1`.
+- No SQL migrations, Supabase live DB changes, secrets or external actions. Migrations 0052 and 0053 remain owner-confirmed applied; never rerun them.
+- Next engineering task requested by owner: create a comprehensive GiGo autonomous operating instruction set (up to 4,000 lines) and make it operational in the assistant runtime, not just a detached document. It must describe implemented versus planned capabilities accurately, teach task planning and tool selection, provide startup/resume routines, evidence standards, module playbooks, durable job/checkpoint/retry behavior, owner identity as STANLEE where relevant, and strict approval boundaries. Prefer modular instructions/playbooks selected by task over injecting thousands of lines into every model request. Preserve one-owner, zero-budget-first architecture. Financial execution remains hard-denied; external messages, publishing, account changes and irreversible actions remain approval-gated. No always-on process may be claimed without verified scheduler/worker deployment.
