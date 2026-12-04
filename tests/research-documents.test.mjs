@@ -133,3 +133,12 @@ test("research upload reports actionable Supabase Storage failure codes",()=>{
  assert.ok(handler.includes("SUPABASE_STORAGE_UPLOAD_FAILED:(\\d{3})"));
  assert.match(handler,/SUPABASE_STORAGE_NOT_CONFIGURED/);
 });
+
+
+test("research upload has visible local feedback, a bounded wait and post-timeout reconciliation",()=>{
+ assert.match(page,/id="research-document-status" class="welcome-copy" role="status" aria-live="polite"/);
+ assert.match(client,/new AbortController\(\)/);
+ assert.match(client,/setTimeout\(\(\)=>controller\.abort\(\),60000\)/);
+ assert.match(client,/await loadResearchDocuments\(\)/);
+ assert.match(client,/Upload appears in your private documents/);
+});
