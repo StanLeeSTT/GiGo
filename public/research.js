@@ -13,6 +13,13 @@ async function selectRun(row){
  selected=row;detail.hidden=false;const exportButton=document.querySelector("#export-research-report");if(exportButton)exportButton.disabled=false;["#export-research-json","#export-research-csv","#print-research-report"].forEach(selector=>{const button=document.querySelector(selector);if(button)button.disabled=false;});document.querySelector("#selected-title").textContent=row.title;document.querySelector("#selected-question").textContent=row.research_question;
  await loadRelated();
 }
+async function loadResearchDocuments(){
+ if(!selected)return [];
+ const docs=await api.request("/api/v1/research/documents?research_run_id="+encodeURIComponent(selected.id));
+ document.querySelector("#research-document-list").innerHTML=(docs||[]).map(doc=>'<article class="module-workbench"><strong>'+esc(doc.original_filename)+'</strong><p>'+esc(doc.content_type)+' · '+esc(Math.ceil(doc.byte_size/1024))+' KB · '+esc(doc.ingestion_status)+'</p><small>SHA-256: '+esc(doc.content_sha256)+'</small><div class="form-actions"><button class="secondary-button" type="button" data-download-document="'+esc(doc.id)+'" data-filename="'+esc(doc.original_filename)+'">Download file</button><button class="secondary-button" type="button" data-extract-document="'+esc(doc.id)+'" '+(!["text/plain","text/html","text/csv"].includes(doc.content_type)?"disabled":"")+'>Extract evidence</button><button class="secondary-button" type="button" data-delete-document="'+esc(doc.id)+'">Delete file</button></div></article>').join("")||'<p class="welcome-copy">No private documents uploaded yet.</p>';
+ return docs||[];
+}
+
 async function loadRelated(){
  if(!selected)return;
  try{
@@ -32,8 +39,7 @@ async function loadRelated(){
  document.querySelector("#link-claim").innerHTML=(claims||[]).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.claim_text.slice(0,120))+'</option>').join("");
  document.querySelector("#link-passage").innerHTML=(passages||[]).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.passage_text.slice(0,120))+'</option>').join("");
  document.querySelector("#claim-evidence-list").innerHTML=(links||[]).map(link=>'<p class="welcome-copy">'+esc(link.relationship)+' · claim '+esc(link.claim_id)+' ↔ passage '+esc(link.passage_id)+'</p>').join("")||'<p class="welcome-copy">No claim/evidence links yet.</p>';
- const docs=await api.request("/api/v1/research/documents?research_run_id="+encodeURIComponent(selected.id));
- document.querySelector("#research-document-list").innerHTML=(docs||[]).map(doc=>'<article class="module-workbench"><strong>'+esc(doc.original_filename)+'</strong><p>'+esc(doc.content_type)+' · '+esc(Math.ceil(doc.byte_size/1024))+' KB · '+esc(doc.ingestion_status)+'</p><small>SHA-256: '+esc(doc.content_sha256)+'</small><div class="form-actions"><button class="secondary-button" type="button" data-download-document="'+esc(doc.id)+'" data-filename="'+esc(doc.original_filename)+'">Download file</button><button class="secondary-button" type="button" data-extract-document="'+esc(doc.id)+'" '+(!["text/plain","text/html","text/csv"].includes(doc.content_type)?"disabled":"")+'>Extract evidence</button><button class="secondary-button" type="button" data-delete-document="'+esc(doc.id)+'">Delete file</button></div></article>').join("")||'<p class="welcome-copy">No private documents uploaded yet.</p>';
+ await loadResearchDocuments();
  }catch(error){showError(error);}
 }
 
@@ -121,15 +127,39 @@ if(researchDocumentInput)researchDocumentInput.addEventListener("change",()=>{
 });
 document.querySelector("#research-document-form").addEventListener("submit",async event=>{
  event.preventDefault();
- if(!selected){showError(new Error("First select a research brief under “Your research briefs” above."));return;}
+ const uploadStatus=document.querySelector("#research-document-status");
+ if(!selected){const error="First select a research brief under “Your research briefs” above.";if(uploadStatus)uploadStatus.textContent=error;showError(new Error(error));return;}
  const form=event.currentTarget,file=form.querySelector('input[type="file"]').files[0];
- if(!file){showError(new Error("Choose a file from your device before uploading."));return;}
- if(file.size<1||file.size>5*1024*1024){showError(new Error("Choose a file between 1 byte and 5 MiB."));return;}
+ if(!file){const error="Choose a file from your device before uploading.";if(uploadStatus)uploadStatus.textContent=error;showError(new Error(error));return;}
+ if(file.size<1||file.size>5*1024*1024){const error="Choose a file between 1 byte and 5 MiB.";if(uploadStatus)uploadStatus.textContent=error;showError(new Error(error));return;}
  const data=new FormData();data.append("research_run_id",selected.id);data.append("file",file);
- const button=form.querySelector("button");button.disabled=true;status.textContent="Uploading "+file.name+" to the selected research brief…";
- try{await api.request("/api/v1/research/documents",{method:"POST",body:data});form.reset();const selection=document.querySelector("#research-document-selection");if(selection)selection.textContent="No file selected.";status.textContent="Private document uploaded and hashed. Extraction is a separate step.";await loadRelated();}
- catch(error){showError(error);}
- finally{button.disabled=false;}
+ const button=form.querySelector("button");button.disabled=true;
+ const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),60000);
+ if(uploadStatus)uploadStatus.textContent="Uploading "+file.name+"… Keep this page open. GiGo will confirm the result here.";
+ status.textContent="Uploading "+file.name+" to the selected research brief…";
+ try{
+  await api.request("/api/v1/research/documents",{method:"POST",body:data,signal:controller.signal});
+  form.reset();const selection=document.querySelector("#research-document-selection");if(selection)selection.textContent="No file selected.";
+  if(uploadStatus)uploadStatus.textContent="Upload confirmed. "+file.name+" is saved privately; extraction is a separate step.";
+  status.textContent="Private document uploaded and hashed.";
+  await loadRelated();
+ }catch(error){
+  const timedOut=error?.name==="AbortError";
+  if(uploadStatus)uploadStatus.textContent=timedOut?"The upload response timed out. Checking whether GiGo saved the file…":(error?.message||"The upload failed.");
+  try{
+   const docs=await loadResearchDocuments();
+   const saved=(docs||[]).find(doc=>doc.original_filename===file.name&&Number(doc.byte_size)===file.size);
+   if(saved){
+    if(uploadStatus)uploadStatus.textContent="Upload appears in your private documents: "+file.name+". The server response was interrupted, but the saved file is listed below.";
+    status.textContent="Private document found after upload response interruption.";
+   }else if(uploadStatus){
+    uploadStatus.textContent=timedOut?"GiGo did not confirm the upload within 60 seconds, and the file is not listed. Check your connection and try again.":"Upload failed: "+(error?.message||"Unknown error")+". The file is not listed as saved.";
+   }
+  }catch(checkError){
+   if(uploadStatus)uploadStatus.textContent="Upload could not be confirmed, and the document list could not be refreshed: "+(checkError?.message||"Please reload this brief and check before retrying.");
+  }
+  showError(error);
+ }finally{clearTimeout(timeout);button.disabled=false;}
 });
 
 document.querySelector("#research-document-list").addEventListener("click",async event=>{
