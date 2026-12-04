@@ -4,20 +4,20 @@ This checklist separates committed source code from a working deployment. Comple
 
 ## 1. Current verified state
 
-- Repository: `StanLeeSTT/GiGo`.
-- Working branch: `feat/universal-collection-engine`.
-- Cloudflare Worker name: `gigo-api`.
-- Supabase project URL currently recorded in project context: `https://evluebrvgleewebddhjl.supabase.co`.
-- Worker source and frontend are in this repository.
-- CI typechecks TypeScript, runs Node tests and syntax-checks browser JavaScript.
-- The development branch `feat/universal-collection-engine` contains the latest reviewed collection and Whop changes; it has not been merged to `main` or deployed from this commit.
-- The owner reported on 2026-11-30 that migrations 0049–0051 were completed. This is owner-reported, not independently verified against the live database. The earlier migration history (including 0002–0003 and the contiguous state before 0049) must still be reconciled in Supabase; do not infer that every migration is applied.
+- Repository: `StanLeeSTT/GiGo`; default branch: `main`.
+- Verified main HEAD at audit: `73dc8813244cca947d74d21a0822a4eb03f3ef65` (2026-12-01).
+- PR #1 (main product/collection/Whop work) and PR #6 (research upload control repair) are both merged. No open pull requests were returned by the GitHub API at this audit.
+- Latest main CI run inspected: `46710194100` on `73dc8813`, success. It passed TypeScript typecheck, Wrangler dry-run build, SQL bundle parity and all 264 tests.
+- Cloudflare Worker: `gigo-api`. A Wrangler dry-run is a local bundle validation, not a production deployment. Production deployment and authenticated live smoke tests remain unverified from this audit.
+- The owner confirmed migrations `0052` and `0053` were successfully applied. The owner previously reported `0049`–`0051` applied; this remains owner-reported. No live database introspection was performed in this audit. Do not rerun migrations `0052` or `0053`.
+- Research uploads accept arbitrary file types in the private bucket, with a 5 MiB limit and owner-folder isolation. Automatic extraction remains TXT, HTML and CSV only; PDF/binary extraction is not implemented.
+- Research upload event registration was repaired in PR #6. The merged tests cover handler placement and safe Storage diagnostics; the live authenticated upload/download/delete flow still needs an owner smoke test.
 - No outbound email provider or social-network adapter is enabled. No external message or post has been sent by this work.
 - GiGo must never execute money movement or financial commitments.
 
 ## 2. Reconcile the Supabase migration history
 
-There are 52 ordered migration files, from `0001_initial_schema.sql` through `0052_supabase_private_research_storage.sql`. The repository files are source-of-truth proposals, not proof of database state.
+There are 53 ordered migration files, from `0001_initial_schema.sql` through `0053_allow_all_research_file_types.sql`. The repository files are source-of-truth proposals, not proof of database state.
 
 1. Open the intended GiGo Supabase project and inspect its migration history.
 2. If using Supabase CLI history, inspect `supabase_migrations.schema_migrations` (if present) and compare each version against the filenames in `supabase/migrations/`.
@@ -38,7 +38,7 @@ Later migration groups include:
 - 0048: Durable monthly Apify and Decodo quota policies, usage reservations and Apify run charge caps.
 - 0049: Operations Centre mutation RPC and privilege hardening for jobs, approvals, notifications and schedules. Operation-event history is authenticated read-only; only the trusted service-role Worker can append audit entries.
 - 0050: Provider-specific, service-role-only health promotion for Apify and Decodo after official credential verification.
-- 0051: Private, single-owner Telegram connection, one-time pairing, webhook idempotency and durable briefing delivery receipts.
+- 0051: Private, single-owner Telegram connection, one-time pairing, webhook idempotency and durable briefing delivery receipts.\n- 0052: Private Supabase Storage bucket and owner-folder isolation policies for research documents.\n- 0053: Removes the bucket MIME allowlist while preserving private visibility, owner-folder isolation and the 5 MiB file-size limit.
 
 Do not disable RLS to make an API request work. Fix the owner-scoped policy or RPC boundary.
 
