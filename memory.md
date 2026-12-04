@@ -1,15 +1,17 @@
 # GiGo Project Memory
 
-> **Living project handover.** Update this file in the same GitHub task/commit sequence whenever work is added, changed, tested, reverted, or its status changes. Record what changed, why, exact paths, commit(s), verification results, unapplied/deployment status, and the next concrete task. Never rely on conversation history alone.
+> **Living project handover.** Update this file in the same GitHub task/commit sequence whenever work is added, changed, tested, reverted, or its status changes. Record what changed, why, exact paths, commit(s), CI outcome, deployment state, remaining risks, and next task. Preserve all historical entries below.
 
-**Last updated:** 2026-11-30  
+**Last updated:** 2026-12-04  
 **Repository:** `StanLeeSTT/GiGo`  
-**Active branch:** `feat/universal-collection-engine`  
-**Last verified source/test checkpoint (2026-11-30):** `5d3d9436968681435cd5585c93d4467381a6ac01` (both workflows passed; 230/230 tests). Later documentation-only commits update provider onboarding and session recovery; fetch the actual branch HEAD before the next edit.  
-**Latest verified source/build checkpoint:** `01fc377a266691a67d40c39eee88bb12f509f0ef` (strict wildcard robots preflight, actor page-limit enforcement and fully passing 229-test CI).  
-**Main branch:** recent feature work is tracked by existing draft PR #1 to `main`. The user explicitly instructed to finish building first and wait before deployment. Keep PR #1 open/draft; do not merge, push to main or deploy until the user says the build is ready.
+**Main branch HEAD (verified before this task):** `73dc8813244cca947d74d21a0822a4eb03f3ef65`.  
+**Current work branch:** `fix/research-upload-feedback-timeout` (created from the verified main HEAD).  
+**Open documentation PR:** #7, `chore/dec-2026-project-audit`, draft and unmerged; do not merge it as part of this upload repair.  
+**Latest main CI:** run `46710194100` passed typecheck, Wrangler dry-run, SQL bundle parity and 264/264 tests. This does not prove a live production deployment or authenticated Supabase upload.  
+**Current task:** repair the Android research upload experience with local status feedback, a bounded browser wait, and a follow-up document-list check after interrupted responses. Implementation commits are recorded in the 2026-12-04 entry below; PR CI and live deployment are pending.
 
 ---
+
 
 ## 1. Product purpose and operating rules
 
@@ -2212,3 +2214,17 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Merge commit is present on `main`. At the time of this entry, no post-merge production check run had yet appeared for merge SHA `3ba26976f498a17a1587366efc2e88529eda97e8`. Confirm Cloudflare production build/deployment separately before claiming the fix is live.
 - No migrations or secrets changed. Migrations 0052 and 0053 remain owner-confirmed applied; do not rerun them.
 - Next: verify the Cloudflare Workers Builds production deployment for merge SHA `3ba26976f498a17a1587366efc2e88529eda97e8`; then owner performs authenticated Android upload/download/delete smoke test with a small non-sensitive PDF. Upload path: Research → Your research briefs → select an existing brief → Private research documents → Choose file from your device → Downloads/Documents/device storage → Upload to selected research brief. 5 MiB maximum; extraction supports TXT/HTML/CSV only.
+
+
+## 2026-12-04 — Android research upload feedback and timeout repair (verification pending)
+
+- Owner reported that selecting `gigo-upload-test.txt` and tapping Upload left the button visually active/dimmed but showed no clear confirmation; the page still displayed “No private documents uploaded yet.”
+- Verified main HEAD before editing: `73dc8813244cca947d74d21a0822a4eb03f3ef65`. Checked the existing full `memory.md` and the upload route/client code before changes.
+- Confirmed the client disabled the upload button while awaiting the API but had no browser-side request timeout. Progress/errors were written only to the page-level `#research-status`, far from the upload control on a long mobile page. The Worker-side Supabase Storage request already has a 20-second timeout and database requests have 10-second timeouts; live Worker/Storage response could not be verified from this session.
+- Updated `public/research.html`: added an accessible, local `#research-document-status` live region directly below the upload button.
+- Updated `public/research.js`: added a reusable `loadResearchDocuments()` list refresh; set a 60-second browser-side abort limit; show upload progress/results beside the control; on interrupted/failed responses, refresh the private document list and reconcile by filename and byte size before saying the upload failed. The UI now distinguishes confirmed save, a listed file after response interruption, a confirmed failure, and an inability to verify.
+- Updated `tests/research-documents.test.mjs`: added regression assertions for local accessible feedback, the 60-second timeout, and post-timeout reconciliation.
+- Implementation commits: `d293b5bd989e7b3694bd2c3d45caab8dfca9de6b` (client logic), `15ce167cbdbc36791844944fa61642357a0d1678` (HTML status region), `7cad42f7a7685d3a1117d5846fac2a0e5f544b15` (regression test).
+- No migration, database change, secret access/change, external contact, or production deployment performed. Migrations 0052 and 0053 remain owner-confirmed applied; do not rerun.
+- Verification pending: run PR CI and inspect the exact branch head. Wrangler dry-run is not production deployment proof. The live authenticated Android upload/download/delete test remains outstanding; if the server response is lost after storage succeeds, the new UI will attempt to detect the saved document before asking the owner to retry.
+- Next: run CI, correct any failures, open a PR for review, then verify the Cloudflare production deployment separately before asking the owner to repeat the TXT upload and test download/delete.
