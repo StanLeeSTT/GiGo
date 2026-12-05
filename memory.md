@@ -2583,3 +2583,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Rechecked Supabase migration 0055 live state: migration version `20261205213913`; Whop execution ledger, consumed timestamp, consume/finalize RPCs and RLS are present. Both privileged RPCs are SECURITY DEFINER with fixed search path; anon/authenticated execution is false and service_role execution is true.
 - Follow-up branch `fix/whop-execution-config-status-v2` corrects an API status mismatch: `execution_enabled` now depends on a configured Supabase URL plus a server-side secret/service-role credential. A regression test covers the missing-credential case.
 - Production Worker deployment and owner-authenticated Whop API verification remain unconfirmed. No live Whop mutation, financial action, secret change, migration or deployment was performed.
+
+
+## 2026-12-05 — Whop execution readiness fix merged
+- PR #19 `fix(whop): report execution readiness accurately` merged to main; squash merge commit `ff00dcba489dcfaf857da8242697af319fb8bf98`. Obsolete PR #18 was closed after its base moved; PR #19 was recreated from the current main head and merged after exact-head CI passed.
+- The Whop approval response now sets `execution_enabled` only when `SUPABASE_URL` and either `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY` are configured. Added tests for both configured and missing service credentials.
+- Exact PR-head checks passed: GiGo checks run `47572861887` and TypeScript run `47572861892`. Post-merge main run `47572914598` was still in progress at this checkpoint; verify its final result.
+- Migration 0055 remains applied and verified (version `20261205213913`); both service-only RPC grants and RLS were rechecked.
+- User previously confirmed all four required Whop/owner configuration values were added to Cloudflare, but secret values and production Worker deployment cannot be independently inspected here. Live owner-authenticated Whop verification remains outstanding. No live Whop mutation or financial operation was executed.
