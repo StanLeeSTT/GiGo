@@ -5,8 +5,6 @@ export interface WhopManagementEnv {
 
 const API_BASE = "https://api.whop.com/api/v1";
 const API_VERSION_DATE = "2026-12-04-2";
-const CONFIRM_HEADER = "x-gigo-confirm-action";
-const CONFIRM_VALUE = "I_CONFIRM_WHOP_CHANGE";
 const QUERY_ALLOWLIST = new Set([
   "first", "last", "after", "before", "status", "statuses", "product_id",
   "product_ids", "variant_id", "variant_ids", "visibilities", "plan_types",
@@ -16,13 +14,11 @@ const QUERY_ALLOWLIST = new Set([
 type ResourceConfig = {
   path: string;
   accountParam: "account_id" | "company_id";
-  collectionWrite?: boolean;
-  itemWrite?: Array<"PATCH" | "DELETE">;
 };
 
 const RESOURCES: Record<string, ResourceConfig> = {
-  products: { path: "products", accountParam: "account_id", collectionWrite: true, itemWrite: ["PATCH", "DELETE"] },
-  plans: { path: "plans", accountParam: "company_id", collectionWrite: true, itemWrite: ["PATCH", "DELETE"] },
+  products: { path: "products", accountParam: "account_id" },
+  plans: { path: "plans", accountParam: "company_id" },
   memberships: { path: "memberships", accountParam: "account_id" },
   payments: { path: "payments", accountParam: "account_id" },
   transfers: { path: "transfers", accountParam: "account_id" },
@@ -74,21 +70,6 @@ async function respond(response: Response): Promise<Response> {
   }
   return json({ data: scrub(payload) }, response.status);
 }
-function confirmed(request: Request): boolean {
-  return request.headers.get(CONFIRM_HEADER) === CONFIRM_VALUE;
-}
-function idempotencyKey(request: Request): string | null {
-  const key = request.headers.get("idempotency-key") ?? "";
-  return key.length >= 8 && key.length <= 255 && /^[A-Za-z0-9._:-]+$/.test(key) ? key : null;
-}
-async function readBody(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 65536) return null;
-    const value: unknown = JSON.parse(raw);
-    return isRecord(value) ? value : null;
-  } catch { return null; }
-}
 
 export async function handleWhopManagementRequest(request: Request, env: WhopManagementEnv, url: URL): Promise<Response> {
   const apiKey = env.WHOP_API_KEY ?? "";
@@ -121,50 +102,14 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
 
   const method = request.method.toUpperCase();
   if (method !== "GET") return json({ error: { code: "WHOP_MUTATIONS_TEMPORARILY_DISABLED", message: "Whop changes are temporarily disabled until GiGo durable approval, audit and reconciliation controls are implemented. Read-only account access remains available." } }, 423);
-  const financialActions = new Set(["refund", "capture", "void", "retry"]);
-  if (resource === "payments" && method !== "GET") {
-    if (!itemId || !action || !financialActions.has(action) || method !== "POST") {
-      return json({ error: { code: "WHOP_PAYMENT_ACTION_NOT_SUPPORTED", message: "Only documented payment actions can be requested." } }, 405);
-    }
-  }
-  if (action && resource !== "memberships" && !(resource === "payments" && financialActions.has(action))) {
-    return json({ error: { code: "WHOP_ACTION_NOT_SUPPORTED", message: "This action is not supported for this resource." } }, 404);
-  }
-
   let providerPath = config.path;
   if (itemId) providerPath += "/" + encodeURIComponent(itemId);
   if (action) {
-    const allowedMembershipActions = new Set(["cancel", "extend", "pause", "reactivate", "resume", "resync-access", "apply-promo-code", "assign-affiliate", "transfer"]);
-    if (resource === "memberships" && !allowedMembershipActions.has(action)) return json({ error: { code: "WHOP_ACTION_NOT_SUPPORTED", message: "This membership action is not supported." } }, 404);
-    providerPath += "/" + action;
-  }
-
-  const isRead = method === "GET";
-  const isCreate = method === "POST" && !itemId && Boolean(config.collectionWrite);
-  const isItemWrite = Boolean(itemId && !action && config.itemWrite?.includes(method as "PATCH" | "DELETE"));
-  const isMembershipAction = resource === "memberships" && Boolean(itemId && action && method === "POST");
-  const isPaymentAction = resource === "payments" && Boolean(itemId && action && method === "POST" && financialActions.has(action));
-  if (!isRead) {
-    return json({ error: { code: "WHOP_METHOD_NOT_SUPPORTED", message: "This HTTP method is not enabled for the selected Whop resource." } }, 405);
-  }
-
-  let body: Record<string, unknown> | undefined;
-  if (method !== "GET" && method !== "DELETE") {
-    const parsed = await readBody(request);
-    if (!parsed) return json({ error: { code: "INVALID_WHOP_BODY", message: "Send a JSON object no larger than 64 KB." } }, 400);
-    body = { ...parsed };
-    delete body.confirm;
-    if (isCreate && (resource === "products" || resource === "plans")) body[config.accountParam] = accountId;
-  }
-
-  if (!isRead) {
-    if (!confirmed(request)) return json({ error: { code: "WHOP_CHANGE_CONFIRMATION_REQUIRED", message: `Repeat the action with ${CONFIRM_HEADER}: ${CONFIRM_VALUE} after reviewing the change.` } }, 428);
-    const key = idempotencyKey(request);
-    if (!key) return json({ error: { code: "IDEMPOTENCY_KEY_REQUIRED", message: "Supply an Idempotency-Key header (8–255 safe characters) before changing Whop data." } }, 400);
+    return json({ error: { code: "WHOP_ACTIONS_DISABLED", message: "Whop resource actions are disabled until durable approval, audit and reconciliation controls are implemented." } }, 423);
   }
 
   const query = new URLSearchParams();
-  if (isRead && !itemId) {
+  if (!itemId) {
     url.searchParams.forEach((value, key) => {
       if (QUERY_ALLOWLIST.has(key) && value.length <= 300) query.append(key, value);
     });
@@ -174,7 +119,7 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
   }
 
   try {
-    const response = await callWhop(apiKey, providerPath, method, body, isRead ? undefined : idempotencyKey(request) ?? undefined);
+    const response = await callWhop(apiKey, providerPath, "GET");
     return await respond(response);
   } catch {
     return json({ error: { code: "WHOP_API_UNAVAILABLE", message: "Whop did not respond. Retry using the same idempotency key." } }, 502);
