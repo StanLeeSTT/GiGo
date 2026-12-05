@@ -50,7 +50,7 @@ Transfer and withdrawal detail routes use Whop's documented retrieve endpoints. 
 
 All POST, PATCH and DELETE routes currently return `423 WHOP_MUTATIONS_TEMPORARILY_DISABLED` without contacting Whop. This includes product/plan changes, membership actions, refunds, captures, voids, retries, payouts and transfers. Confirmation headers and idempotency keys alone are not sufficient safeguards.
 
-Writes will be re-enabled only after the Operations Centre has a tested owner-bound approval contract, exact-parameter binding, durable pre/post audit events, bounded amount/currency limits, replay protection, failure recovery and reconciliation. No autonomous money movement is enabled.
+Writes will be re-enabled only after the Operations Centre has a tested owner-bound approval contract, exact-parameter binding, durable pre/post audit events, bounded amount/currency limits, replay protection, failure recovery and reconciliation. No autonomous money movement is enabled. When writes are eventually enabled, each mutation will also require an `Idempotency-Key` bound to the exact approved request; this header by itself does not authorize an operation.
 
 ## 4. Signed sales webhook
 
