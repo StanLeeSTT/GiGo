@@ -1831,6 +1831,8 @@ export default {
         const accountIdValid = /^biz_[A-Za-z0-9_-]{4,120}$/.test(env.WHOP_ACCOUNT_ID ?? "");
         const missing: string[] = [];
         if (!env.WHOP_WEBHOOK_SECRET) missing.push("WHOP_WEBHOOK_SECRET");
+        const missingManagement: string[] = [];
+        if (!env.WHOP_API_KEY) missingManagement.push("WHOP_API_KEY");
         if (!ownerIdValid) missing.push("WHOP_OWNER_USER_ID");
         if (!accountIdValid) missing.push("WHOP_ACCOUNT_ID");
         if (!(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) missing.push("SUPABASE_SECRET_KEY");
@@ -1841,7 +1843,8 @@ export default {
         return json({ data: {
           configured: missing.length === 0 && userId === env.WHOP_OWNER_USER_ID,
           api_key_configured: Boolean(env.WHOP_API_KEY),
-          management_configured: Boolean(env.WHOP_API_KEY) && userId === env.WHOP_OWNER_USER_ID,
+          management_configured: missingManagement.length === 0 && userId === env.WHOP_OWNER_USER_ID,
+          missing_management_settings: missingManagement,
           webhook_endpoint: origin ? new URL("/api/v1/webhooks/whop", origin).href : null,
           missing_settings: missing,
           required_events: ["payment.succeeded", "payment.failed", "refund.created", "dispute.created"],
