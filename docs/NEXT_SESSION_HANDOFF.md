@@ -883,3 +883,12 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Post-merge main CI run `47572914598` was in progress at checkpoint time; check its final conclusion before further release work.
 - Migration 0055 is applied and verified; ledger, consumed timestamp, consume/finalize RPCs and RLS exist. Both privileged RPCs are callable only by service_role.
 - Owner previously confirmed the four Whop/owner configuration values were entered in Cloudflare. Their values and actual production Worker deployment remain independently unverified here. Next required live check is an owner-authenticated, non-destructive Whop connection verification; do not run product/membership writes or financial actions as a test.
+
+ 
+## Latest verification — 2026-12-05 (Whop release gate)
+- Current main HEAD: 8e07871317c26bf4225be518cbcf7ba1bd1bc4cb; current-main GiGo CI run 47572966224 (#1206) succeeded. PR #19 post-merge run 47572914598 also succeeded.
+- Live Supabase 0055 checks passed: ledger table, consumed timestamp, consume/finalize RPCs, single approval audit trigger and RLS are present.
+- Permission checks passed: anon/authenticated cannot execute consume/finalize RPCs; service_role can. anon cannot read the ledger; authenticated owner SELECT is RLS-limited; service_role INSERT is granted.
+- Current adapter accurately reports execution readiness only when Supabase URL and server-side secret/service-role credential are present. Mocked tests cover configured/missing credentials, non-consumable approvals, approved product create/finalization, and ambiguous provider timeout handling.
+- Release blocker remains: unable to resolve/reach the Cloudflare Worker hostname from this environment, and no Cloudflare control-plane connector is available to inspect deployment or secret configuration. Live Whop /verify and deployment state remain unverified. Ask owner to open the Worker verification route from their network or GiGo UI and share only the HTTP status plus redacted JSON result (never API keys/tokens).
+- Do not call the integration production-ready or enable broader write/financial operations until live read-only Whop verification and deployed revision are confirmed. No live account mutation or financial action was run.

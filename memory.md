@@ -2591,3 +2591,14 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Exact PR-head checks passed: GiGo checks run `47572861887` and TypeScript run `47572861892`. Post-merge main run `47572914598` was still in progress at this checkpoint; verify its final result.
 - Migration 0055 remains applied and verified (version `20261205213913`); both service-only RPC grants and RLS were rechecked.
 - User previously confirmed all four required Whop/owner configuration values were added to Cloudflare, but secret values and production Worker deployment cannot be independently inspected here. Live owner-authenticated Whop verification remains outstanding. No live Whop mutation or financial operation was executed.
+
+ 
+## 2026-12-05 — Whop final release-gate verification
+- Re-read live GitHub main after PR #19: current main HEAD is 8e07871317c26bf4225be518cbcf7ba1bd1bc4cb (docs/handoff checkpoint commit).
+- Exact current-main GiGo CI run 47572966224 (run #1206) completed successfully. Prior PR #19 post-merge run 47572914598 also completed successfully.
+- Rechecked Supabase project evluebrvgleewebddhjl: whop_action_executions exists; approval_requests.whop_consumed_at exists; consume and finish RPCs exist; audit trigger count is exactly one; ledger RLS is enabled.
+- Verified effective grants: anon/authenticated cannot execute either privileged Whop RPC; service_role can execute both. anon cannot SELECT the execution ledger; authenticated SELECT is granted and constrained by RLS; service_role INSERT is granted.
+- Latest Supabase security lint still reports 15 authenticated-callable SECURITY DEFINER functions, one mutable search_path function, and leaked-password protection disabled. These are existing broader project findings; do not change unrelated governance functions without reviewing each function's intended caller and policies.
+- Whop adapter on main now reports execution_enabled only when SUPABASE_URL and a server-side SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY are present. Tests cover configured/missing credentials, rejected approval before provider call, approved product mutation flow in mocked tests, and timeout marked unknown without blind retry.
+- Attempted to reach deployed Worker verification route https://gigo-api.thegreatmind601.workers.dev/api/v1/integrations/whop/verify from this environment; web and runtime DNS resolution were unavailable. Cloudflare control-plane/deployment status and secret presence cannot be inspected through connected tools here. Therefore deployment, live owner-authenticated Whop read-only verification, and production readiness remain UNVERIFIED.
+- No live Whop write, product/member mutation, payment, transfer, payout, or financial action was executed. Keep write routes approval-gated; do not claim full production readiness until deployment and live non-destructive verification are confirmed.
