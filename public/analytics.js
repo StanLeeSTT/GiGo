@@ -56,12 +56,18 @@ async function loadAnalytics(){
   const whopStatus=document.querySelector("#whop-sales-status"),whopStats=document.querySelector("#whop-sales-stats"),whopPartners=document.querySelector("#whop-partner-sales"),whopSetup=document.querySelector("#whop-setup-guide");
   try{
     const setup=await api.request("/api/v1/integrations/whop/status");
-    if(!setup.configured){
+    let managementVerified=false;
+    if(setup.management_configured){
+      try{await api.request("/api/v1/integrations/whop/verify");managementVerified=true;}catch(error){whopStatus.textContent="Whop API key is present but verification failed: "+String(error?.message||"Check API permissions.");}
+    }
+    if(!setup.configured || !setup.management_configured){
       whopSetup.hidden=false;
       const endpoint=setup.webhook_endpoint||"Configure the trusted HTTPS Worker origin first.";
-      const missing=(setup.missing_settings||[]).map(api.esc).join(", ")||"Owner ID must match the signed-in GiGo account.";
-      whopSetup.innerHTML='<div><strong>Whop is not connected yet.</strong><p>Webhook endpoint: <code>'+api.esc(endpoint)+'</code></p><p>Add these Cloudflare Worker settings: '+missing+'</p><p>Subscribe to: payment.succeeded, payment.failed, refund.created and dispute.created.</p><p>GiGo only reads signed sales events. It cannot issue refunds, transfer funds or control payouts.</p><a href="https://github.com/StanLeeSTT/GiGo/blob/main/docs/WHOP_SETUP.md" target="_blank" rel="noopener noreferrer">Open exact Whop setup instructions</a></div>';
-      whopStatus.textContent="Waiting for Whop webhook and Worker settings.";whopStats.innerHTML="";whopPartners.innerHTML="";return;
+      const missingWebhook=(setup.missing_settings||[]).map(api.esc).join(", ")||"Webhook owner settings are ready.";
+      const missingManagement=(setup.missing_management_settings||[]).map(api.esc).join(", ")||"API key is configured.";
+      whopSetup.innerHTML='<div><strong>Whop connection setup</strong><p>Webhook endpoint: <code>'+api.esc(endpoint)+'</code></p><p>Webhook settings still needed: '+missingWebhook+'</p><p>Management API settings still needed: '+missingManagement+'</p><p>API verification: '+(managementVerified?'verified against Whop':'not verified')+'</p><p>Subscribe to: payment.succeeded, payment.failed, refund.created and dispute.created.</p><a href="https://github.com/StanLeeSTT/GiGo/blob/main/docs/WHOP_SETUP.md" target="_blank" rel="noopener noreferrer">Open exact Whop setup instructions</a></div>';
+      whopStatus.textContent=managementVerified?"Whop management API verified; signed sales webhook setup is still pending.":"Whop setup is incomplete. Add the missing Cloudflare Worker settings.";
+      whopStats.innerHTML="";whopPartners.innerHTML="";return;
     }
     whopSetup.hidden=true;
     const report=await api.request("/api/v1/whop/sales");
@@ -81,7 +87,7 @@ async function loadAnalytics(){
       countCard("Disputes",totalDisputes,"Whop dispute.created events")
     ].join("");
     whopPartners.innerHTML=partners.length?partners.map(item=>moduleCard("Partner "+String(item.partner_id),Number(item.successful_payments||0)+" sales",String(item.currency||"UNKNOWN")+" "+Number(item.observed_sales_amount||0).toLocaleString()+" observed","/partners")).join(""):'<article class="module-card"><h3>Partner attribution</h3><p>No attributed partner sales have been received yet.</p></article>';
-    whopStatus.textContent=Number(report?.event_count||0)?"Read-only Whop event feed connected · "+partners.length+" attributed partner record(s).":"Webhook receiver is ready; no Whop payment events have been recorded yet.";
+    whopStatus.textContent=(managementVerified?"Whop management API verified · ":"Whop management API not verified · ")+(Number(report?.event_count||0)?"signed sales feed connected · "+partners.length+" attributed partner record(s).":"webhook receiver is ready; no payment events recorded yet.");
   }catch(error){
     whopStatus.textContent="Whop monitoring is not configured or the sales ledger is not available yet. "+String(error?.message||"");
     whopStats.innerHTML="";
