@@ -34,6 +34,6 @@ test("manual is detailed but bounded and does not claim planned features are liv
   const lines = manual.split("\n").length;
   assert.ok(lines > 400 && lines <= 4000, "manual line count should be detailed and below 4,000");
   assert.match(manual, /PDF text extraction\/OCR.*not implemented/i);
-  assert.match(manual, /production Worker deployment[\\s\\S]*?unverified/i);
+  assert.match(manual, /production Worker deployment[\s\S]*?unverified/i);
   assert.match(manual, /A saved brief, outline or prompt is not a finished sellable product/);
 });
