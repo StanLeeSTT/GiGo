@@ -16,7 +16,7 @@ test("Whop action ledger is separate from non-financial autonomy approvals", () 
 
 test("Whop approval consumption is service-role-only and bound to the authenticated owner's approved Operations Centre request", () => {
   assert.match(migration, /create or replace function public\.gigo_consume_whop_action_approval\([\s\S]*?security definer\s+set search_path = ''/);
-  assert.match(migration, /coalesce\(auth\.role\(\),''\) <> 'service_role'/);
+  assert.match(migration, /coalesce\(auth\.jwt\(\)->>'role',''\) <> 'service_role'/);
   assert.match(migration, /where id = p_approval_id and user_id = p_owner_id\s+for update/);
   assert.match(migration, /v_approval\.status <> 'approved'/);
   assert.match(migration, /v_approval\.action_type is distinct from v_action_type/);
