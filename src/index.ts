@@ -1810,7 +1810,7 @@ export default {
         if (!env.WHOP_OWNER_USER_ID || userId !== env.WHOP_OWNER_USER_ID) {
           return json({ error: { code: "FORBIDDEN", message: "Whop management is restricted to the configured GiGo owner." } }, 403, headers);
         }
-        const result = await handleWhopManagementRequest(request, env, url);
+        const result = await handleWhopManagementRequest(request, env, url, { userId, accessToken: token });
         const responseHeaders = new Headers(result.headers);
         headers.forEach((value, key) => responseHeaders.set(key, value));
         return new Response(result.body, { status: result.status, headers: responseHeaders });
