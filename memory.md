@@ -2567,3 +2567,10 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Live verification passed: `public.whop_action_executions` exists; `approval_requests.whop_consumed_at` exists; both `gigo_consume_whop_action_approval` and `gigo_finish_whop_action_execution` exist; the approval audit trigger exists exactly once; execution ledger RLS is enabled.
 - Supabase security lint still reports existing warnings for older SECURITY DEFINER functions and leaked-password protection. These were not modified as part of Whop 0055.
 - Not yet complete: PR for corrective source changes, CI, actual Worker-to-Whop authenticated verification, secret/config validation without revealing credentials, and end-to-end non-destructive read-only verification. No Whop write or financial action was executed. Keep all mutation routes behind explicit owner approval and fail-closed until all checks pass.
+
+
+## 2026-12-05 — Whop execution readiness response hardening
+- Verified main commit `d12ce94fb0da6137365ec1e95bae6f62b556c7cb`, PR #16 merged, corrective PR #17 merged, and post-merge CI run `47572540894` passed.
+- Rechecked live Supabase migration history: `20261205213913 whop_durable_action_approvals` is registered. The Whop execution ledger, consumed timestamp, consume/finalize RPCs and ledger RLS are present. RPC grants are limited to `service_role`; anon/authenticated cannot execute either privileged RPC.
+- Found an API status accuracy issue: approval creation returned `execution_enabled: true` even if the server-side Supabase service credential was absent. The follow-up branch makes this field reflect presence of `SUPABASE_URL` and either `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`; a regression test covers the missing-credential case.
+- Production Worker deployment and owner-authenticated Whop API verification are not confirmed: Cloudflare management tools are not connected and the Worker host could not be reached. No Whop live writes or account changes were performed. Keep product/membership writes gated by exact owner approval and durable audit; financial operations remain unsupported.
