@@ -2345,3 +2345,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Latest branch CI run `47468202442` completed successfully on the exact head `078037002b936ad493a620a5541b635134206a2b`. This resolves the earlier pending status. The code/test commits also had successful checks on their respective heads.
 - The provenance correction remains narrow and does not implement PDF extraction. No new dependency, migration, database mutation, secret change, deployment or live integration test occurred.
 - Next: open a narrowly scoped PR for the provenance and documentation correction; merge only after PR checks pass. Then design and implement PDF extraction with free-tier CPU and private-data constraints, while separately tracking Whop (not connected), image generation (not built), Telegram and production smoke tests.
+
+
+## 2026-12-05 — Open PR #13 for research provenance correction
+
+- Opened PR #13, `Correct research document storage provenance`: https://github.com/StanLeeSTT/GiGo/pull/13.
+- PR head at creation: `d0028b12a9746b04a5df40f2ba5dd72b27548aa9`; base main: `adff76ebfe57b63dd0a04030aec282cdf98e6ea4`. PR is open and unmerged. Branch CI run `47469109837` passed on the exact head with typecheck, Wrangler dry-run, SQL bundle parity and tests.
+- PR checks are separate and must be inspected before merge. Do not treat PR creation or branch CI as deployment.
+- Scope remains four files: `src/research/ingest.ts`, `tests/research-document-ingestion.test.mjs`, this handoff and `memory.md`. No PDF parser, Whop connection, image generation, migration, database mutation, secret or deployment is included.
+- Next: verify PR #13 checks, merge only when green, then verify main and main CI. Continue with a design/implementation plan for bounded PDF extraction and the free-only image generation capability. Whop remains unconnected and requires owner setup of the webhook secret/account details.
