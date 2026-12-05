@@ -93,3 +93,101 @@ test("unsupported resources and missing secrets fail closed", async () => {
   const missing = new Request("https://gigo.test/api/v1/integrations/whop/verify");
   assert.equal((await handleWhopManagementRequest(missing, { WHOP_ACCOUNT_ID: env.WHOP_ACCOUNT_ID }, new URL(missing.url))).status, 503);
 });
+
+const owner = { userId: "11111111-1111-4111-8111-111111111111", accessToken: "owner-session-token" };
+const approvalId = "22222222-2222-4222-8222-222222222222";
+const executionId = "33333333-3333-4333-8333-333333333333";
+const integrationEnv = {
+  ...env,
+  SUPABASE_URL: "https://supabase.test",
+  SUPABASE_ANON_KEY: "anon-test-key",
+  SUPABASE_SECRET_KEY: "sb_secret_test_key"
+};
+
+test("Whop approval creation stores the exact normalized request and owner session", async () => {
+  let seen;
+  globalThis.fetch = async (url, init) => {
+    seen = { url: String(url), init };
+    return new Response(JSON.stringify({ id: approvalId, status: "pending" }), { status: 200 });
+  };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/manage/approvals", {
+    method: "POST", headers: { "content-type": "application/json", "idempotency-key": "create-product-0001" },
+    body: JSON.stringify({ resource: "products", action: "create", resource_id: null, parameters: { title: "GiGo test" } })
+  });
+  const response = await handleWhopManagementRequest(request, integrationEnv, new URL(request.url), owner);
+  const payload = await response.json();
+  const sent = JSON.parse(seen.init.body);
+  assert.equal(response.status, 201);
+  assert.equal(payload.data.approval.id, approvalId);
+  assert.equal(seen.url, "https://supabase.test/rest/v1/rpc/gigo_operations_mutate");
+  assert.equal(new Headers(seen.init.headers).get("authorization"), "Bearer owner-session-token");
+  assert.equal(sent.p_payload.action_type, "whop.products.create");
+  assert.equal(sent.p_payload.action_payload.parameters.company_id, env.WHOP_ACCOUNT_ID);
+  assert.equal(sent.p_payload.action_payload.idempotency_key, "create-product-0001");
+  assert.match(sent.p_payload.action_payload.parameters_sha256, /^[0-9a-f]{64}$/);
+});
+
+test("Whop execution refuses to contact provider when the owner approval is not consumable", async () => {
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    seen.push(String(url));
+    return new Response(JSON.stringify({ consumed: false, reason: "approval_mismatch_expired_or_already_used" }), { status: 200 });
+  };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/manage/execute", {
+    method: "POST", headers: { "content-type": "application/json", "idempotency-key": "create-product-0002" },
+    body: JSON.stringify({ approval_id: approvalId, resource: "products", action: "create", resource_id: null, parameters: { title: "GiGo test" } })
+  });
+  const response = await handleWhopManagementRequest(request, integrationEnv, new URL(request.url), owner);
+  const payload = await response.json();
+  assert.equal(response.status, 409);
+  assert.equal(payload.error.code, "WHOP_APPROVAL_NOT_CONSUMABLE");
+  assert.equal(seen.length, 1);
+  assert.match(seen[0], /gigo_consume_whop_action_approval$/);
+});
+
+test("Whop approved product mutation consumes once, calls fixed provider path and finalizes audit", async () => {
+  const seen = [];
+  globalThis.fetch = async (url, init) => {
+    const target = String(url); seen.push({ target, init });
+    if (target.endsWith("/gigo_consume_whop_action_approval")) return new Response(JSON.stringify({ consumed: true, execution: { id: executionId } }), { status: 200 });
+    if (target === "https://api.whop.com/api/v1/products") return new Response(JSON.stringify({ id: "prod_created123", title: "GiGo test" }), { status: 200 });
+    if (target.endsWith("/gigo_finish_whop_action_execution")) return new Response(JSON.stringify({ updated: true }), { status: 200 });
+    throw new Error("Unexpected outbound request");
+  };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/manage/execute", {
+    method: "POST", headers: { "content-type": "application/json", "idempotency-key": "create-product-0003" },
+    body: JSON.stringify({ approval_id: approvalId, resource: "products", action: "create", resource_id: null, parameters: { title: "GiGo test" } })
+  });
+  const response = await handleWhopManagementRequest(request, integrationEnv, new URL(request.url), owner);
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.data.id, "prod_created123");
+  assert.match(seen[0].target, /gigo_consume_whop_action_approval$/);
+  assert.equal(seen[1].target, "https://api.whop.com/api/v1/products");
+  assert.equal(new Headers(seen[1].init.headers).get("idempotency-key"), "create-product-0003");
+  assert.match(seen[2].target, /gigo_finish_whop_action_execution$/);
+  const finished = JSON.parse(seen[2].init.body);
+  assert.equal(finished.p_status, "succeeded");
+  assert.equal(finished.p_provider_reference, "prod_created123");
+});
+
+test("Whop provider timeout is marked unknown and never blindly retried", async () => {
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    const target = String(url); seen.push(target);
+    if (target.endsWith("/gigo_consume_whop_action_approval")) return new Response(JSON.stringify({ consumed: true, execution: { id: executionId } }), { status: 200 });
+    if (target === "https://api.whop.com/api/v1/products") throw new Error("network timeout");
+    if (target.endsWith("/gigo_finish_whop_action_execution")) return new Response(JSON.stringify({ updated: true }), { status: 200 });
+    throw new Error("Unexpected outbound request");
+  };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/manage/execute", {
+    method: "POST", headers: { "content-type": "application/json", "idempotency-key": "create-product-0004" },
+    body: JSON.stringify({ approval_id: approvalId, resource: "products", action: "create", resource_id: null, parameters: { title: "GiGo test" } })
+  });
+  const response = await handleWhopManagementRequest(request, integrationEnv, new URL(request.url), owner);
+  const payload = await response.json();
+  assert.equal(response.status, 202);
+  assert.equal(payload.error.code, "WHOP_OUTCOME_UNKNOWN");
+  assert.equal(seen.length, 3);
+  assert.match(seen[2], /gigo_finish_whop_action_execution$/);
+});
