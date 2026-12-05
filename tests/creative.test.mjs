@@ -18,7 +18,7 @@ test("Creative Studio briefs are owner-scoped and support bounded production sta
 });
 
 test("Creative Studio stores prompts and references but does not claim media generation", () => {
-  assert.ok(page.includes("does not itself generate media"));
+  assert.ok(page.includes("free-only image generation"));
   assert.ok(client.includes("generation_prompt"));
   assert.ok(client.includes("reference_urls"));
   assert.ok(client.includes("No media was generated or published."));
