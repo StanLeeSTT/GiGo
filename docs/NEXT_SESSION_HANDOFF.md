@@ -15,6 +15,24 @@
 3. Verify official Whop API route/scope contracts for disputes, affiliates/partners and ledger before implementing; do not invent paths or scopes.
 4. Keep all mutations fail-closed. Do not merge PR #16 until implementation scope and security review are complete; do not claim production readiness from CI alone.
 
+## Latest checkpoint — 2026-12-05 Whop approval foundation
+
+- Branch `feat/whop-full-management-api`, verified pre-handoff HEAD `a20217b8a315caecfbe97b8c93f8173d124085c2`; `main` `593f112e9630b10646e8e288052bf24841dd746c`; PR #16 open/unmerged.
+- Whop adapter remains read-only. POST/PATCH/DELETE and resource actions return 423 before contacting Whop. Reads include products/plans/memberships/payments and transfer/withdrawal details; sensitive fields are redacted.
+- Draft migration `0055_whop_durable_action_approvals.sql` adds an Operations Centre-bound approval consumption ledger, exact action/target/hash/idempotency/amount/currency checks, atomic single-use consumption, execution outcome states and audit events. It is **not applied** and Worker routes are **not wired** to it. Keep writes disabled.
+- Bundle builder, one-file SQL bundle and tests updated for migration 0055. Added `tests/whop-approval-governance.test.mjs`. Latest-head CI runs passed typecheck, Wrangler dry-run, SQL bundle parity and 290/290 tests. This does not prove production deployment or live Whop connectivity.
+- Live Supabase schema read confirmed existing `approval_requests`, `operation_events`, `autonomy_approvals`, `whop_payment_events`; `whop_action_executions` absent. Migration-list endpoint returned empty despite these tables, so use direct schema introspection plus owner reports; do not infer all migrations missing. No DDL was applied.
+- Security Advisor findings to triage before release: 5 RLS-enabled/no-policy service tables (four Telegram tables and `whop_payment_events`), one mutable search path (`set_updated_at`), 6 anon and 15 authenticated SECURITY DEFINER grants, leaked-password protection disabled. Review each finding against intended owner/service access; do not apply blanket changes.
+- CI dependency installation reported three high-severity npm advisories; package-level triage still outstanding.
+- No live Whop API call, financial mutation, secret change, migration apply, merge or verified production deployment.
+
+### Next implementation steps
+1. Wire Worker to create an approval request via the existing owner-authenticated Operations Centre RPC and to consume/finalize via migration 0055's service-role RPCs.
+2. Canonicalize/hash the exact provider request; bind resource/action/target/amount/currency/idempotency; require the matching approved, unexpired approval ID; fail closed on replay, mismatch, expired/rejected approval or ambiguous provider outcome.
+3. Add concurrency, replay, expiry, amount/currency mismatch, provider timeout and finalization-failure tests. Keep provider writes disabled until all tests pass.
+4. Verify each Whop write endpoint, API version and required key scope from current official docs before adding routes; do not invent disputes/affiliate/ledger paths.
+5. Triage the npm high-severity advisories and Supabase Security Advisor findings. Verify Cloudflare production deployment and live read-only Whop connection separately; do not claim CI equals production.
+
 > Read this file and `memory.md` before doing any work. Always inspect the actual repository HEAD, branch state, CI and relevant source before editing.
 
 **Repository:** https://github.com/StanLeeSTT/GiGo  
