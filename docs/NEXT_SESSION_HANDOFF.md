@@ -1,3 +1,11 @@
+## Verification update — 2026-12-05 Whop approval bridge
+
+- Code/test commit `c5909bf3aa811b347e6a2f05ca00ba0f8ec420bb` passed both GitHub Actions workflows: GiGo checks run `47570018127` and PR checks run `47570020939`. Verified steps: npm install, TypeScript typecheck, Worker build, canonical Supabase bundle parity, and complete `npm test`.
+- Documentation checkpoint commits: `90be772b7e754f4d04bf27ccd95e436fbf89e09d` (`memory.md`) and `77ef3fbbf9aded787c9632d9a31c6efab5f4eec4` (`docs/NEXT_SESSION_HANDOFF.md`). These are docs-only commits after the passing code/test head.
+- PR #16 remains open, unmerged, and reported mergeable. Current branch head after checkpoint docs commits: `77ef3fbbf9aded787c9632d9a31c6efab5f4eec4`; base `main` remains `593f112e9630b10646e8e288052bf24841dd746c`.
+- Supabase live schema was rechecked read-only: `whop_action_executions` and `approval_requests.whop_consumed_at` are still absent. Migration 0055 is NOT applied. No SQL mutation was run.
+- Do not merge, deploy or apply 0055 without explicit owner authorization. Production readiness is not established: no live authenticated Whop API request, scope verification, production Worker rollout, or isolated-database execution of migration 0055 has been performed. Financial operations remain disabled.
+
 ## Latest checkpoint — 2026-12-05 Whop approval bridge implementation
 
 - Current branch: `feat/whop-full-management-api`; latest known HEAD: `c5909bf3aa811b347e6a2f05ca00ba0f8ec420bb`. PR #16 remains open and unmerged, base `main` at `593f112e9630b10646e8e288052bf24841dd746c`.
