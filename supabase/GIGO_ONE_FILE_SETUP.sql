@@ -5597,6 +5597,7 @@ comment on function public.gigo_reserve_creative_generation(integer) is 'Atomica
 -- ============================================================================
 
 -- ============================================================================
+-- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0055_whop_durable_action_approvals.sql
 -- ============================================================================
 
@@ -5612,17 +5613,101 @@ create table if not exists public.whop_action_executions (
   user_id uuid not null references auth.users(id) on delete cascade,
   approval_request_id uuid not null unique references public.approval_requests(id) on delete restrict,
   resource text not null check (resource in ('products','plans','memberships','payments','transfers','withdrawals','disputes','affiliates')),
-  action text not null check (action ~ '^[a-z][a-z0-9_-]{0,59}$'),
+  action text not null check (action ~ '^[a-z][a-z0-9_-]{0,59}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+),
   target_ref text not null check (char_length(target_ref) between 1 and 500),
-  parameters_sha256 text not null check (parameters_sha256 ~ '^[0-9a-f]{64}$'),
+  parameters_sha256 text not null check (parameters_sha256 ~ '^[0-9a-f]{64}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+),
   idempotency_key text not null check (char_length(idempotency_key) between 8 and 200),
   amount_minor bigint check (amount_minor is null or amount_minor > 0),
-  currency text check (currency is null or currency ~ '^[A-Z]{3}$'),
+  currency text check (currency is null or currency ~ '^[A-Z]{3}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+),
   status text not null default 'executing'
     check (status in ('executing','succeeded','failed','unknown','reconciliation_required')),
   provider_reference text check (provider_reference is null or char_length(provider_reference) <= 255),
   result_summary text check (result_summary is null or char_length(result_summary) <= 1000),
-  failure_code text check (failure_code is null or failure_code ~ '^[A-Z0-9_]{1,80}$'),
+  failure_code text check (failure_code is null or failure_code ~ '^[A-Z0-9_]{1,80}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   completed_at timestamptz,
@@ -5652,7 +5737,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
 declare
   v_event_type text;
   v_severity text;
@@ -5683,7 +5768,7 @@ begin
   );
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists whop_approval_request_audit on public.approval_requests;
 create trigger whop_approval_request_audit
@@ -5708,25 +5793,109 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
 declare
   v_approval public.approval_requests%rowtype;
   v_execution public.whop_action_executions%rowtype;
   v_target_ref text;
   v_action_type text;
 begin
-  if coalesce(auth.role(),'') <> 'service_role' then
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
   if p_owner_id is null or p_approval_id is null
     or p_resource is null or p_resource not in ('products','plans','memberships','payments','transfers','withdrawals','disputes','affiliates')
-    or p_action is null or p_action !~ '^[a-z][a-z0-9_-]{0,59}$'
+    or p_action is null or p_action !~ '^[a-z][a-z0-9_-]{0,59}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+
     or p_resource_id is not null and p_resource_id !~ '^[A-Za-z0-9_-]{3,128}
-    or p_parameters_sha256 is null or p_parameters_sha256 !~ '^[0-9a-f]{64}$'
-    or p_idempotency_key is null or p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,200}$'
+    or p_parameters_sha256 is null or p_parameters_sha256 !~ '^[0-9a-f]{64}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+
+    or p_idempotency_key is null or p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,200}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+
     or (p_amount_minor is null) <> (p_currency is null)
     or p_amount_minor is not null and p_amount_minor <= 0
-    or p_currency is not null and p_currency !~ '^[A-Z]{3}$'
+    or p_currency is not null and p_currency !~ '^[A-Z]{3}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+
   then
     raise exception 'invalid Whop approval consumption request' using errcode = '22023';
   end if;
@@ -5799,7 +5968,7 @@ begin
 
   return jsonb_build_object('consumed',true,'execution',to_jsonb(v_execution));
 end;
-$$;
+$;
 
 -- Record only bounded, allow-listed outcome metadata. Ambiguous provider outcomes
 -- must be marked unknown/reconciliation_required and must never be retried blindly.
@@ -5815,7 +5984,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
 declare
   v_execution public.whop_action_executions%rowtype;
 begin
@@ -5826,7 +5995,28 @@ begin
     or p_status not in ('succeeded','failed','unknown','reconciliation_required')
     or p_provider_reference is not null and char_length(p_provider_reference) > 255
     or p_result_summary is not null and char_length(p_result_summary) > 1000
-    or p_failure_code is not null and p_failure_code !~ '^[A-Z0-9_]{1,80}$'
+    or p_failure_code is not null and p_failure_code !~ '^[A-Z0-9_]{1,80}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+
   then
     raise exception 'invalid Whop execution result' using errcode = '22023';
   end if;
@@ -5869,8 +6059,9 @@ begin
 
   return jsonb_build_object('updated',true,'execution',to_jsonb(v_execution));
 end;
-$$;
+$;
 
+revoke all on function public.gigo_audit_whop_approval_request() from public, anon, authenticated, service_role;
 revoke all on function public.gigo_consume_whop_action_approval(uuid,uuid,text,text,text,text,text,bigint,text) from public, anon, authenticated;
 revoke all on function public.gigo_finish_whop_action_execution(uuid,uuid,text,text,text,text) from public, anon, authenticated;
 grant execute on function public.gigo_consume_whop_action_approval(uuid,uuid,text,text,text,text,text,bigint,text) to service_role;
@@ -5885,11 +6076,74 @@ comment on function public.gigo_consume_whop_action_approval(uuid,uuid,text,text
 comment on function public.gigo_finish_whop_action_execution(uuid,uuid,text,text,text,text) is
   'Service-role-only finalization of a Whop execution with bounded outcome metadata and durable Operations Centre audit.';
 
-    or p_parameters_sha256 is null or p_parameters_sha256 !~ '^[0-9a-f]{64}$'
-    or p_idempotency_key is null or p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,200}$'
+    or p_parameters_sha256 is null or p_parameters_sha256 !~ '^[0-9a-f]{64}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+
+    or p_idempotency_key is null or p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,200}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+
     or (p_amount_minor is null) <> (p_currency is null)
     or p_amount_minor is not null and p_amount_minor <= 0
-    or p_currency is not null and p_currency !~ '^[A-Z]{3}$'
+    or p_currency is not null and p_currency !~ '^[A-Z]{3}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+
   then
     raise exception 'invalid Whop approval consumption request' using errcode = '22023';
   end if;
@@ -5962,7 +6216,7 @@ comment on function public.gigo_finish_whop_action_execution(uuid,uuid,text,text
 
   return jsonb_build_object('consumed',true,'execution',to_jsonb(v_execution));
 end;
-$$;
+$;
 
 -- Record only bounded, allow-listed outcome metadata. Ambiguous provider outcomes
 -- must be marked unknown/reconciliation_required and must never be retried blindly.
@@ -5978,7 +6232,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
 declare
   v_execution public.whop_action_executions%rowtype;
 begin
@@ -5989,7 +6243,28 @@ begin
     or p_status not in ('succeeded','failed','unknown','reconciliation_required')
     or p_provider_reference is not null and char_length(p_provider_reference) > 255
     or p_result_summary is not null and char_length(p_result_summary) > 1000
-    or p_failure_code is not null and p_failure_code !~ '^[A-Z0-9_]{1,80}$'
+    or p_failure_code is not null and p_failure_code !~ '^[A-Z0-9_]{1,80}-- ============================================================================
+
+DO $gigo_postflight$
+BEGIN
+  IF to_regclass('public.collection_providers') IS NULL
+     OR to_regclass('public.outreach_campaigns') IS NULL
+     OR to_regclass('public.outreach_templates') IS NULL
+     OR to_regclass('public.marketing_assets') IS NULL
+     OR to_regclass('public.customer_support_cases') IS NULL
+     OR to_regclass('public.creative_briefs') IS NULL
+     OR to_regclass('public.creative_assets') IS NULL
+     OR to_regclass('public.creative_generation_daily_usage') IS NULL
+     OR to_regclass('public.whop_action_executions') IS NULL
+     OR to_regclass('public.research_documents') IS NULL
+     OR to_regclass('public.whop_payment_events') IS NULL THEN
+    RAISE EXCEPTION 'GiGo postflight failed: one or more expected tables are missing. Transaction will roll back.';
+  END IF;
+END;
+$gigo_postflight$;
+
+COMMIT;
+
   then
     raise exception 'invalid Whop execution result' using errcode = '22023';
   end if;
@@ -6032,7 +6307,7 @@ begin
 
   return jsonb_build_object('updated',true,'execution',to_jsonb(v_execution));
 end;
-$$;
+$;
 
 revoke all on function public.gigo_consume_whop_action_approval(uuid,uuid,text,text,text,text,text,bigint,text) from public, anon, authenticated;
 revoke all on function public.gigo_finish_whop_action_execution(uuid,uuid,text,text,text,text) from public, anon, authenticated;
