@@ -1816,7 +1816,7 @@ export default {
         });
         if (!origin) missing.push("ALLOWED_ORIGINS");
         return json({ data: {
-          connected: missing.length === 0 && userId === env.WHOP_OWNER_USER_ID,
+          configured: missing.length === 0 && userId === env.WHOP_OWNER_USER_ID,
           webhook_endpoint: origin ? new URL("/api/v1/webhooks/whop", origin).href : null,
           missing_settings: missing,
           required_events: ["payment.succeeded", "payment.failed", "refund.created", "dispute.created"],
