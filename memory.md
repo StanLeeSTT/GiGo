@@ -1,5 +1,19 @@
 # GiGo Project Memory
 
+## Current checkpoint — 2026-12-05 Whop PR #16 (supersedes stale state below)
+
+- Active feature branch: `feat/whop-full-management-api`; latest HEAD: `56ff4ab2dcaace5725e2da4ea512959540007dcf`.
+- Current `main` HEAD: `593f112e9630b10646e8e288052bf24841dd746c`. PR #16 remains open and unmerged: https://github.com/StanLeeSTT/GiGo/pull/16.
+- Read and verified current `memory.md`, `docs/NEXT_SESSION_HANDOFF.md`, `docs/GIGO_MASTER_PRODUCT_BLUEPRINT.md`, `README.md`, Whop adapter, relevant governance migrations and tests before this checkpoint. Older metadata below is historical and not the current branch state.
+- Latest Whop implementation is read-only: products/plans/memberships/payments list and item reads; transfer/withdrawal item reads; connection verification; sensitive provider credentials and payout/bank/tax fields redacted. All POST/PATCH/DELETE are blocked before provider calls with 423; resource actions are blocked. Do not claim refunds, disputes, payouts, withdrawals, transfers, membership actions or product changes are executable.
+- TypeScript issue fixed by removing unreachable mutation branches after the fail-closed guard. Setup guide now explicitly says future writes require an idempotency key bound to the exact approved request, in addition to owner-bound approval.
+- Commits in this increment: `725141d7053a004c8a21c965426b62714d050a23` (remove unreachable write branches); `56ff4ab2dcaace5725e2da4ea512959540007dcf` (clarify future idempotency requirement). Earlier read-only checkpoint commits: `a2a992b9b26337b388c948f277c34d12bef4c056`, `ee2486741969a89b3e245ee2d16167c8c7a3eda7`, `422f7feb2d1a21648f310aa4e6f8ef1941b92b5c`, `230dcac06065290bfbcc1739205a9a9dee990343`, `350aa8133740577e88ee27620dfc5b2328bb793d`, `cea5b75ae5e74355c0a3d6ddf0edafd5ed197301`, `cf61d4c06f8fc2a32bf9aad01182a9a62006782f`.
+- Exact latest-head CI on `56ff4ab2dcaace5725e2da4ea512959540007dcf`: three GitHub Actions typecheck workflows passed (runs `47558768334`, `47558772858`, `47558772884`); each completed TypeScript typecheck, Wrangler dry-run build, SQL bundle parity and `npm test`. Cloudflare Workers Builds check `145795053362` also reports success. Earlier failed checks were traced to TypeScript unreachable-branch errors and one stale docs assertion; both corrected. npm install logged three high-severity dependency advisories; these have not yet been triaged and remain a release-readiness item.
+- CI test suite passed on final checked head; the main workflow test run reported 285 tests (all passed). Do not treat a successful Wrangler dry-run as proof of production deployment. Cloudflare build check environment/production deployment has not been independently verified; no live Whop verification or provider account operation was run.
+- No Supabase migration was added or applied. No Whop secret was read or changed. No live Whop API request, financial mutation, payout, transfer, refund, or account change was performed. No merge to main or production deployment was performed.
+- PR #16 description was corrected to accurately state read-only status and remaining approval/audit work.
+- Next task: inspect the existing Operations Centre approval/consumption and audit lifecycle end-to-end (migrations 0037, 0039, 0049–0054 and API handlers) and design an owner-bound, exact-parameter Whop approval bridge before writing any forward-only migration. Verify current official Whop endpoint/scope contracts for disputes, affiliates and ledger before adding routes. Do not re-enable mutations or merge until the full authorization path, security tests, dependency advisories and deployment plan are reviewed.
+
 > **Living project handover.** Update this file after every meaningful repository task. Record exact paths, commits, verification, live/unapplied/deployment state and next task. Never rely on conversation history alone.
 
 **Last updated:** 2026-12-04  
