@@ -625,3 +625,18 @@ PR #6 remains draft/open. No merge, deployment, SQL or secret changes. The owner
 - Confirmed Wrangler build is dry-run only and Worker production deployment/live upload smoke test remain unverified.
 - Old feature branches are diverged from main; no wholesale merge is safe. Current audit work is documentation reconciliation only.
 - Next: verify exact Cloudflare production deployment, owner smoke test upload/download/delete from Android, then resume image-generation side-hustle workflow. PDF extraction/OCR is a separate subsequent engineering task.
+
+
+## Authoritative checkpoint — 2026-12-05 (supersedes older dated status above)
+
+- Repository: `StanLeeSTT/GiGo`; default branch `main`.
+- Main after PR #12 merge: `93d4dba5fc180f2d3215b14e3dfb04b8023f6c90`; the subsequent required `memory.md` update is `adff76ebfe57b63dd0a04030aec282cdf98e6ea4`. Re-read the live main ref before any future edit.
+- PR #11 research upload run-ID repair is merged at `67ca160c6c21a1d74658978bc57ab54a622aeb23`.
+- PR #12 operating manual/playbooks and runtime wiring are merged at `93d4dba5fc180f2d3215b14e3dfb04b8023f6c90`. Reported checks passed: Cloudflare preview build, two TypeScript typechecks and GiGo checks. This is a preview build, not production deployment proof.
+- A main-branch GitHub checks run was triggered by the merge and another by the memory update; inspect the latest exact-main run before making any further merge/deployment claim.
+- No production deployment, authenticated Android upload/download/delete smoke test, live Supabase introspection, Telegram pairing/message smoke test, Whop webhook smoke test or real external integrations have been independently verified in this session.
+- Migrations 0052 and 0053 remain owner-confirmed applied. Never rerun them. No new migration was created or applied in this session.
+- Current research file state: arbitrary file types may be privately stored (5 MiB limit). Automatic extraction supports TXT, HTML and CSV only. PDFs are stored and downloadable, but PDF text extraction and OCR remain unavailable. Scanned PDFs require OCR, which is not included. Do not label arbitrary file upload as PDF parsing.
+- PDF extraction design must account for the Cloudflare Workers Free CPU budget. A heavy PDF.js parse inside a request may exceed the free CPU allowance; investigate a browser-side or durable offloaded extraction design before adding a server-side parser. Keep uploaded files private and text passages unreviewed. Never send private documents to third-party APIs by default.
+- Current working branch `feat/research-pdf-text-extraction` is based on main. It currently contains a narrow provenance-label correction: `src/research/ingest.ts` changes the stale `private_r2_upload` metadata to `private_supabase_storage_upload`; `tests/research-document-ingestion.test.mjs` asserts the correct storage origin. Commits: `d7c0e65e541562a4def8ba8bfe048e6d8b25e6b4`, `7c70dcf23a75ee5a656fee3561215e122080056f`. CI must be checked before opening/merging a PR. No PDF parser or new dependency has been added.
+- Next: check CI on this branch; continue with safe incremental work and update both this handoff and `memory.md` after meaningful changes. Verify production deployment using the Cloudflare dashboard only when access is available; do not claim it from GitHub checks.
