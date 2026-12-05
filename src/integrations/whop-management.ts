@@ -63,6 +63,7 @@ async function callWhop(apiKey: string, path: string, method: string, body?: Rec
 async function respond(response: Response): Promise<Response> {
   let payload: unknown = null;
   try { payload = await response.json(); } catch { payload = null; }
+  if (response.status === 204) return json({ data: { success: true } });
   if (!response.ok) {
     const record = isRecord(payload) ? payload : {};
     const error = isRecord(record.error) ? record.error : {};
@@ -150,7 +151,7 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
     if (!parsed) return json({ error: { code: "INVALID_WHOP_BODY", message: "Send a JSON object no larger than 64 KB." } }, 400);
     body = { ...parsed };
     delete body.confirm;
-    body[config.accountParam] = accountId;
+    if (resource === "products" || resource === "plans") body[config.accountParam] = accountId;
   }
 
   if (!isRead) {
