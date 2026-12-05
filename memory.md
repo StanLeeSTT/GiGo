@@ -2420,3 +2420,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - PR head at creation: `7788d2f2af31ac015100b93798c2acb767b15f12`; base main: `7ce4e757038e36703d2e3ed5e35e672f29612c1a`. PR is open and unmerged. Branch CI `47470289911` passed on the feature implementation; latest branch-head CI `47470377592` passed. PR-specific checks must be inspected on the latest head before merge.
 - PR changes 7 files: authenticated Whop status endpoint, Analytics setup notice, setup documentation, regression test, and memory/handoff. It does not configure credentials or claim a live Whop connection.
 - Next: inspect PR #15 checks; merge only when green. Then the owner follows `docs/WHOP_SETUP.md`, adds the Worker settings, deploys and sends a signed test event. Image generation PR #14 is already merged, but migration 0054 and Cloudflare AI binding remain pending; no image generation live smoke test has run.
+
+
+## 2026-12-05 — PR #15 merged: Whop connection onboarding
+
+- PR #15 `Add Whop connection onboarding and status in Analytics` merged by squash. GitHub confirms merge commit `cbb0d51b59aaba58ba2d18ee00e3ca76662d4123`; PR is closed/merged.
+- PR-specific checks passed on exact PR head `ea387e16f0a86cc005620b27514d34b84b2c004c`: workflows `47470466319` and `47470466341` succeeded; branch push workflow `47470464738` also succeeded. Earlier full source CI `47470289911` passed.
+- Added authenticated Whop status endpoint, Analytics setup guide notice, `docs/WHOP_SETUP.md`, and regression tests. The endpoint reports configuration only, not actual event delivery; it never returns the signing secret or raw account/user IDs.
+- Whop remains NOT connected: owner must create webhook and set `WHOP_WEBHOOK_SECRET` (secret), `WHOP_OWNER_USER_ID` (Supabase Auth UUID), `WHOP_ACCOUNT_ID` (Whop `biz_...` ID), with existing Supabase server secret and `ALLOWED_ORIGINS`. Then deploy and send a signed event. No API key, payment or payout permission is required/added.
+- Image generation PR #14 remains merged, but migration 0054 is not applied and AI binding deployment/live smoke test remain pending. Keep Cloudflare Workers on Free, no prepaid credits/paid fallback. No production deployment is independently verified.
+- Next: verify post-merge main CI on current main SHA; then owner setup for migration 0054 and Whop webhook as separate actions, with authenticated live smoke tests after deployment.
