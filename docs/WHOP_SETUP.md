@@ -76,10 +76,36 @@ Subscribe to:
 
 Copy the webhook signing secret into `WHOP_WEBHOOK_SECRET`. The receiver verifies signatures, rejects stale timestamps and account mismatches, deduplicates delivery IDs, and stores only allow-listed sales facts.
 
-## 5. Current boundaries
+## 5. Approved full-management direction and current implementation boundary
 
-- Product, plan, membership and payment-history routes are implemented in the server adapter; actual operations still depend on the scopes on your Whop key.
-- Refund, capture, void, retry and membership mutations require explicit confirmation and an idempotency key. They must be invoked by a user-approved workflow.
-- Transfers, payouts, withdrawals, balance changes, API-key administration, and the full Whop affiliate/partner administration API are **not yet exposed** through GiGo. Product-level affiliate settings are editable through product updates.
+The owner has explicitly approved expanding GiGo from sales monitoring to full Whop business management. This approval changes GiGo's product policy; it does **not** mean every endpoint is already implemented, every API-key scope is granted, or Whop has enabled every financial capability for this account.
+
+### Implemented in this PR (not live until merged, deployed and verified)
+
+- Product and plan list/create/update/delete routes.
+- Membership list and documented membership actions.
+- Payment history and explicitly confirmed refund/capture/void/retry requests.
+- Owner-session enforcement, business scoping, allow-listed list filters, request-size limits, provider credential redaction, timeout and idempotency requirements.
+- Existing signed sales webhook and owner-only Analytics reporting remain separate.
+
+### Approved next implementation areas
+
+Build and test the remaining management surface against Whop's current official API contract and actual key permissions:
+
+- Payout and withdrawal visibility, quotes, saved payout methods and payout execution.
+- Transfers and balance/ledger visibility and reconciliation.
+- Full affiliate/partner administration and commissions.
+- Refund/dispute lifecycle and other supported payment operations.
+- API-key and webhook administration only where Whop exposes supported, appropriately scoped endpoints.
+
+Do not invent endpoint paths, permission names or request bodies. Confirm the current official API contract, version date, required scopes, account eligibility and sandbox behaviour before implementing each capability. Whop may reject operations that are not enabled for this business.
+
+### Financial and operational safeguards
+
+- The owner has authorized the product direction for GiGo to perform financial operations. Each operation must still follow a configured authorization policy; high-impact money movement should require a fresh, explicit owner approval unless the owner later configures a bounded automation policy.
+- Every mutation must use an idempotency key and durable audit record with actor, action, target, amount/currency where applicable, policy/approval reference, provider response identifier and outcome. Never log secrets or unnecessary payment credentials.
+- Add limits, duplicate detection, replay protection, clear confirmation summaries, failure handling and reconciliation before enabling payout/transfer automation.
+- Never infer approval from a chat statement about general capability when a specific live money movement is being initiated. A specific high-impact transaction must be authorized through GiGo's approval workflow.
+- Keep autonomous financial actions disabled until Operations Centre approvals, durable audit logging, policy limits and sandbox/end-to-end tests are connected.
 - GiGo's signed webhook remains independent of the API key. The API connection is not live until the Worker is deployed and the authenticated verification request succeeds.
-- The adapter does not create any paid Whop or Cloudflare service. Whop's own fees and account requirements remain controlled by Whop.
+- The adapter does not create any paid Whop or Cloudflare service. Whop's fees, eligibility checks and account permissions remain controlled by Whop.
