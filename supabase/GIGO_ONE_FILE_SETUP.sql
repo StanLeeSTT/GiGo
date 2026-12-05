@@ -5598,6 +5598,7 @@ comment on function public.gigo_reserve_creative_generation(integer) is 'Atomica
 
 -- ============================================================================
 -- ============================================================================
+-- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0055_whop_durable_action_approvals.sql
 -- ============================================================================
 
@@ -5611,7 +5612,7 @@ alter table public.approval_requests
 create table if not exists public.whop_action_executions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  approval_request_id uuid not null unique references public.approval_requests(id) on delete restrict,
+  approval_request_id uuid not null unique references public.approval_requests(id) on delete cascade,
   resource text not null check (resource in ('products','plans','memberships','payments','transfers','withdrawals','disputes','affiliates')),
   action text not null check (action ~ '^[a-z][a-z0-9_-]{0,59}-- ============================================================================
 
@@ -5711,6 +5712,9 @@ COMMIT;
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   completed_at timestamptz,
+  constraint whop_execution_completion_consistency check (
+    (status = 'executing' and completed_at is null) or (status <> 'executing' and completed_at is not null)
+  ),
   constraint whop_execution_amount_currency_pair check (
     (amount_minor is null and currency is null) or (amount_minor is not null and currency is not null)
   )
