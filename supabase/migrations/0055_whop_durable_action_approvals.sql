@@ -113,7 +113,7 @@ declare
   v_target_ref text;
   v_action_type text;
 begin
-  if coalesce(auth.role(),'') <> 'service_role' then
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
   if p_owner_id is null or p_approval_id is null
@@ -269,6 +269,7 @@ begin
 end;
 $$;
 
+revoke all on function public.gigo_audit_whop_approval_request() from public, anon, authenticated, service_role;
 revoke all on function public.gigo_consume_whop_action_approval(uuid,uuid,text,text,text,text,text,bigint,text) from public, anon, authenticated;
 revoke all on function public.gigo_finish_whop_action_execution(uuid,uuid,text,text,text,text) from public, anon, authenticated;
 grant execute on function public.gigo_consume_whop_action_approval(uuid,uuid,text,text,text,text,text,bigint,text) to service_role;
