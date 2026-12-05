@@ -1,4 +1,83 @@
+## Verification update — 2026-12-05 Whop approval bridge
+
+- Code/test commit `c5909bf3aa811b347e6a2f05ca00ba0f8ec420bb` passed both GitHub Actions workflows: GiGo checks run `47570018127` and PR checks run `47570020939`. Verified steps: npm install, TypeScript typecheck, Worker build, canonical Supabase bundle parity, and complete `npm test`.
+- Documentation checkpoint commits: `90be772b7e754f4d04bf27ccd95e436fbf89e09d` (`memory.md`) and `77ef3fbbf9aded787c9632d9a31c6efab5f4eec4` (`docs/NEXT_SESSION_HANDOFF.md`). These are docs-only commits after the passing code/test head.
+- PR #16 remains open, unmerged, and reported mergeable. Current branch head after checkpoint docs commits: `77ef3fbbf9aded787c9632d9a31c6efab5f4eec4`; base `main` remains `593f112e9630b10646e8e288052bf24841dd746c`.
+- Supabase live schema was rechecked read-only: `whop_action_executions` and `approval_requests.whop_consumed_at` are still absent. Migration 0055 is NOT applied. No SQL mutation was run.
+- Do not merge, deploy or apply 0055 without explicit owner authorization. Production readiness is not established: no live authenticated Whop API request, scope verification, production Worker rollout, or isolated-database execution of migration 0055 has been performed. Financial operations remain disabled.
+
+## Latest checkpoint — 2026-12-05 Whop approval bridge implementation
+
+- Current branch: `feat/whop-full-management-api`; latest known HEAD: `c5909bf3aa811b347e6a2f05ca00ba0f8ec420bb`. PR #16 remains open and unmerged, base `main` at `593f112e9630b10646e8e288052bf24841dd746c`.
+- Added a two-step owner-only Whop action approval bridge in `src/integrations/whop-management.ts`: POST `/api/v1/integrations/whop/manage/approvals` creates a 30-minute Operations Centre approval with canonical parameter SHA-256 and required Idempotency-Key; POST `/api/v1/integrations/whop/manage/execute` atomically consumes the approved exact request through the service-role RPC, calls Whop with the same idempotency key, and finalizes the execution/audit record. `src/index.ts` passes the already verified owner ID and access token into the handler.
+- First approved non-payment actions are deliberately limited to product create/update/delete and membership cancel/pause/resume/uncancel. Membership pause rejects `void_payments=true`. Refunds, payment retries/voids, payouts, transfers, disputes, plans, affiliates, webhook/API-key administration and other money-moving actions remain disabled until their specific scopes, caps and reconciliation paths are implemented.
+- Provider network timeouts and HTTP 5xx outcomes are marked unknown/reconciliation-required and not blindly retried. A consumed approval cannot be replayed. No Whop live API request or account mutation was performed.
+- Added integration tests in `tests/whop-management.test.mjs` for approval creation, failed approval consumption, successful product mutation and ambiguous provider timeout. Repaired/rebuilt `tests/whop-approval-governance.test.mjs` after CI found malformed duplicate test text. Added a JWT-claim service-role check in both the canonical migration 0055 and its embedded bundle.
+- Canonical migration 0055 and its `GIGO_ONE_FILE_SETUP.sql` block compare byte-for-byte (13,719 characters at this head). Bundle parity passed in the prior CI run before the governance test syntax failure. At the latest head `c5909bf`, CI run 1190 (`47570018127`) and PR run 1191 (`47570020939`) were in progress; re-check exact-head CI before any merge.
+- Supabase project `evluebrvgleewebddhjl`: read-only query confirms `approval_requests` and `operation_events` exist but `whop_action_executions`, `approval_requests.whop_consumed_at`, consume RPC and finish RPC do not exist. Migration 0055 remains unapplied. No DDL was run.
+- Supabase Security Advisor reports existing warning findings for SECURITY DEFINER functions callable by anon/authenticated and leaked-password protection disabled, plus mutable search_path on `set_updated_at`. These are project-level existing findings and need a separate reviewed remediation pass; do not claim a clean security posture.
+- Whop API docs verified official product create/update/delete and membership cancel/pause/resume/uncancel endpoint routes. Provider scopes remain determined by the actual Account API key; no scope bypass exists. No live authenticated request verified the configured credentials.
+- No PR merge, production deployment, migration application, or Whop account/financial mutation occurred. Owner UUID secret configuration and production verification remain unconfirmed.
+- Next: re-check CI run 1190/1191 on exact HEAD; fix any failures; add concurrency/replay/expiry/mismatch and service-RPC failure tests; review SQL on an isolated non-production database before asking for explicit approval to apply migration 0055; then verify configured owner UUID and Whop scopes without exposing secrets. Expand plans/affiliates/disputes/refunds/payouts only from current official API contracts and explicit amount/currency controls.
+
+## Latest checkpoint — 2026-12-05 Whop migration repair and bundle parity
+
+- Current branch: `feat/whop-full-management-api`; current code/doc HEAD before this checkpoint update: `aa3dbf4696f3d68218ec760df2090289f37efeea` plus the bundle-header correction in this commit. `main`: `593f112e9630b10646e8e288052bf24841dd746c`. PR #16 remains open/unmerged.
+- Fixed the incomplete SQL expression in `supabase/migrations/0055_whop_durable_action_approvals.sql` using explicit length and invalid-character checks. Removed a duplicated trailing SQL fragment that had been appended to the canonical migration, then rebuilt the 0055 block in `supabase/GIGO_ONE_FILE_SETUP.sql` from the canonical file. Direct comparison confirms the embedded 0055 block exactly equals the canonical migration (13,711 characters).
+- Added a regression assertion in `tests/whop-approval-governance.test.mjs` for the complete resource ID validation expression.
+- Relevant repair commits: `8df72b1361157599b6959390a4feb2fdf67806d9`, `9fad8b3933fc304d9d75f8403e104f30cb6cec63`, `dd5f465b0fb949f387f8c19a3709d7a87c5f8be8`, `a3bd4f313430c87da71ef114baf6829d5bdefb28`, `aa3dbf4696f3d68218ec760df2090289f37efeea`.
+- Latest CI run on prior head `2d7a1e0` failed at `npm run db:bundle:check` because the embedded 0055 block contained an extra duplicated tail. Typecheck and Wrangler dry-run build passed; npm tests were skipped after bundle parity failed. This has been corrected; a fresh workflow run for `aa3dbf4` was not yet returned by GitHub at the time of this checkpoint. Re-run/verify bundle parity, full tests and typecheck on the final exact head before proceeding.
+- Supabase project `evluebrvgleewebddhjl` (GiGo, ACTIVE_HEALTHY). Read-only introspection confirmed `approval_requests` and `operation_events` exist, but `whop_action_executions`, `approval_requests.whop_consumed_at`, and the three Whop approval RPCs do not exist. Migration 0055 is not applied. No DDL or data mutation was run.
+- Owner reports Whop credentials configured in Cloudflare; no live authenticated Whop request has verified them. PR preview is not production. Whop management routes remain read-only; all writes fail closed.
+- Bundle header now accurately states canonical range 0010-0055, owner-confirmed 0049-0053 applied, and 0054/0055 pending individual review/application. Full Whop management is approved product direction; mutations remain blocked pending the complete approval bridge.
+- No merge, production deployment, live Whop API request, account mutation, financial action or migration apply occurred.
+- Next: implement and test owner-authenticated Whop approval creation/consumption/finalization with exact canonical request hashes, idempotency, amount/currency limits, replay/concurrency/expiry/mismatch protections and ambiguous-outcome reconciliation. Verify each Whop endpoint and permission from current official docs before exposing any write. Triage the three npm high-severity advisories and Supabase Security Advisor findings before production release.
+
+## Latest checkpoint — 2026-12-05 Whop migration repair
+
+- Current branch: `feat/whop-full-management-api`; code HEAD before this documentation checkpoint: `dd5f465b0fb949f387f8c19a3709d7a87c5f8be8`. `main`: `593f112e9630b10646e8e288052bf24841dd746c`. PR #16 remains open and unmerged.
+- Repaired an incomplete SQL expression in `supabase/migrations/0055_whop_durable_action_approvals.sql` that would have made the migration invalid. The corrected resource ID guard uses explicit length and invalid-character checks. Synchronized the exact canonical migration in `supabase/GIGO_ONE_FILE_SETUP.sql` and added a regression assertion in `tests/whop-approval-governance.test.mjs`.
+- Repair commits: `cd367295e13634c893f24181ec0401d89d781073`, `872f9536a1040c40fcb4c3c0b072aa83a713c4c3`, `9e0a958fd8b6e322db300d18404d9b72e4df5f9f`, `8df72b1361157599b6959390a4feb2fdf67806d9`, `9fad8b3933fc304d9d75f8403e104f30cb6cec63`, `dd5f465b0fb949f387f8c19a3709d7a87c5f8be8`.
+- Verified the repaired SQL fragment is present in both the canonical migration and bundle, and the regression assertion is present. Latest GitHub Actions runs on `dd5f465`: GiGo checks `47568333936` and TypeScript typecheck `47568333979` were still running at checkpoint time; re-check before proceeding.
+- Connected Supabase project discovered as `evluebrvgleewebddhjl` (GiGo, ACTIVE_HEALTHY). Read-only schema inspection confirmed `approval_requests` and `operation_events` exist, but `whop_action_executions`, `approval_requests.whop_consumed_at`, and the three Whop approval RPCs do not exist yet. Therefore migration 0055 is not applied. No DDL or data mutation was run.
+- Current Whop adapter remains read-only; all write methods and resource actions remain blocked. Owner credentials are reported configured in Cloudflare but no live authenticated Whop request has verified them. The PR preview deployment is not the production Worker.
+- No merge, production deployment, Whop account mutation, financial action or migration apply occurred.
+- Next: inspect latest CI on the documentation-updated exact head; continue wiring owner-authenticated Whop approval creation, exact canonical request hashing, service-role atomic consumption/finalization, amount/currency limits and ambiguous-outcome reconciliation. Add replay, concurrent-consumption, expiry, rejection, mismatch and provider-timeout tests. Verify official Whop endpoint/scope contracts before enabling each mutation. Keep all writes fail-closed until the entire path passes security review.
+
 # GiGo — Next ChatGPT Session Handoff
+
+## Latest checkpoint — 2026-12-05 Whop PR #16
+
+- Branch: `feat/whop-full-management-api`; verified HEAD before handoff update: `56ff4ab2dcaace5725e2da4ea512959540007dcf`. Main: `593f112e9630b10646e8e288052bf24841dd746c`. PR #16 remains open/unmerged.
+- Read-only Whop routes currently cover products, plans, memberships, payments, transfer detail and withdrawal detail. Sensitive provider credentials and payout destination fields are redacted. All writes and resource actions return 423 before contacting Whop. No financial operation is enabled.
+- Latest-head checks passed: GitHub Actions runs `47558768334`, `47558772858`, `47558772884` (typecheck, Wrangler dry-run build, SQL bundle parity, npm tests); Cloudflare Workers Builds check `145795053362` succeeded. Test suite: 285/285 passed. This does not prove a production deployment or live Whop connection.
+- Fixed TS2367 errors by deleting unreachable mutation code behind the global write lock; updated `docs/WHOP_SETUP.md` to clarify that future writes require exact-request idempotency as well as approval. Commits: `725141d7053a004c8a21c965426b62714d050a23`, `56ff4ab2dcaace5725e2da4ea512959540007dcf`.
+- npm install reported three high-severity advisories; dependency audit/triage remains required before release.
+- No migration, live API request, secret change, Whop account mutation, financial operation, merge or verified production deployment occurred.
+
+### Next work
+1. Inspect and map the current Operations Centre approval lifecycle and durable audit/consumption RPCs (migrations 0037, 0039, 0049–0054 plus API handlers) before designing a Whop bridge.
+2. Bind any Whop write approval to the owner, exact resource/action/body, amount/currency, idempotency key and expiry; ensure atomic single-use consumption and durable pre/post audit/reconciliation.
+3. Verify official Whop API route/scope contracts for disputes, affiliates/partners and ledger before implementing; do not invent paths or scopes.
+4. Keep all mutations fail-closed. Do not merge PR #16 until implementation scope and security review are complete; do not claim production readiness from CI alone.
+
+## Latest checkpoint — 2026-12-05 Whop approval foundation
+
+- Branch `feat/whop-full-management-api`, verified pre-handoff HEAD `a20217b8a315caecfbe97b8c93f8173d124085c2`; `main` `593f112e9630b10646e8e288052bf24841dd746c`; PR #16 open/unmerged.
+- Whop adapter remains read-only. POST/PATCH/DELETE and resource actions return 423 before contacting Whop. Reads include products/plans/memberships/payments and transfer/withdrawal details; sensitive fields are redacted.
+- Draft migration `0055_whop_durable_action_approvals.sql` adds an Operations Centre-bound approval consumption ledger, exact action/target/hash/idempotency/amount/currency checks, atomic single-use consumption, execution outcome states and audit events. It is **not applied** and Worker routes are **not wired** to it. Keep writes disabled.
+- Bundle builder, one-file SQL bundle and tests updated for migration 0055. Added `tests/whop-approval-governance.test.mjs`. Latest-head CI runs passed typecheck, Wrangler dry-run, SQL bundle parity and 290/290 tests. This does not prove production deployment or live Whop connectivity.
+- Live Supabase schema read confirmed existing `approval_requests`, `operation_events`, `autonomy_approvals`, `whop_payment_events`; `whop_action_executions` absent. Migration-list endpoint returned empty despite these tables, so use direct schema introspection plus owner reports; do not infer all migrations missing. No DDL was applied.
+- Security Advisor findings to triage before release: 5 RLS-enabled/no-policy service tables (four Telegram tables and `whop_payment_events`), one mutable search path (`set_updated_at`), 6 anon and 15 authenticated SECURITY DEFINER grants, leaked-password protection disabled. Review each finding against intended owner/service access; do not apply blanket changes.
+- CI dependency installation reported three high-severity npm advisories; package-level triage still outstanding.
+- No live Whop API call, financial mutation, secret change, migration apply, merge or verified production deployment.
+
+### Next implementation steps
+1. Wire Worker to create an approval request via the existing owner-authenticated Operations Centre RPC and to consume/finalize via migration 0055's service-role RPCs.
+2. Canonicalize/hash the exact provider request; bind resource/action/target/amount/currency/idempotency; require the matching approved, unexpired approval ID; fail closed on replay, mismatch, expired/rejected approval or ambiguous provider outcome.
+3. Add concurrency, replay, expiry, amount/currency mismatch, provider timeout and finalization-failure tests. Keep provider writes disabled until all tests pass.
+4. Verify each Whop write endpoint, API version and required key scope from current official docs before adding routes; do not invent disputes/affiliate/ledger paths.
+5. Triage the npm high-severity advisories and Supabase Security Advisor findings. Verify Cloudflare production deployment and live read-only Whop connection separately; do not claim CI equals production.
 
 > Read this file and `memory.md` before doing any work. Always inspect the actual repository HEAD, branch state, CI and relevant source before editing.
 
@@ -733,3 +812,40 @@ PR #6 remains draft/open. No merge, deployment, SQL or secret changes. The owner
 - Whop remains NOT connected: owner must create webhook and set `WHOP_WEBHOOK_SECRET` (secret), `WHOP_OWNER_USER_ID` (Supabase Auth UUID), `WHOP_ACCOUNT_ID` (Whop `biz_...` ID), with existing Supabase server secret and `ALLOWED_ORIGINS`. Then deploy and send a signed event. No API key, payment or payout permission is required/added.
 - Image generation PR #14 remains merged, but migration 0054 is not applied and AI binding deployment/live smoke test remain pending. Keep Cloudflare Workers on Free, no prepaid credits/paid fallback. No production deployment is independently verified.
 - Next: verify post-merge main CI on current main SHA; then owner setup for migration 0054 and Whop webhook as separate actions, with authenticated live smoke tests after deployment.
+
+
+## 2026-12-05 — Whop full-management scope decision and follow-up
+
+Owner has explicitly approved GiGo managing the full Whop business scope, including supported financial operations. This supersedes the earlier read-only/financial-actions-prohibited direction. Owner reports all four Cloudflare settings are now added: WHOP_API_KEY, WHOP_WEBHOOK_SECRET, WHOP_ACCOUNT_ID and WHOP_OWNER_USER_ID. Do not ask for their values or repeat them in chat. This has not yet been independently verified by a live Worker request.
+
+PR #16 is still open and unmerged. Its current implementation is partial: product/plan CRUD, membership list/actions, payment history and explicitly confirmed refund/capture/void/retry. Payouts, withdrawals, transfers, ledger/balance, full affiliate/partner management and API-key administration are not implemented. Do not claim full account control is already available.
+
+Policy/doc alignment commits on the PR branch:
+- README.md: fa184a3e9bcafdfd51bf4ba5fc9e1f200bb1dbdb
+- docs/WHOP_SETUP.md: 9c81b16247fc0afc2a6c9f763906ff6cdec37fd9
+- memory.md: e9ba28c13f6d64d4375fc58cb56c85907744a850
+
+The PR head has moved after those documentation commits; fetch the current exact head before running or evaluating checks. GitHub PR metadata returned mergeable=false at the last check; investigate whether this is a base conflict or transient calculation. Do not merge while the implementation remains incomplete or checks/conflicts are unresolved.
+
+Next work: verify official current Whop API endpoint schemas and required key scopes; implement payout quote/method/payout lifecycle, transfers, balances/ledger, affiliate/partner management and disputes as supported; add durable audit and Operations Centre approval/policy integration, amount/currency limits, idempotency, replay protection, reconciliation, sandbox tests and failure-path tests. Keep high-impact autonomous money movement disabled until these controls pass and owner configures a bounded policy. Then rerun full CI on the exact head, resolve conflicts, update this handoff/memory, and request merge authorization only if needed by repository controls.
+
+
+## 2026-12-05 — Whop PR #16 readiness checkpoint
+
+- Current PR #16 branch was rechecked at `2e97d10c6f2935afa5ca533b9caa75fe179ef261`; main was `593f112e9630b10646e8e288052bf24841dd746c`. PR remains open and unmerged.
+- Both exact-head CI runs `47557193808` and `47557193821` failed on one test assertion: setup guide omitted literal "payouts". Added wording in `docs/WHOP_SETUP.md` commit `0f06b4040ad52d4de64b8033725ae7fa11c0ee0a`. Fresh checks are pending on the updated head.
+- Code review found that Whop payment mutations and membership transfers are currently gated only by an HTTP confirmation header and idempotency key; they are not bound to durable Operations Centre approvals and do not create durable pre/post audit events. Existing migrations 0037/0039 intentionally deny financial actions. This is a production blocker, not a documentation issue. Do not merge or enable mutations before a new forward-only migration and server-side approval/audit implementation are reviewed and tested.
+- The PR does not yet implement payout/withdrawal lifecycle, transfer/ledger/balance, full affiliate/partner administration or dispute lifecycle. Whop API key scopes and account eligibility must be verified; no live request has been made.
+- No SQL/migration, secret, deployment, live Whop request, payment/refund/transfer/payout or external account mutation occurred.
+- Immediate next task: implement and test a dedicated forward migration/runtime contract for owner-bound Whop approvals, durable idempotent audit and reconciliation; keep financial mutation routes fail-closed until this is complete. Add documented read-only endpoint coverage only after checking current Whop schemas. Then re-run full CI at exact head, merge only if all checks and review pass, and verify deployment/live read-only connection separately.
+
+
+## 2026-12-05 — Whop read-only expansion checkpoint
+
+- Final PR #16 source head at this checkpoint: 350aa8133740577e88ee27620dfc5b2328bb793d.
+- Added read-only transfer and withdrawal detail retrieval routes. Sensitive payout destination/bank fields are redacted. Official Whop docs require payout:transfer:read for transfer retrieval and payout:withdrawal:read plus payout:destination:read for withdrawal retrieval. Account scopes not live-verified.
+- All non-GET management requests return 423 before reaching Whop. This includes CRUD, membership mutations, refunds/capture/void/retry and money movement. Lock remains until Operations Centre approvals, exact-parameter binding, durable audit, idempotency, limits, replay protection and reconciliation are implemented and tested.
+- Tests cover mutation lock and read-only transfer/withdrawal redaction. README and WHOP_SETUP reflect read-only rollout.
+- Commits: a2a992b adapter; ee24867 and 422f7fe tests; 230dcac setup docs; 350aa81 README. Exact-head typecheck run 47558214537 was in progress; full suite status unverified.
+- No live API calls, DB migrations, secret changes, financial actions, deployment or merge.
+- Next: verify exact-head CI; design forward-only Whop approval/audit migration/runtime path; research official docs for affiliate/partner, ledger and dispute routes. Never re-enable writes before safeguards are proven.

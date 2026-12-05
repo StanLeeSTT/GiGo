@@ -1,39 +1,116 @@
-# Connect Whop to GiGo — read-only monitoring
+# Connect Whop to GiGo — management API and signed webhooks
 
-GiGo already contains a signature-verified webhook receiver and an owner-only read-only sales report. Your Whop account is **not connected** until you complete the steps below and a signed event is verified.
+GiGo now has a server-side Whop management adapter in addition to its existing signed sales webhook and owner-only sales report. The adapter uses Whop's current REST API at `https://api.whop.com/api/v1` and pins requests to API version date `2026-12-04-2`.
 
-## 1. Create a webhook in Whop
+## 1. Cloudflare Worker settings
 
-In your Whop business/developer dashboard, create a webhook that points to the exact endpoint shown in Analytics → Whop sales monitor:
+Open Cloudflare → Workers & Pages → `gigo-api` → Settings → Variables and Secrets.
+
+Set:
+
+| Name | Type | Value |
+|---|---|---|
+| `WHOP_API_KEY` | Secret | Your Whop Account API key |
+| `WHOP_WEBHOOK_SECRET` | Secret | Signing secret for the GiGo webhook |
+| `WHOP_ACCOUNT_ID` | Text | Your Whop business ID (`biz_...`) |
+| `WHOP_OWNER_USER_ID` | Text | Your GiGo owner's Supabase Auth UUID |
+
+Keep the existing `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY` (or existing service-role secret), and trusted HTTPS `ALLOWED_ORIGINS` settings unchanged. Never place the Whop API key or webhook secret in GitHub, browser JavaScript, or ChatGPT.
+
+The Whop API key must be an **Account API key** for the same business ID. Grant only the scopes needed for the operations you want to enable. Whop returns 403 when a key lacks a required permission; GiGo must not try to bypass provider permissions.
+
+## 2. Deploy and verify the API connection
+
+Save the Worker settings and deploy the `gigo-api` Worker. Sign in to GiGo as the configured owner, then the authenticated client can call:
+
+`GET /api/v1/integrations/whop/verify`
+
+This performs a real, minimal products read against the configured Whop account. A successful result confirms that the API key is accepted and the account scope is reachable. The status screen only reports whether a key is present; it does not prove the key works.
+
+## 3. Supported read-only management routes
+
+All routes require the signed-in GiGo owner session. The API key is only used server-side. In this release the connector is deliberately **read-only**:
+
+| GiGo route | Capability |
+|---|---|
+| `GET /api/v1/integrations/whop/manage/products` | List products |
+| `GET /api/v1/integrations/whop/manage/products/{id}` | Retrieve a product |
+| `GET /api/v1/integrations/whop/manage/plans` | List pricing plans |
+| `GET /api/v1/integrations/whop/manage/plans/{id}` | Retrieve a plan |
+| `GET /api/v1/integrations/whop/manage/memberships` | List customer memberships |
+| `GET /api/v1/integrations/whop/manage/memberships/{id}` | Retrieve a membership |
+| `GET /api/v1/integrations/whop/manage/payments` | Read payment history |
+| `GET /api/v1/integrations/whop/manage/payments/{id}` | Retrieve a payment |
+| `GET /api/v1/integrations/whop/manage/transfers/{id}` | Retrieve a transfer (requires Whop transfer-read scope) |
+| `GET /api/v1/integrations/whop/manage/withdrawals/{id}` | Retrieve a withdrawal (requires Whop withdrawal and payout-destination read scopes) |
+
+Transfer and withdrawal detail routes use Whop's documented retrieve endpoints. The connector redacts payout destination and bank-account fields from returned data. The API key must still have the relevant Whop scopes; a 403 is surfaced as a permission failure, never bypassed.
+
+### Owner-approved action workflow (first guarded write increment)
+
+The Worker now includes a two-step, owner-only approval bridge for a deliberately limited non-payment action set. It is not an unrestricted write API.
+
+1. Create an approval with `POST /api/v1/integrations/whop/manage/approvals`, a signed-in owner session and an `Idempotency-Key` header. The JSON body contains `resource`, `action`, optional `resource_id`, and exact `parameters`.
+2. GiGo hashes the normalized provider request and creates a 30-minute, high-risk Operations Centre approval. The full request is bound to the approval; changing any parameter invalidates it.
+3. Review and approve the request in Operations Centre. A generic approval or a chat message is not enough.
+4. Execute with `POST /api/v1/integrations/whop/manage/execute`, the same `Idempotency-Key`, and JSON containing `approval_id`, `resource`, `action`, `resource_id` and the exact same `parameters`.
+5. GiGo atomically consumes the approval through the service-role RPC before contacting Whop, then records the provider result in the durable execution ledger and Operations Centre audit.
+
+Initial enabled actions (only after migration 0055 is applied and the branch is merged/deployed):
+- Products: create, update and delete.
+- Memberships: cancel, pause, resume and uncancel. Pause requests cannot set `void_payments=true`.
+
+The approval request must be created and executed through the same owner account. Requests without a verified owner session, required Supabase credentials, a matching approved record, or the original idempotency key fail closed. Provider timeouts and server errors are recorded as unknown/reconciliation-required; they are never blindly retried. A consumed approval cannot be reused.
+
+**Still disabled:** payment refunds/retries/voids, charges, payouts, withdrawals, transfers, plan and affiliate administration, disputes, webhook/API-key administration and any action that moves money. Those require endpoint-specific scope verification, amount/currency policy limits, reconciliation and additional tests. The approval bridge being present does not authorize autonomous financial execution.
+
+Migration `0055_whop_durable_action_approvals.sql` is still pending. Do not use the historical `GIGO_ONE_FILE_SETUP.sql` bundle against the existing project; after explicit approval, review and apply only the pending migration individually. The latest branch has not yet passed its post-change CI checks and is not production-ready.
+
+## 4. Signed sales webhook
+
+Create a Whop webhook at:
 
 `https://gigo-api.thegreatmind601.workers.dev/api/v1/webhooks/whop`
 
-Subscribe only to:
+Subscribe to:
 - `payment.succeeded`
 - `payment.failed`
 - `refund.created`
 - `dispute.created`
 
-Copy the signing secret for this webhook. Never paste it into ChatGPT, GitHub source files or browser code.
+Copy the webhook signing secret into `WHOP_WEBHOOK_SECRET`. The receiver verifies signatures, rejects stale timestamps and account mismatches, deduplicates delivery IDs, and stores only allow-listed sales facts.
 
-## 2. Configure the Cloudflare Worker
+## 5. Approved full-management direction and current implementation boundary
 
-In Cloudflare → Workers & Pages → `gigo-api` → Settings → Variables and Secrets, set:
+The owner has explicitly approved expanding GiGo from sales monitoring to full Whop business management. This approval changes GiGo's product policy; it does **not** mean every endpoint is already implemented, every API-key scope is granted, or Whop has enabled every financial capability for this account.
 
-| Name | Type | Value |
-|---|---|---|
-| `WHOP_WEBHOOK_SECRET` | Secret | Signing secret copied from this Whop webhook |
-| `WHOP_OWNER_USER_ID` | Variable | Your GiGo owner UUID from Supabase Auth |
-| `WHOP_ACCOUNT_ID` | Variable | Your Whop business ID beginning `biz_` |
+### Implemented in this PR (not live until merged, deployed and verified)
 
-Keep existing `SUPABASE_URL` and `SUPABASE_SECRET_KEY` configured. Do not create or add a Whop API key for this webhook-only integration. Save and deploy the Worker after changing settings.
+- Owner-authenticated, server-side read access to products, plans, memberships and payment records.
+- Read-only transfer and withdrawal detail retrieval using Whop's documented API routes.
+- Redaction of payout-destination and bank-account data in provider responses.
+- All mutation methods fail closed with HTTP 423 until GiGo's durable Operations Centre approval/audit controls are implemented.
+- Owner-session enforcement, fixed Whop API host/version, account-scoped list filters, request-size limits, provider credential redaction and request timeouts.
+- Existing signed sales webhook and owner-only Analytics reporting remain separate.
 
-## 3. Verify
+### Approved next implementation areas
 
-Return to GiGo → Analytics. The Whop monitor should report that the webhook is configured. Send a supported signed test event from Whop if the dashboard offers that option, or use a test payment event. Then confirm the verified event appears in the report.
+Build and test the remaining management surface against Whop's current official API contract and actual key permissions:
 
-The receiver rejects invalid signatures, stale timestamps and events from a different Whop business. Duplicate event IDs are ignored. Only allow-listed sales facts are stored; raw webhook bodies and customer contact details are not saved.
+- Payouts: withdrawal visibility, quotes, saved payout methods and payout execution.
+- Transfers and balance/ledger visibility and reconciliation.
+- Full affiliate/partner administration and commissions.
+- Refund/dispute lifecycle and other supported payment operations.
+- API-key and webhook administration only where Whop exposes supported, appropriately scoped endpoints.
 
-## Permanent financial boundary
+Do not invent endpoint paths, permission names or request bodies. Confirm the current official API contract, version date, required scopes, account eligibility and sandbox behaviour before implementing each capability. Whop may reject operations that are not enabled for this business.
 
-GiGo only observes signed payment, failure, refund and dispute events. It does not create checkout sessions, issue refunds, transfer funds, withdraw money, manage balances or operate Whop payouts. Whop retains payment and payout control. Observed amounts are not reconciled net proceeds, and GiGo does not yet calculate 50/50 partner shares.
+### Financial and operational safeguards
+
+- The owner has authorized the product direction for GiGo to perform financial operations. Each operation must still follow a configured authorization policy; high-impact money movement should require a fresh, explicit owner approval unless the owner later configures a bounded automation policy.
+- Every mutation must use an idempotency key and durable audit record with actor, action, target, amount/currency where applicable, policy/approval reference, provider response identifier and outcome. Never log secrets or unnecessary payment credentials.
+- Add limits, duplicate detection, replay protection, clear confirmation summaries, failure handling and reconciliation before enabling payout/transfer automation.
+- Never infer approval from a chat statement about general capability when a specific live money movement is being initiated. A specific high-impact transaction must be authorized through GiGo's approval workflow.
+- Keep autonomous financial actions disabled until Operations Centre approvals, durable audit logging, policy limits and sandbox/end-to-end tests are connected.
+- GiGo's signed webhook remains independent of the API key. The API connection is not live until the Worker is deployed and the authenticated verification request succeeds.
+- The adapter does not create any paid Whop or Cloudflare service. Whop's fees, eligibility checks and account permissions remain controlled by Whop.

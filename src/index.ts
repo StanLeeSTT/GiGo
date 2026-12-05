@@ -11,6 +11,7 @@ import { buildSafeHttpProviderRegistration, buildExternalCollectionProviderRegis
 import { buildResearchDocumentIngestionPlan } from "./research/ingest";
 import { creativeImageObjectKey, decodeGeneratedJpeg, FREE_IMAGE_MODEL, FREE_IMAGE_STEPS, IMAGE_GENERATION_DAILY_BUDGET_NEURONS, IMAGE_GENERATION_RESERVATION_NEURONS, parseCreativeGenerationInput } from "./creative/generation";
 import { normalizeWhopSalesEvent, verifyWhopWebhook } from "./integrations/whop";
+import { handleWhopManagementRequest } from "./integrations/whop-management";
 import { dispatchCollectionBatch } from "./collection/dispatch";
 import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
 export interface Env {
@@ -32,6 +33,7 @@ export interface Env {
   CLOUDFLARE_AI_MODEL?: string;
   MAXUN_BASE_URL?: string;
   MAXUN_API_KEY?: string;
+  WHOP_API_KEY?: string;
   WHOP_WEBHOOK_SECRET?: string;
   WHOP_OWNER_USER_ID?: string;
   WHOP_ACCOUNT_ID?: string;
@@ -1796,6 +1798,27 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/v1/integrations/whop/verify" || url.pathname.startsWith("/api/v1/integrations/whop/manage/")) {
+      if (request.method !== "GET" && request.method !== "POST" && request.method !== "PATCH" && request.method !== "DELETE") {
+        return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Unsupported Whop management method." } }, 405, headers);
+      }
+      const token = bearerToken(request);
+      if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to manage Whop." } }, 401, headers);
+      try {
+        const userId = await verifiedUserId(token, env);
+        if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
+        if (!env.WHOP_OWNER_USER_ID || userId !== env.WHOP_OWNER_USER_ID) {
+          return json({ error: { code: "FORBIDDEN", message: "Whop management is restricted to the configured GiGo owner." } }, 403, headers);
+        }
+        const result = await handleWhopManagementRequest(request, env, url, { userId, accessToken: token });
+        const responseHeaders = new Headers(result.headers);
+        headers.forEach((value, key) => responseHeaders.set(key, value));
+        return new Response(result.body, { status: result.status, headers: responseHeaders });
+      } catch {
+        return json({ error: { code: "WHOP_MANAGEMENT_AUTH_FAILED", message: "Could not verify the GiGo owner session." } }, 502, headers);
+      }
+    }
+
     if (url.pathname === "/api/v1/integrations/whop/status") {
       if (request.method !== "GET") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is supported." } }, 405, headers);
       const token = bearerToken(request);
@@ -1808,6 +1831,8 @@ export default {
         const accountIdValid = /^biz_[A-Za-z0-9_-]{4,120}$/.test(env.WHOP_ACCOUNT_ID ?? "");
         const missing: string[] = [];
         if (!env.WHOP_WEBHOOK_SECRET) missing.push("WHOP_WEBHOOK_SECRET");
+        const missingManagement: string[] = [];
+        if (!env.WHOP_API_KEY) missingManagement.push("WHOP_API_KEY");
         if (!ownerIdValid) missing.push("WHOP_OWNER_USER_ID");
         if (!accountIdValid) missing.push("WHOP_ACCOUNT_ID");
         if (!(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) missing.push("SUPABASE_SECRET_KEY");
@@ -1817,6 +1842,9 @@ export default {
         if (!origin) missing.push("ALLOWED_ORIGINS");
         return json({ data: {
           configured: missing.length === 0 && userId === env.WHOP_OWNER_USER_ID,
+          api_key_configured: Boolean(env.WHOP_API_KEY),
+          management_configured: missingManagement.length === 0 && userId === env.WHOP_OWNER_USER_ID,
+          missing_management_settings: missingManagement,
           webhook_endpoint: origin ? new URL("/api/v1/webhooks/whop", origin).href : null,
           missing_settings: missing,
           required_events: ["payment.succeeded", "payment.failed", "refund.created", "dispute.created"],
