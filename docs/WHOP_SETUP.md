@@ -27,40 +27,30 @@ Save the Worker settings and deploy the `gigo-api` Worker. Sign in to GiGo as th
 
 This performs a real, minimal products read against the configured Whop account. A successful result confirms that the API key is accepted and the account scope is reachable. The status screen only reports whether a key is present; it does not prove the key works.
 
-## 3. Supported management routes
+## 3. Supported read-only management routes
 
-All routes require the signed-in GiGo owner session. The API key is only used server-side.
+All routes require the signed-in GiGo owner session. The API key is only used server-side. In this release the connector is deliberately **read-only**:
 
 | GiGo route | Capability |
 |---|---|
 | `GET /api/v1/integrations/whop/manage/products` | List products |
-| `POST /api/v1/integrations/whop/manage/products` | Create a product |
 | `GET /api/v1/integrations/whop/manage/products/{id}` | Retrieve a product |
-| `PATCH /api/v1/integrations/whop/manage/products/{id}` | Update product details and affiliate settings |
-| `DELETE /api/v1/integrations/whop/manage/products/{id}` | Delete a product |
 | `GET /api/v1/integrations/whop/manage/plans` | List pricing plans |
-| `POST /api/v1/integrations/whop/manage/plans` | Create a plan |
-| `PATCH /api/v1/integrations/whop/manage/plans/{id}` | Update plan pricing/settings |
-| `DELETE /api/v1/integrations/whop/manage/plans/{id}` | Delete a plan |
+| `GET /api/v1/integrations/whop/manage/plans/{id}` | Retrieve a plan |
 | `GET /api/v1/integrations/whop/manage/memberships` | List customer memberships |
-| `POST /api/v1/integrations/whop/manage/memberships/{id}/{action}` | Supported membership actions |
+| `GET /api/v1/integrations/whop/manage/memberships/{id}` | Retrieve a membership |
 | `GET /api/v1/integrations/whop/manage/payments` | Read payment history |
-| `POST /api/v1/integrations/whop/manage/payments/{id}/refund` | Request a refund |
-| `POST /api/v1/integrations/whop/manage/payments/{id}/capture` | Capture a payment |
-| `POST /api/v1/integrations/whop/manage/payments/{id}/void` | Void a payment |
-| `POST /api/v1/integrations/whop/manage/payments/{id}/retry` | Retry a payment |
+| `GET /api/v1/integrations/whop/manage/payments/{id}` | Retrieve a payment |
+| `GET /api/v1/integrations/whop/manage/transfers/{id}` | Retrieve a transfer (requires Whop transfer-read scope) |
+| `GET /api/v1/integrations/whop/manage/withdrawals/{id}` | Retrieve a withdrawal (requires Whop withdrawal and payout-destination read scopes) |
 
-Membership actions currently allow `cancel`, `extend`, `pause`, `reactivate`, `resume`, `resync-access`, `apply-promo-code`, `assign-affiliate`, and `transfer`. The provider still decides which actions and fields are permitted by the API key.
+Transfer and withdrawal detail routes use Whop's documented retrieve endpoints. The connector redacts payout destination and bank-account fields from returned data. The API key must still have the relevant Whop scopes; a 403 is surfaced as a permission failure, never bypassed.
 
-### Write-operation safeguards
+### Write-operation status
 
-Every write requires both:
-- `x-gigo-confirm-action: I_CONFIRM_WHOP_CHANGE`
-- A unique `Idempotency-Key` header (8–255 safe characters).
+All POST, PATCH and DELETE routes currently return `423 WHOP_MUTATIONS_TEMPORARILY_DISABLED` without contacting Whop. This includes product/plan changes, membership actions, refunds, captures, voids, retries, payouts and transfers. Confirmation headers and idempotency keys alone are not sufficient safeguards.
 
-GiGo injects the configured business ID into product, plan, membership and payment requests rather than trusting a caller-supplied account identifier. List routes accept only an allow-list of filter parameters. Provider responses have known credential fields such as `client_secret` removed.
-
-The confirmation header is a deliberate action guard, not a substitute for the future Operations Centre approval/audit workflow. Do not call write routes from autonomous jobs until that approval workflow is connected and tested.
+Writes will be re-enabled only after the Operations Centre has a tested owner-bound approval contract, exact-parameter binding, durable pre/post audit events, bounded amount/currency limits, replay protection, failure recovery and reconciliation. No autonomous money movement is enabled.
 
 ## 4. Signed sales webhook
 
@@ -82,10 +72,11 @@ The owner has explicitly approved expanding GiGo from sales monitoring to full W
 
 ### Implemented in this PR (not live until merged, deployed and verified)
 
-- Product and plan list/create/update/delete routes.
-- Membership list and documented membership actions.
-- Payment history and explicitly confirmed refund/capture/void/retry requests.
-- Owner-session enforcement, business scoping, allow-listed list filters, request-size limits, provider credential redaction, timeout and idempotency requirements.
+- Owner-authenticated, server-side read access to products, plans, memberships and payment records.
+- Read-only transfer and withdrawal detail retrieval using Whop's documented API routes.
+- Redaction of payout-destination and bank-account data in provider responses.
+- All mutation methods fail closed with HTTP 423 until GiGo's durable Operations Centre approval/audit controls are implemented.
+- Owner-session enforcement, fixed Whop API host/version, account-scoped list filters, request-size limits, provider credential redaction and request timeouts.
 - Existing signed sales webhook and owner-only Analytics reporting remain separate.
 
 ### Approved next implementation areas
