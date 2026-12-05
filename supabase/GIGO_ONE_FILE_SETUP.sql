@@ -1,13 +1,13 @@
 -- =============================================================================
 -- GiGo: ONE-FILE PENDING DATABASE SETUP
 -- =============================================================================
--- Scope: embeds canonical migrations 0010 through 0053 in their exact order. This is a historical bootstrap bundle, not an incremental update.
+-- Scope: embeds canonical migrations 0010 through 0055 in their exact order. This is a historical bootstrap bundle, not an incremental update.
 --
 -- IMPORTANT: This bundle is specifically for the existing GiGo Supabase
 -- project. The known baseline migrations 0001 and 0004-0009 are already
--- applied there. Migrations 0010-0048 have already been applied to the existing owner project. Migration files 0049-0051 are subsequent standalone changes. The application status of 0002/0003 was uncertain when this historical bundle was assembled; it safely re-applies their idempotent trigger/function/index definitions before migrations 0010+.
+-- applied there. Migrations 0010-0048 have already been applied to the existing owner project; the owner has confirmed migrations 0049-0053 were also applied. Migrations 0054 (creative image generation) and 0055 (Whop action approvals) remain separate pending migrations and must be reviewed and applied individually only after explicit approval. The application status of 0002/0003 was uncertain when this historical bundle was assembled; it safely re-applies their idempotent trigger/function/index definitions before migrations 0010+.
 --
--- DO NOT RUN THIS FILE AGAIN against the existing GiGo project: its 0010-0048 migrations are already applied, and its preflight intentionally stops when collection tables exist. After reviewing the current database state and obtaining explicit approval, apply only standalone migrations 0049 through 0053 in order, once each. Do not use this historical bundle as an incremental migration.
+-- DO NOT RUN THIS FILE AGAIN against the existing GiGo project: its 0010-0048 migrations and owner-confirmed 0049-0053 migrations are already applied, and its preflight intentionally stops when collection tables exist. Review the current database state and apply only the specific pending standalone migrations (currently 0054 and 0055) individually, once each, after explicit approval. Do not use this historical bundle as an incremental migration.
 --
 -- The canonical individual files in supabase/migrations/ are deliberately
 -- retained. Do NOT delete them: they are the source of truth for migration
@@ -25,8 +25,9 @@
 --
 -- This bundle does NOT configure Cloudflare/R2, API secrets, provider
 -- credentials, sender domains, GitHub Actions secrets or deploy the Worker.
--- It does not activate external outreach sending. Financial actions remain
--- prohibited by GiGo's application governance.
+-- It does not activate external outreach sending. Full Whop business management
+-- is an approved product direction, but Whop mutations remain fail-closed until
+-- the owner-bound approval bridge, audit, limits and reconciliation are live.
 -- =============================================================================
 
 BEGIN;
