@@ -15,6 +15,7 @@ test("document ingestion maps decoded text to a provenance source and unreviewed
   assert.equal(plan.source.url, "gigo://research-document/" + document.id);
   assert.equal(plan.source.source_type, "report");
   assert.equal(plan.source.metadata.research_document_id, document.id);
+  assert.equal(plan.source.metadata.ingestion_origin, "private_supabase_storage_upload");
   assert.equal(plan.source.metadata.claim_verification, "not_performed");
   assert.equal(plan.passages.length, 2);
   assert.equal(plan.passages[1].locator_value, "2");

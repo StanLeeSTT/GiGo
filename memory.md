@@ -2315,3 +2315,42 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - No Supabase migrations, database mutations, secrets, external outreach, financial actions or production deployment were performed. A successful Cloudflare preview build is not proof the production Worker is deployed or end-to-end integrations work.
 - Main HEAD verified as `93d4dba5fc180f2d3215b14e3dfb04b8023f6c90` immediately after merge.
 - Next: inspect latest main tree and workflow runs; verify production deployment separately. Then continue the next highest-impact implementation: supported PDF text extraction with bounded parsing, file type/size validation and regression tests. Preserve private storage and avoid rerunning owner-confirmed migrations 0052/0053.
+
+
+## 2026-12-05 — Correct research document storage provenance and refresh handoff
+
+- Rechecked current main and branch before editing. Main includes PR #12 merge `93d4dba5fc180f2d3215b14e3dfb04b8023f6c90` and a subsequent memory commit `adff76ebfe57b63dd0a04030aec282cdf98e6ea4`. Main CI runs `47467971573` and `47467991377` completed successfully on their exact respective heads.
+- On `feat/research-pdf-text-extraction`, corrected a stale provenance label in `src/research/ingest.ts`: `private_r2_upload` was inaccurate because current storage is Supabase Storage. It is now `private_supabase_storage_upload`.
+- Added regression assertion in `tests/research-document-ingestion.test.mjs` for the actual Supabase storage provenance.
+- Updated `docs/NEXT_SESSION_HANDOFF.md` with an authoritative 2026-12-05 checkpoint, merged PRs, CI state, known live-verification gaps, and accurate PDF/OCR limitations. Earlier sections are historical and superseded by this latest dated checkpoint.
+- Commits: `d7c0e65e541562a4def8ba8bfe048e6d8b25e6b4` (ingestion metadata), `7c70dcf23a75ee5a656fee3561215e122080056f` (regression test), `50843157312665f3c167f523f40beb903f6371a5` (handoff).
+- Branch head `50843157312665f3c167f523f40beb903f6371a5`; CI runs `47468149662` and `47468146646` were in progress at checkpoint. Do not open or merge a PR until they pass.
+- No migrations, database changes, secrets, production deployment or external side effects. Owner-confirmed migrations 0052/0053 remain applied and must not be rerun.
+- PDF extraction is still not implemented. Investigated edge-compatible PDF extraction options; parsing inside the Cloudflare Worker risks exceeding the Free plan's CPU budget. Next design should prefer local/browser extraction or a properly authenticated durable offload. Do not send private uploads to third-party APIs by default. OCR for scanned PDFs remains a separate feature.
+- Next: inspect exact branch CI results. If green, open a small PR for the provenance/handoff correction. Then design PDF text extraction around free-tier CPU and private-data constraints before implementing. Separately verify production deployment and owner Android upload/download/delete smoke test; neither is proven by CI.
+
+
+## 2026-12-05 — Close superseded duplicate operating-manual PR
+
+- Confirmed PR #10 (`feat/gigo-autonomous-operating-manual`) contained the older, pre-PR #11-base version of the same five-file operating-manual change that was corrected, retested and successfully merged through PR #12.
+- Closed PR #10 as superseded; PR #12 is the canonical merged implementation at `93d4dba5fc180f2d3215b14e3dfb04b8023f6c90`. No code branch was merged from PR #10.
+- PR #10's old Cloudflare preview referred to commit `24a3033`; it is not evidence of current production deployment.
+- No production deployment, database changes, migrations, secrets or external actions.
+- Next: complete CI on `feat/research-pdf-text-extraction`, then decide whether to open its narrow provenance/handoff correction PR. PDF parsing remains a separate design task due Workers Free CPU constraints.
+
+
+## 2026-12-05 — Provenance correction CI verification
+
+- Rechecked branch head `078037002b936ad493a620a5541b635134206a2b` against main `adff76ebfe57b63dd0a04030aec282cdf98e6ea4`: exactly five commits ahead, zero behind. The complete diff is limited to `src/research/ingest.ts`, `tests/research-document-ingestion.test.mjs`, `docs/NEXT_SESSION_HANDOFF.md` and `memory.md`.
+- Latest branch CI run `47468202442` completed successfully on the exact head `078037002b936ad493a620a5541b635134206a2b`. This resolves the earlier pending status. The code/test commits also had successful checks on their respective heads.
+- The provenance correction remains narrow and does not implement PDF extraction. No new dependency, migration, database mutation, secret change, deployment or live integration test occurred.
+- Next: open a narrowly scoped PR for the provenance and documentation correction; merge only after PR checks pass. Then design and implement PDF extraction with free-tier CPU and private-data constraints, while separately tracking Whop (not connected), image generation (not built), Telegram and production smoke tests.
+
+
+## 2026-12-05 — Open PR #13 for research provenance correction
+
+- Opened PR #13, `Correct research document storage provenance`: https://github.com/StanLeeSTT/GiGo/pull/13.
+- PR head at creation: `d0028b12a9746b04a5df40f2ba5dd72b27548aa9`; base main: `adff76ebfe57b63dd0a04030aec282cdf98e6ea4`. PR is open and unmerged. Branch CI run `47469109837` passed on the exact head with typecheck, Wrangler dry-run, SQL bundle parity and tests.
+- PR checks are separate and must be inspected before merge. Do not treat PR creation or branch CI as deployment.
+- Scope remains four files: `src/research/ingest.ts`, `tests/research-document-ingestion.test.mjs`, this handoff and `memory.md`. No PDF parser, Whop connection, image generation, migration, database mutation, secret or deployment is included.
+- Next: verify PR #13 checks, merge only when green, then verify main and main CI. Continue with a design/implementation plan for bounded PDF extraction and the free-only image generation capability. Whop remains unconnected and requires owner setup of the webhook secret/account details.
