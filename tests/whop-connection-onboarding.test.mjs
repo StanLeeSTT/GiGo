@@ -19,9 +19,10 @@ test("Whop status endpoint reports configuration without returning secret values
 test("Analytics explains the missing Whop setup and exact webhook endpoint",()=>{
  assert.ok(page.includes('id="whop-setup-guide"'));
  assert.ok(client.includes("/api/v1/integrations/whop/status"));
- assert.ok(client.includes("WHOP_WEBHOOK_SECRET"));
- assert.ok(client.includes("WHOP_OWNER_USER_ID"));
- assert.ok(client.includes("WHOP_ACCOUNT_ID"));
+ assert.ok(client.includes("setup.missing_settings"));
+ assert.ok(guide.includes("WHOP_WEBHOOK_SECRET"));
+ assert.ok(guide.includes("WHOP_OWNER_USER_ID"));
+ assert.ok(guide.includes("WHOP_ACCOUNT_ID"));
  assert.ok(guide.includes("/api/v1/webhooks/whop"));
  assert.ok(guide.includes("payment.succeeded"));
  assert.ok(guide.includes("payouts"));
