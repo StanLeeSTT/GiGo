@@ -2567,3 +2567,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Live verification passed: `public.whop_action_executions` exists; `approval_requests.whop_consumed_at` exists; both `gigo_consume_whop_action_approval` and `gigo_finish_whop_action_execution` exist; the approval audit trigger exists exactly once; execution ledger RLS is enabled.
 - Supabase security lint still reports existing warnings for older SECURITY DEFINER functions and leaked-password protection. These were not modified as part of Whop 0055.
 - Not yet complete: PR for corrective source changes, CI, actual Worker-to-Whop authenticated verification, secret/config validation without revealing credentials, and end-to-end non-destructive read-only verification. No Whop write or financial action was executed. Keep all mutation routes behind explicit owner approval and fail-closed until all checks pass.
+
+
+## 2026-12-05 — Whop 0055 corrective PR merged
+- Corrective PR #17 (`fix(whop): repair migration 0055 approval bridge`) merged successfully to `main` using squash merge. Merge commit: `d12ce94fb0da6137365ec1e95bae6f62b556c7cb`.
+- PR #17 checks passed before merge: GiGo checks completed successfully, including TypeScript typecheck, Worker build, database bundle consistency check and full Node test suite; separate TypeScript/browser syntax/collection test workflow also passed.
+- Supabase 0055 remains applied and verified. Privilege checks: anon/authenticated cannot execute consume/finalize RPCs; service_role can. anon cannot read execution ledger; authenticated owner reads are permitted; service_role can insert ledger records.
+- Post-merge push CI run `47572540894` was still in progress at handoff; poll for its final conclusion.
+- Production Worker deployment and authenticated Whop API verification are NOT confirmed: this environment cannot inspect Cloudflare secret values or reach the deployed Worker hostname (network DNS lookup failed). Do not claim the integration is production-ready or activate writes based on GitHub/Supabase checks alone.
+- No live Whop mutations, membership changes, product changes, transfers, payouts or other financial actions were executed. Preserve owner approval and fail-closed protections.
