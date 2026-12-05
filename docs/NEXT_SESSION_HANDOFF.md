@@ -681,3 +681,14 @@ PR #6 remains draft/open. No merge, deployment, SQL or secret changes. The owner
 - No migration was applied, no Cloudflare binding deployed, no production secrets changed and no live image was generated. Migration 0054 is pending owner application after code approval. Migrations 0052/0053 remain owner-confirmed applied; never rerun them.
 - Whop remains unconnected. Existing webhook receiver and read-only report code are already present; still requires the owner to configure `WHOP_WEBHOOK_SECRET`, `WHOP_OWNER_USER_ID`, and `WHOP_ACCOUNT_ID`, then deliver a signed test event. Do not enable payouts or payment controls.
 - Next: verify CI on the latest branch head, review/fix any issues, then open a PR. After merge, have the owner apply migration 0054 once, verify the Cloudflare Workers Free AI binding deployment, and perform an authenticated one-image preview/download/delete smoke test. Then proceed with Whop connection instructions and live webhook verification.
+
+
+## 2026-12-05 — Open PR #14 for free-only image generation
+
+- Opened PR #14 `Build free-only private image generation in Creative Studio`: https://github.com/StanLeeSTT/GiGo/pull/14.
+- PR head at creation: `af83eb123517f4423852ccc633a5df63882f3f6e`; base main: `1e25c2d2efdf5bcab3334e947877ac70696428d0`. PR is open and unmerged. Branch CI `47469752981` passed with 275/275 tests; latest branch-head CI `47469826122` also passed. PR-specific checks are still required and must be inspected before merge.
+- The PR adds FLUX.1 schnell via Cloudflare Workers AI, authenticated private Supabase Storage, daily quota reservation, image preview/download/delete UI, migration 0054, SQL bundle updates, tests and the free-tier setup guide.
+- No migration was applied, no AI binding was deployed, and no live image generation or storage smoke test occurred. Migration 0054 remains pending. Migrations 0052/0053 remain owner-confirmed applied; never rerun.
+- Zero-budget boundary: Workers Free only, no prepaid AI credits, no paid fallback. GiGo reserves 400 Neurons per attempt and caps app-side reservation at 8,000 per UTC day. Cloudflare documents 10,000 Neurons/day free on Workers Free; keep the account on Workers Free so its platform hard limit fails closed rather than creating paid overages. The app reservation is a conservative cap, not an exact meter.
+- Whop remains unconnected; its webhook/report code is already in main but requires owner-provided Whop webhook secret and business ID plus signed event verification. No payout or financial control capability is added.
+- Next: inspect PR #14-specific checks on its exact latest head. Merge only if all pass. Then owner applies migration 0054 once, confirm Cloudflare Workers Free AI binding is deployed, and run authenticated image generation/preview/download/delete. After that, proceed with Whop webhook connection and live verification.
