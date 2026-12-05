@@ -733,3 +733,19 @@ PR #6 remains draft/open. No merge, deployment, SQL or secret changes. The owner
 - Whop remains NOT connected: owner must create webhook and set `WHOP_WEBHOOK_SECRET` (secret), `WHOP_OWNER_USER_ID` (Supabase Auth UUID), `WHOP_ACCOUNT_ID` (Whop `biz_...` ID), with existing Supabase server secret and `ALLOWED_ORIGINS`. Then deploy and send a signed event. No API key, payment or payout permission is required/added.
 - Image generation PR #14 remains merged, but migration 0054 is not applied and AI binding deployment/live smoke test remain pending. Keep Cloudflare Workers on Free, no prepaid credits/paid fallback. No production deployment is independently verified.
 - Next: verify post-merge main CI on current main SHA; then owner setup for migration 0054 and Whop webhook as separate actions, with authenticated live smoke tests after deployment.
+
+
+## 2026-12-05 — Whop full-management scope decision and follow-up
+
+Owner has explicitly approved GiGo managing the full Whop business scope, including supported financial operations. This supersedes the earlier read-only/financial-actions-prohibited direction. Owner reports all four Cloudflare settings are now added: WHOP_API_KEY, WHOP_WEBHOOK_SECRET, WHOP_ACCOUNT_ID and WHOP_OWNER_USER_ID. Do not ask for their values or repeat them in chat. This has not yet been independently verified by a live Worker request.
+
+PR #16 is still open and unmerged. Its current implementation is partial: product/plan CRUD, membership list/actions, payment history and explicitly confirmed refund/capture/void/retry. Payouts, withdrawals, transfers, ledger/balance, full affiliate/partner management and API-key administration are not implemented. Do not claim full account control is already available.
+
+Policy/doc alignment commits on the PR branch:
+- README.md: fa184a3e9bcafdfd51bf4ba5fc9e1f200bb1dbdb
+- docs/WHOP_SETUP.md: 9c81b16247fc0afc2a6c9f763906ff6cdec37fd9
+- memory.md: e9ba28c13f6d64d4375fc58cb56c85907744a850
+
+The PR head has moved after those documentation commits; fetch the current exact head before running or evaluating checks. GitHub PR metadata returned mergeable=false at the last check; investigate whether this is a base conflict or transient calculation. Do not merge while the implementation remains incomplete or checks/conflicts are unresolved.
+
+Next work: verify official current Whop API endpoint schemas and required key scopes; implement payout quote/method/payout lifecycle, transfers, balances/ledger, affiliate/partner management and disputes as supported; add durable audit and Operations Centre approval/policy integration, amount/currency limits, idempotency, replay protection, reconciliation, sandbox tests and failure-path tests. Keep high-impact autonomous money movement disabled until these controls pass and owner configures a bounded policy. Then rerun full CI on the exact head, resolve conflicts, update this handoff/memory, and request merge authorization only if needed by repository controls.
