@@ -46,11 +46,25 @@ All routes require the signed-in GiGo owner session. The API key is only used se
 
 Transfer and withdrawal detail routes use Whop's documented retrieve endpoints. The connector redacts payout destination and bank-account fields from returned data. The API key must still have the relevant Whop scopes; a 403 is surfaced as a permission failure, never bypassed.
 
-### Write-operation status
+### Owner-approved action workflow (first guarded write increment)
 
-All POST, PATCH and DELETE routes currently return `423 WHOP_MUTATIONS_TEMPORARILY_DISABLED` without contacting Whop. This includes product/plan changes, membership actions, refunds, captures, voids, retries, payouts and transfers. Confirmation headers and idempotency keys alone are not sufficient safeguards.
+The Worker now includes a two-step, owner-only approval bridge for a deliberately limited non-payment action set. It is not an unrestricted write API.
 
-Writes will be re-enabled only after the Operations Centre has a tested owner-bound approval contract, exact-parameter binding, durable pre/post audit events, bounded amount/currency limits, replay protection, failure recovery and reconciliation. No autonomous money movement is enabled. When writes are eventually enabled, each mutation will also require an `Idempotency-Key` bound to the exact approved request; this header by itself does not authorize an operation. A forward-only migration draft, `0055_whop_durable_action_approvals.sql`, now adds a single-use Whop execution ledger and service-role-only consume/finalize RPCs tied to the existing Operations Centre approval record. It also records approval decisions and execution outcomes in the Operations Centre audit stream. **This migration has not been applied, and the Worker is not yet wired to these RPCs; writes remain disabled.**
+1. Create an approval with `POST /api/v1/integrations/whop/manage/approvals`, a signed-in owner session and an `Idempotency-Key` header. The JSON body contains `resource`, `action`, optional `resource_id`, and exact `parameters`.
+2. GiGo hashes the normalized provider request and creates a 30-minute, high-risk Operations Centre approval. The full request is bound to the approval; changing any parameter invalidates it.
+3. Review and approve the request in Operations Centre. A generic approval or a chat message is not enough.
+4. Execute with `POST /api/v1/integrations/whop/manage/execute`, the same `Idempotency-Key`, and JSON containing `approval_id`, `resource`, `action`, `resource_id` and the exact same `parameters`.
+5. GiGo atomically consumes the approval through the service-role RPC before contacting Whop, then records the provider result in the durable execution ledger and Operations Centre audit.
+
+Initial enabled actions (only after migration 0055 is applied and the branch is merged/deployed):
+- Products: create, update and delete.
+- Memberships: cancel, pause, resume and uncancel. Pause requests cannot set `void_payments=true`.
+
+The approval request must be created and executed through the same owner account. Requests without a verified owner session, required Supabase credentials, a matching approved record, or the original idempotency key fail closed. Provider timeouts and server errors are recorded as unknown/reconciliation-required; they are never blindly retried. A consumed approval cannot be reused.
+
+**Still disabled:** payment refunds/retries/voids, charges, payouts, withdrawals, transfers, plan and affiliate administration, disputes, webhook/API-key administration and any action that moves money. Those require endpoint-specific scope verification, amount/currency policy limits, reconciliation and additional tests. The approval bridge being present does not authorize autonomous financial execution.
+
+Migration `0055_whop_durable_action_approvals.sql` is still pending. Do not use the historical `GIGO_ONE_FILE_SETUP.sql` bundle against the existing project; after explicit approval, review and apply only the pending migration individually. The latest branch has not yet passed its post-change CI checks and is not production-ready.
 
 ## 4. Signed sales webhook
 
