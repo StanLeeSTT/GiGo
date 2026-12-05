@@ -2286,3 +2286,22 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Commits: JS fix `062caa352d996944acbefa5910f690f360374905`; HTML script cache-bust `a930e2cec87151edb2741a848f280f5e60db18b2`; regression test `a5effddeb7d592e31dc974db4a620d83ce5877ba`.
 - Branch: `fix/research-upload-run-id`. PR and CI pending. No migrations, secrets, live DB changes or production deployment performed.
 - Next: inspect exact diff, run CI, fix any failures, update this memory with final CI/PR state; after merge wait for Cloudflare deployment and ask owner to retest upload. Only then investigate Storage if the error changes to a Storage-specific code.
+
+
+## 2026-12-05 — Research upload run-ID repair merged
+
+- PR #11 merged by squash after both CI workflows passed: TypeScript run `47465279009` and GiGo checks run `47465279059`, both success on head `0356c310d581ff9a9a551ba1a7a850d30507c0cf`.
+- Merge commit / main at merge: `67ca160c6c21a1d74658978bc57ab54a622aeb23`.
+- App changes: `public/research.js` validates and normalizes the selected research run UUID and sends it in multipart form data; `public/research.html` cache-busts the mobile upload script; `tests/research-documents.test.mjs` guards request propagation. No migration, DB, secret or deployment action.
+- Owner must still verify Cloudflare deployment of this merge and retry TXT upload. If run-ID validation now appears client-side, inspect the selected saved-brief record shape; if a Storage-specific error appears, investigate Storage only then.
+- PR #10 CI failed on a test assertion mismatch against the manual's exact documented PDF capability wording. The corrected assertion is now included on a clean branch based on the PR #11 merge; fresh CI pending.
+
+
+## 2026-12-05 — Wire operating playbooks into the live assistant runtime
+
+- PR #12 CI exposed a real integration gap: the manual and `getOperatingPlaybook` module existed, but `src/assistant/runtime.ts` did not import or inject the playbook. The original test correctly failed; this was not dismissed as a test-only issue.
+- Updated `src/assistant/runtime.ts` on `feat/gigo-operating-manual-clean`: imported `getOperatingPlaybook` and added the selected task-aware playbook to the system prompt using the current `userMessage`. The runtime still selects only matching playbooks (maximum three), alongside the core operating contract.
+- Commit: `680e3892a73879feada0569fa4765512438119b0`.
+- The manual, playbook module and regression tests remain in PR #12. The runtime wiring is now included; latest CI must be checked on the new branch head before merge.
+- No migrations, database writes, secrets, deployment or external side effects. Migrations 0052/0053 remain owner-confirmed applied; do not rerun.
+- Next: verify PR #12 CI on the updated head, inspect any further failures, then merge only when both workflows pass. After merge, verify production deployment separately. Resume PDF text extraction/OCR and the remaining product modules after the upload smoke test.

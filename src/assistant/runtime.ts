@@ -1,5 +1,6 @@
 import { authorizeToolAction, classifyToolAction, type ToolActionClass } from "./autonomy";
 import { getAssistantCapabilities } from "./registry";
+import { getOperatingPlaybook } from "./operating-instructions";
 import { callAIModel, providerPoolStatus } from "./providers";
 
 export interface AssistantRuntimeEnv {
@@ -812,6 +813,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
       module.tools.filter(tool => tool.state === "available").map(tool => ({ id: tool.id, description: tool.description })));
     const system = [
       "You are GiGo, the user's private personal AI assistant and business operating system.",
+      "Task-aware operating playbook for this turn: " + getOperatingPlaybook(userMessage),
       "Be practical, honest and clear. Never claim an action was completed unless an executable tool returned confirmation.",
       "Write in a natural, warm, intelligent conversational style, like a helpful general-purpose ChatGPT assistant. Match the user's tone and level of detail without pretending to be another product or model.",
       "Default to clear prose in short, readable paragraphs. Do not start every sentence or response with bullet symbols, asterisks, hyphens, or decorative markers.",
