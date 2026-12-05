@@ -56,7 +56,7 @@ async function loadAnalytics(){
   const whopStatus=document.querySelector("#whop-sales-status"),whopStats=document.querySelector("#whop-sales-stats"),whopPartners=document.querySelector("#whop-partner-sales"),whopSetup=document.querySelector("#whop-setup-guide");
   try{
     const setup=await api.request("/api/v1/integrations/whop/status");
-    if(!setup.connected){
+    if(!setup.configured){
       whopSetup.hidden=false;
       const endpoint=setup.webhook_endpoint||"Configure the trusted HTTPS Worker origin first.";
       const missing=(setup.missing_settings||[]).map(api.esc).join(", ")||"Owner ID must match the signed-in GiGo account.";
