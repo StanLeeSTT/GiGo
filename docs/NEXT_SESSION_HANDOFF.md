@@ -1,5 +1,20 @@
 # GiGo — Next ChatGPT Session Handoff
 
+## Latest checkpoint — 2026-12-05 Whop PR #16
+
+- Branch: `feat/whop-full-management-api`; verified HEAD before handoff update: `56ff4ab2dcaace5725e2da4ea512959540007dcf`. Main: `593f112e9630b10646e8e288052bf24841dd746c`. PR #16 remains open/unmerged.
+- Read-only Whop routes currently cover products, plans, memberships, payments, transfer detail and withdrawal detail. Sensitive provider credentials and payout destination fields are redacted. All writes and resource actions return 423 before contacting Whop. No financial operation is enabled.
+- Latest-head checks passed: GitHub Actions runs `47558768334`, `47558772858`, `47558772884` (typecheck, Wrangler dry-run build, SQL bundle parity, npm tests); Cloudflare Workers Builds check `145795053362` succeeded. Test suite: 285/285 passed. This does not prove a production deployment or live Whop connection.
+- Fixed TS2367 errors by deleting unreachable mutation code behind the global write lock; updated `docs/WHOP_SETUP.md` to clarify that future writes require exact-request idempotency as well as approval. Commits: `725141d7053a004c8a21c965426b62714d050a23`, `56ff4ab2dcaace5725e2da4ea512959540007dcf`.
+- npm install reported three high-severity advisories; dependency audit/triage remains required before release.
+- No migration, live API request, secret change, Whop account mutation, financial operation, merge or verified production deployment occurred.
+
+### Next work
+1. Inspect and map the current Operations Centre approval lifecycle and durable audit/consumption RPCs (migrations 0037, 0039, 0049–0054 plus API handlers) before designing a Whop bridge.
+2. Bind any Whop write approval to the owner, exact resource/action/body, amount/currency, idempotency key and expiry; ensure atomic single-use consumption and durable pre/post audit/reconciliation.
+3. Verify official Whop API route/scope contracts for disputes, affiliates/partners and ledger before implementing; do not invent paths or scopes.
+4. Keep all mutations fail-closed. Do not merge PR #16 until implementation scope and security review are complete; do not claim production readiness from CI alone.
+
 > Read this file and `memory.md` before doing any work. Always inspect the actual repository HEAD, branch state, CI and relevant source before editing.
 
 **Repository:** https://github.com/StanLeeSTT/GiGo  
