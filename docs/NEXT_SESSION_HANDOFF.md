@@ -858,3 +858,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Migration 0055 has now been applied successfully to Supabase project `evluebrvgleewebddhjl` (migration version `20261205213913`). Verified ledger table, consumed timestamp, both service-only RPCs, audit trigger, and RLS.
 - Remaining work: open corrective PR, run CI and resolve any failures, merge only after checks pass, verify RPC grants/actual service-role boundary, then verify Cloudflare Worker/Whop read-only connectivity without exposing secrets. Do not test destructive or financial actions against the live Whop account. Do not deploy or activate write operations until the approval and reconciliation path has passed review.
 - Existing Supabase security lint warnings remain and are not proof of a 0055 regression; assess separately.
+
+
+## Latest checkpoint — Whop execution readiness response
+- Main at start: `d12ce94fb0da6137365ec1e95bae6f62b556c7cb`; PR #16 and corrective PR #17 merged. Main push CI run `47572540894` passed.
+- Migration 0055 live state rechecked: migration version `20261205213913`; ledger, consumed timestamp, consume/finalize RPCs and RLS exist. Both privileged RPCs are SECURITY DEFINER with fixed search path; anon/authenticated execution is false and service_role execution is true.
+- Follow-up hardening on branch `fix/whop-execution-config-status`: make approval response `execution_enabled` depend on presence of Supabase URL plus a server-side secret/service-role credential; add regression test for missing service credential. This prevents the API from claiming execution is enabled when its service RPC cannot be called.
+- Production Worker deployment and authenticated Whop verification remain unconfirmed. Cloudflare tools are not connected in this session and Worker host access failed. No live Whop mutation or financial action was executed.
+- Next: run exact-branch CI, merge only if checks pass, then have the owner sign into GiGo and run the Whop connection check. Verify production deployment separately before enabling additional resources/actions.
