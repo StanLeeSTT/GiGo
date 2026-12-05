@@ -875,3 +875,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Follow-up branch `fix/whop-execution-config-status-v2` makes approval response `execution_enabled` accurately depend on the configured Supabase URL and server-side secret/service-role credential; includes missing-credential regression coverage.
 - Production Worker deployment and owner-authenticated Whop verification remain unconfirmed; Cloudflare controls are not connected in this session. No live Whop mutation or financial action was executed.
 - Next: run exact-branch CI, merge if all checks pass, then have the owner sign into GiGo and perform the non-destructive Whop connection check. Verify deployment separately before enabling additional resources/actions.
+
+
+## Latest checkpoint — PR #19 merged
+- PR #19 merged to main with commit `ff00dcba489dcfaf857da8242697af319fb8bf98`. It fixes the misleading `execution_enabled` response: this now reflects whether the Supabase URL and server-side service credential are configured.
+- Regression tests cover the credential-present and credential-missing cases. Exact PR-head CI passed: GiGo run `47572861887` and TypeScript run `47572861892`.
+- Post-merge main CI run `47572914598` was in progress at checkpoint time; check its final conclusion before further release work.
+- Migration 0055 is applied and verified; ledger, consumed timestamp, consume/finalize RPCs and RLS exist. Both privileged RPCs are callable only by service_role.
+- Owner previously confirmed the four Whop/owner configuration values were entered in Cloudflare. Their values and actual production Worker deployment remain independently unverified here. Next required live check is an owner-authenticated, non-destructive Whop connection verification; do not run product/membership writes or financial actions as a test.
