@@ -657,3 +657,13 @@ PR #6 remains draft/open. No merge, deployment, SQL or secret changes. The owner
 - PR checks are separate and must be inspected before merge. Do not treat PR creation or branch CI as deployment.
 - Scope remains four files: `src/research/ingest.ts`, `tests/research-document-ingestion.test.mjs`, this handoff and `memory.md`. No PDF parser, Whop connection, image generation, migration, database mutation, secret or deployment is included.
 - Next: verify PR #13 checks, merge only when green, then verify main and main CI. Continue with a design/implementation plan for bounded PDF extraction and the free-only image generation capability. Whop remains unconnected and requires owner setup of the webhook secret/account details.
+
+
+## 2026-12-05 — PR #13 merged: research storage provenance correction
+
+- PR #13 `Correct research document storage provenance` was merged by squash after all PR-specific checks passed on exact PR head `cd47dc5e5a0664964002a5dadf6ae4084b64fc56`: workflow runs `47469191244` and `47469191281` both succeeded. Branch push CI `47469189117` also succeeded.
+- Merge commit: `e90707dd35dd705422abee3f66c157ae547e4c6a`. GitHub confirmed PR #13 closed/merged. Main ref was verified at this merge commit immediately after merge.
+- Changed files: `src/research/ingest.ts` (correct Supabase Storage provenance label), `tests/research-document-ingestion.test.mjs` (regression assertion), `docs/NEXT_SESSION_HANDOFF.md`, and `memory.md`.
+- This does not implement PDF extraction/OCR. No migration, dependency, database mutation, secret, Whop connection, image generation or deployment change. Migrations 0052/0053 remain owner-confirmed applied; do not rerun.
+- The latest pre-merge main CI was green on its prior exact heads, but a new post-merge main workflow must be inspected on the current main SHA. Cloudflare production deployment remains unverified.
+- Next: verify post-merge main CI, then start a separate image-generation feature branch using Cloudflare Workers AI FLUX.1 schnell under a strict free-only quota, private asset storage, and no paid fallback. Whop receiver/reporting code already exists but Whop is not connected; do not claim live sales monitoring until the owner configures the Whop webhook and a signed test event is verified.
