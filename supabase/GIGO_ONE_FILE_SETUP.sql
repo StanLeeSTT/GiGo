@@ -5726,7 +5726,7 @@ begin
   if p_owner_id is null or p_approval_id is null
     or p_resource is null or p_resource not in ('products','plans','memberships','payments','transfers','withdrawals','disputes','affiliates')
     or p_action is null or p_action !~ '^[a-z][a-z0-9_-]{0,59}$'
-    or (p_resource_id is not null and p_resource_id !~ '^[A-Za-z0-9_-]{3,128}
+    or (p_resource_id is not null and (char_length(p_resource_id) not between 3 and 128 or p_resource_id ~ '[^A-Za-z0-9_-]'))
     or p_parameters_sha256 is null or p_parameters_sha256 !~ '^[0-9a-f]{64}$'
     or p_idempotency_key is null or p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,200}$'
     or (p_amount_minor is null) <> (p_currency is null)
