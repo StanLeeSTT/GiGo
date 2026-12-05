@@ -58,3 +58,8 @@ test("Whop privileged RPCs verify the service role from JWT claims and use fixed
   assert.match(migration, /auth\.jwt\(\)->>'role'/);
   assert.match(migration, /set search_path = ''/);
 });
+
+test("Whop approval amount comparison uses a null-safe typed text comparison accepted by PostgreSQL", () => {
+  assert.match(migration, /action_payload->>'amount_minor' is distinct from p_amount_minor::text/);
+  assert.doesNotMatch(migration, /is distinct from case when p_amount_minor/);
+});

@@ -5758,7 +5758,7 @@ begin
     or v_approval.action_payload->>'action' is distinct from p_action
     or v_approval.action_payload->>'parameters_sha256' is distinct from p_parameters_sha256
     or v_approval.action_payload->>'idempotency_key' is distinct from p_idempotency_key
-    or v_approval.action_payload->>'amount_minor' is distinct from case when p_amount_minor is null then null else p_amount_minor::text end
+    or v_approval.action_payload->>'amount_minor' is distinct from p_amount_minor::text
     or v_approval.action_payload->>'currency' is distinct from p_currency
   then
     return jsonb_build_object('consumed',false,'reason','approval_mismatch_expired_or_already_used');
