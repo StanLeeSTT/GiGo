@@ -2286,3 +2286,7 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Current manual is 609 lines, below the 4,000-line maximum. The full manual is documentation; runtime injects a concise relevant playbook rather than the entire document on every turn.
 - Verification and PR status pending. No migrations, secrets, live DB changes or production deployment performed.
 - Next: run CI and review the new prompt selection/wiring; fix any test or type errors; merge only after successful checks; then verify live assistant behavior and production deployment separately.
+
+
+- CI review for PR #10 found the new runtime wiring and core playbook tests passing, but the manual-status test failed because its regular expressions used dot without multiline matching. Corrected the PDF/OCR and deployment-status assertions to match across line breaks. Follow-up CI is required; PR #10 remains unmerged until all checks pass.
+- Follow-up test-fix commits: `d30cd532969d2c362f56adc16c31ab8ebf6909f1`, `712d8a30e8882f107cb1c9246b9446c73a35ba06`, `c2eb446f8b109c37c315ae9d4a274d1b3d004d50`. The last commit contains the intended multiline PDF assertion correction; earlier two commits are intermediate test edits.
