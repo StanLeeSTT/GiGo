@@ -125,6 +125,20 @@ test("Whop approval creation stores the exact normalized request and owner sessi
   assert.equal(sent.p_payload.action_payload.parameters.company_id, env.WHOP_ACCOUNT_ID);
   assert.equal(sent.p_payload.action_payload.idempotency_key, "create-product-0001");
   assert.match(sent.p_payload.action_payload.parameters_sha256, /^[0-9a-f]{64}$/);
+  assert.equal(payload.data.execution_enabled, true);
+});
+
+test("Whop approval response does not claim execution is enabled without a service credential", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ id: approvalId, status: "pending" }), { status: 200 });
+  const noServiceCredential = { ...integrationEnv, SUPABASE_SECRET_KEY: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/manage/approvals", {
+    method: "POST", headers: { "content-type": "application/json", "idempotency-key": "create-product-no-service" },
+    body: JSON.stringify({ resource: "products", action: "create", resource_id: null, parameters: { title: "GiGo test" } })
+  });
+  const response = await handleWhopManagementRequest(request, noServiceCredential, new URL(request.url), owner);
+  const payload = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(payload.data.execution_enabled, false);
 });
 
 test("Whop execution refuses to contact provider when the owner approval is not consumable", async () => {
