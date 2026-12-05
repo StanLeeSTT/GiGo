@@ -2305,3 +2305,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - The manual, playbook module and regression tests remain in PR #12. The runtime wiring is now included; latest CI must be checked on the new branch head before merge.
 - No migrations, database writes, secrets, deployment or external side effects. Migrations 0052/0053 remain owner-confirmed applied; do not rerun.
 - Next: verify PR #12 CI on the updated head, inspect any further failures, then merge only when both workflows pass. After merge, verify production deployment separately. Resume PDF text extraction/OCR and the remaining product modules after the upload smoke test.
+
+
+## 2026-12-05 — Merge GiGo autonomous operating manual and runtime playbooks
+
+- Rechecked PR #12 after wiring `getOperatingPlaybook(userMessage)` into the live assistant system prompt. All four reported checks passed: Cloudflare Workers Builds preview, two TypeScript typechecks and GiGo checks (including the corrected runtime integration tests). GitHub reported the PR mergeable and clean.
+- PR #12 merged by squash into `main`: merge commit `93d4dba5fc180f2d3215b14e3dfb04b8023f6c90`; PR head `1577315353f6465a9f4f10efeffed3de8e1ed93b`.
+- Merged files: `docs/GIGO_AUTONOMOUS_OPERATING_MANUAL.md` (608 lines), `src/assistant/operating-instructions.ts`, `src/assistant/runtime.ts` (runtime import + per-turn task-aware playbook injection), `tests/assistant-operating-instructions.test.mjs`, and this `memory.md` history.
+- No Supabase migrations, database mutations, secrets, external outreach, financial actions or production deployment were performed. A successful Cloudflare preview build is not proof the production Worker is deployed or end-to-end integrations work.
+- Main HEAD verified as `93d4dba5fc180f2d3215b14e3dfb04b8023f6c90` immediately after merge.
+- Next: inspect latest main tree and workflow runs; verify production deployment separately. Then continue the next highest-impact implementation: supported PDF text extraction with bounded parsing, file type/size validation and regression tests. Preserve private storage and avoid rerunning owner-confirmed migrations 0052/0053.
