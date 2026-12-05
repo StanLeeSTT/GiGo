@@ -1,3 +1,14 @@
+## Latest checkpoint — 2026-12-05 Whop migration repair
+
+- Current branch: `feat/whop-full-management-api`; code HEAD before this documentation checkpoint: `dd5f465b0fb949f387f8c19a3709d7a87c5f8be8`. `main`: `593f112e9630b10646e8e288052bf24841dd746c`. PR #16 remains open and unmerged.
+- Repaired an incomplete SQL expression in `supabase/migrations/0055_whop_durable_action_approvals.sql` that would have made the migration invalid. The corrected resource ID guard uses explicit length and invalid-character checks. Synchronized the exact canonical migration in `supabase/GIGO_ONE_FILE_SETUP.sql` and added a regression assertion in `tests/whop-approval-governance.test.mjs`.
+- Repair commits: `cd367295e13634c893f24181ec0401d89d781073`, `872f9536a1040c40fcb4c3c0b072aa83a713c4c3`, `9e0a958fd8b6e322db300d18404d9b72e4df5f9f`, `8df72b1361157599b6959390a4feb2fdf67806d9`, `9fad8b3933fc304d9d75f8403e104f30cb6cec63`, `dd5f465b0fb949f387f8c19a3709d7a87c5f8be8`.
+- Verified the repaired SQL fragment is present in both the canonical migration and bundle, and the regression assertion is present. Latest GitHub Actions runs on `dd5f465`: GiGo checks `47568333936` and TypeScript typecheck `47568333979` were still running at checkpoint time; re-check before proceeding.
+- Connected Supabase project discovered as `evluebrvgleewebddhjl` (GiGo, ACTIVE_HEALTHY). Read-only schema inspection confirmed `approval_requests` and `operation_events` exist, but `whop_action_executions`, `approval_requests.whop_consumed_at`, and the three Whop approval RPCs do not exist yet. Therefore migration 0055 is not applied. No DDL or data mutation was run.
+- Current Whop adapter remains read-only; all write methods and resource actions remain blocked. Owner credentials are reported configured in Cloudflare but no live authenticated Whop request has verified them. The PR preview deployment is not the production Worker.
+- No merge, production deployment, Whop account mutation, financial action or migration apply occurred.
+- Next: inspect latest CI on the documentation-updated exact head; continue wiring owner-authenticated Whop approval creation, exact canonical request hashing, service-role atomic consumption/finalization, amount/currency limits and ambiguous-outcome reconciliation. Add replay, concurrent-consumption, expiry, rejection, mismatch and provider-timeout tests. Verify official Whop endpoint/scope contracts before enabling each mutation. Keep all writes fail-closed until the entire path passes security review.
+
 # GiGo — Next ChatGPT Session Handoff
 
 ## Latest checkpoint — 2026-12-05 Whop PR #16
