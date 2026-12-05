@@ -2290,3 +2290,6 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 
 - CI review for PR #10 found the new runtime wiring and core playbook tests passing, but the manual-status test failed because its regular expressions used dot without multiline matching. Corrected the PDF/OCR and deployment-status assertions to match across line breaks. Follow-up CI is required; PR #10 remains unmerged until all checks pass.
 - Follow-up test-fix commits: `d30cd532969d2c362f56adc16c31ab8ebf6909f1`, `712d8a30e8882f107cb1c9246b9446c73a35ba06`, `c2eb446f8b109c37c315ae9d4a274d1b3d004d50`. The last commit contains the intended multiline PDF assertion correction; earlier two commits are intermediate test edits.
+
+
+- Follow-up PR #10 CI review: latest run `47463719003` failed only the manual-boundary assertion because the test expected the phrase “PDF text extraction/OCR”, while the manual accurately documents “PDF/binary extraction, OCR ... not implemented”. Updated `tests/assistant-operating-instructions.test.mjs` to assert the manual's actual wording in commit `b652946d6c01fceebc8937128750a6a1b7d575ac`. CI for this latest PR #10 head must complete before merge; PR remains open/unmerged.
