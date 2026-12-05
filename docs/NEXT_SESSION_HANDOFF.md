@@ -849,3 +849,12 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Commits: a2a992b adapter; ee24867 and 422f7fe tests; 230dcac setup docs; 350aa81 README. Exact-head typecheck run 47558214537 was in progress; full suite status unverified.
 - No live API calls, DB migrations, secret changes, financial actions, deployment or merge.
 - Next: verify exact-head CI; design forward-only Whop approval/audit migration/runtime path; research official docs for affiliate/partner, ledger and dispute routes. Never re-enable writes before safeguards are proven.
+
+
+## Latest session update — 2026-12-05 (Whop 0055)
+- PR #16 is already merged (merge commit `b7f1fd06a6c728d33c3b6a74683c01514ecaa4ba`).
+- Corrective branch: `fix/whop-0055-sql-approval-bridge`.
+- Fixed the invalid SQL amount comparison in migration 0055 and mirrored it into the historical one-file setup bundle; added a regression test.
+- Migration 0055 has now been applied successfully to Supabase project `evluebrvgleewebddhjl` (migration version `20261205213913`). Verified ledger table, consumed timestamp, both service-only RPCs, audit trigger, and RLS.
+- Remaining work: open corrective PR, run CI and resolve any failures, merge only after checks pass, verify RPC grants/actual service-role boundary, then verify Cloudflare Worker/Whop read-only connectivity without exposing secrets. Do not test destructive or financial actions against the live Whop account. Do not deploy or activate write operations until the approval and reconciliation path has passed review.
+- Existing Supabase security lint warnings remain and are not proof of a 0055 regression; assess separately.
