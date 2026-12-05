@@ -19,7 +19,7 @@ test("Whop approval consumption is service-role-only and bound to the authentica
   assert.match(migration, /coalesce\(auth\.jwt\(\)->>'role',''\) <> 'service_role'/);
   assert.match(migration, /where id = p_approval_id and user_id = p_owner_id\s+for update/);
   assert.match(migration, /v_approval\.status <> 'approved'/);
-  assert.ok(migration.includes("or (p_resource_id is not null and p_resource_id !~ '^[A-Za-z0-9_-]{3,128}  assert.match(migration, /v_approval\.action_type is distinct from v_action_type/);
+  assert.ok(migration.includes("or (p_resource_id is not null and (char_length(p_resource_id) not between 3 and 128 or p_resource_id ~ '[^A-Za-z0-9_-]'))"), "resource ID validation must be a complete SQL expression");
   assert.match(migration, /parameters_sha256' is distinct from p_parameters_sha256/);
   assert.match(migration, /idempotency_key' is distinct from p_idempotency_key/);
   assert.match(migration, /whop_consumed_at is not null/);
