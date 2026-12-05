@@ -79,10 +79,10 @@ function idempotencyKey(request: Request): string | null {
   return key.length >= 8 && key.length <= 255 && /^[A-Za-z0-9._:-]+$/.test(key) ? key : null;
 }
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
-  const length = Number(request.headers.get("content-length") ?? "0");
-  if (length > 65536) return null;
   try {
-    const value: unknown = await request.json();
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 65536) return null;
+    const value: unknown = JSON.parse(raw);
     return isRecord(value) ? value : null;
   } catch { return null; }
 }
@@ -160,12 +160,12 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
   }
 
   const query = new URLSearchParams();
-  if (isRead) {
+  if (isRead && !itemId) {
     for (const [key, value] of url.searchParams.entries()) {
       if (QUERY_ALLOWLIST.has(key) && value.length <= 300) query.append(key, value);
     }
     query.set(config.accountParam, accountId);
-    if (!itemId && !query.has("first")) query.set("first", "25");
+    if (!query.has("first")) query.set("first", "25");
     providerPath += "?" + query.toString();
   }
 
