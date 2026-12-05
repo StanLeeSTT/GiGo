@@ -2,6 +2,11 @@ const api=window.GIGO_API;
 const status=document.querySelector("#research-status"),list=document.querySelector("#research-list"),detail=document.querySelector("#research-detail");
 let selected=null;
 const esc=api.esc;
+const RESEARCH_RUN_ID_PATTERN=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function getResearchRunId(row){
+ const candidates=[row?.id,row?.research_run_id,row?.run_id];
+ return candidates.find(value=>typeof value==="string"&&RESEARCH_RUN_ID_PATTERN.test(value))||"";
+}
 function formData(form){return Object.fromEntries(new FormData(form).entries());}
 function safeHttps(value){try{const url=new URL(String(value)),host=url.hostname.toLowerCase();if(url.protocol!=="https:"||url.username||url.password||(url.port&&url.port!=="443")||!host.includes(".")||host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local")||host.endsWith(".internal")||/^[0-9.]+$/.test(host)||host.includes(":"))return null;return url.href;}catch{return null;}}
 function showError(error){status.textContent=error?.message||"The research request failed.";}
@@ -10,7 +15,13 @@ async function loadRuns(){
  catch(error){showError(error);}
 }
 async function selectRun(row){
- selected=row;detail.hidden=false;const exportButton=document.querySelector("#export-research-report");if(exportButton)exportButton.disabled=false;["#export-research-json","#export-research-csv","#print-research-report"].forEach(selector=>{const button=document.querySelector(selector);if(button)button.disabled=false;});document.querySelector("#selected-title").textContent=row.title;document.querySelector("#selected-question").textContent=row.research_question;
+ const runId=getResearchRunId(row);
+ if(!runId){
+  selected=null;detail.hidden=true;
+  status.textContent="This saved research brief did not return a valid run ID. Refresh the Research page and select the brief again. No upload was sent.";
+  return;
+ }
+ selected={...row,id:runId};detail.hidden=false;const exportButton=document.querySelector("#export-research-report");if(exportButton)exportButton.disabled=false;["#export-research-json","#export-research-csv","#print-research-report"].forEach(selector=>{const button=document.querySelector(selector);if(button)button.disabled=false;});document.querySelector("#selected-title").textContent=row.title;document.querySelector("#selected-question").textContent=row.research_question;
  await loadRelated();
 }
 async function loadResearchDocuments(){
@@ -130,9 +141,11 @@ document.querySelector("#research-document-form").addEventListener("submit",asyn
  const uploadStatus=document.querySelector("#research-document-status");
  if(!selected){const error="First select a research brief under “Your research briefs” above.";if(uploadStatus)uploadStatus.textContent=error;showError(new Error(error));return;}
  const form=event.currentTarget,file=form.querySelector('input[type="file"]').files[0];
+ const runId=getResearchRunId(selected);
+ if(!runId){const error="The selected research brief has no valid run ID. Refresh the page and select the saved brief again. No file was uploaded.";if(uploadStatus)uploadStatus.textContent=error;showError(new Error(error));return;}
  if(!file){const error="Choose a file from your device before uploading.";if(uploadStatus)uploadStatus.textContent=error;showError(new Error(error));return;}
  if(file.size<1||file.size>5*1024*1024){const error="Choose a file between 1 byte and 5 MiB.";if(uploadStatus)uploadStatus.textContent=error;showError(new Error(error));return;}
- const data=new FormData();data.append("research_run_id",selected.id);data.append("file",file);
+ const data=new FormData();data.append("research_run_id",runId);data.append("file",file);
  const button=form.querySelector("button");button.disabled=true;
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),60000);
  if(uploadStatus)uploadStatus.textContent="Uploading "+file.name+"… Keep this page open. GiGo will confirm the result here.";
