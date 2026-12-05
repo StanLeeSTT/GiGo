@@ -71,7 +71,7 @@ export function buildResearchDocumentIngestionPlan(
       publisher: "Owner-uploaded research document",
       excerpt: passages.slice(0, 2).map((passage) => passage.passage_text).join("\n\n").slice(0, 5000),
       metadata: {
-        ingestion_origin: "private_r2_upload",
+        ingestion_origin: "private_supabase_storage_upload",
         research_document_id: document.id,
         content_type: contentType,
         content_sha256: document.content_sha256,
