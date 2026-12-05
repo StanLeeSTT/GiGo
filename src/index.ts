@@ -9,6 +9,7 @@ import { planCollectionProviders, type ConnectedCollectionProvider } from "./col
 import { listRegisteredCollectionAdapters } from "./collection/adapters";
 import { buildSafeHttpProviderRegistration, buildExternalCollectionProviderRegistration, isCollectionProviderRegistrationRequest } from "./collection/onboarding";
 import { buildResearchDocumentIngestionPlan } from "./research/ingest";
+import { creativeImageObjectKey, decodeGeneratedJpeg, FREE_IMAGE_MODEL, FREE_IMAGE_STEPS, IMAGE_GENERATION_DAILY_BUDGET_NEURONS, IMAGE_GENERATION_RESERVATION_NEURONS, parseCreativeGenerationInput } from "./creative/generation";
 import { normalizeWhopSalesEvent, verifyWhopWebhook } from "./integrations/whop";
 import { dispatchCollectionBatch } from "./collection/dispatch";
 import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
@@ -39,6 +40,7 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_BOT_USERNAME?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  AI?: { run(model: string, input: Record<string, unknown>): Promise<{ image?: string }> };
   ASSETS?: Fetcher;
 }
 
@@ -300,6 +302,129 @@ async function deleteSupabaseResearchObject(env: Env, token: string, objectKey: 
     method: "DELETE", headers, body: JSON.stringify({ prefixes: [objectKey] }), signal: AbortSignal.timeout(10000)
   });
   if (!response.ok && response.status !== 404) throw new Error("SUPABASE_STORAGE_DELETE_FAILED");
+}
+
+
+const CREATIVE_STORAGE_BUCKET = "gigo-creative-private";
+function creativeStorageUrl(env: Env, objectKey: string, operation = "object"): URL {
+  const encoded = objectKey.split("/").map(segment => encodeURIComponent(segment)).join("/");
+  const path = operation === "sign"
+    ? "/storage/v1/object/sign/" + CREATIVE_STORAGE_BUCKET + "/" + encoded
+    : "/storage/v1/object/" + CREATIVE_STORAGE_BUCKET + "/" + encoded;
+  return new URL(path, env.SUPABASE_URL!);
+}
+function creativeDbHeaders(token: string, env: Env): Record<string,string> {
+  return { apikey: env.SUPABASE_ANON_KEY!, authorization: "Bearer " + token, accept: "application/json", "content-type": "application/json" };
+}
+async function signCreativeImage(env: Env, token: string, objectKey: string): Promise<string | null> {
+  const response = await fetch(creativeStorageUrl(env, objectKey, "sign"), {
+    method: "POST", headers: creativeDbHeaders(token, env), body: JSON.stringify({ expiresIn: 900 }), signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) return null;
+  const payload = await response.json().catch(() => ({})) as JsonRecord;
+  const signed = typeof payload.signedURL === "string" ? payload.signedURL : typeof payload.signedUrl === "string" ? payload.signedUrl : null;
+  if (!signed) return null;
+  return /^https:\/\//i.test(signed) ? signed : new URL(signed, env.SUPABASE_URL!).toString();
+}
+async function handleCreativeAssets(request: Request, env: Env, headers: Headers): Promise<Response> {
+  if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
+  const token = bearerToken(request);
+  if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to access private generated images." } }, 401, headers);
+  try {
+    const ownerId = await verifiedUserId(token, env);
+    if (!ownerId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
+    const url = new URL(request.url);
+    const id = url.searchParams.get("id");
+    const dbHeaders = creativeDbHeaders(token, env);
+    if (request.method === "GET") {
+      if (id) {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return json({ error: { code: "INVALID_ID", message: "Invalid generated image ID." } }, 400, headers);
+        const lookup = await fetch(new URL("/rest/v1/creative_assets?select=id,title,object_key,content_type,byte_size&id=eq."+encodeURIComponent(id)+"&status=eq.ready&limit=1", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
+        if (!lookup.ok) return json({ error: { code: "IMAGE_READ_FAILED", message: "Could not read the private image record." } }, 502, headers);
+        const rows = await lookup.json() as JsonRecord[];
+        if (!Array.isArray(rows) || !rows[0]) return json({ error: { code: "IMAGE_NOT_FOUND", message: "Generated image not found." } }, 404, headers);
+        const object = await fetch(creativeStorageUrl(env, String(rows[0].object_key)), { headers: dbHeaders, signal: AbortSignal.timeout(20000) });
+        if (!object.ok) return json({ error: { code: "IMAGE_OBJECT_UNAVAILABLE", message: "The private image file could not be retrieved." } }, 502, headers);
+        const responseHeaders = new Headers(headers);
+        responseHeaders.set("content-type", "image/jpeg");
+        responseHeaders.set("content-disposition", 'attachment; filename="gigo-image.jpg"');
+        responseHeaders.set("cache-control", "private, no-store");
+        responseHeaders.set("x-content-type-options", "nosniff");
+        return new Response(await object.arrayBuffer(), { status: 200, headers: responseHeaders });
+      }
+      const response = await fetch(new URL("/rest/v1/creative_assets?select=id,title,prompt,model,byte_size,status,created_at,object_key&status=eq.ready&order=created_at.desc&limit=30", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
+      if (!response.ok) return json({ error: { code: "IMAGE_LIST_FAILED", message: "Could not load generated images." } }, 502, headers);
+      const assets = await response.json() as JsonRecord[];
+      const usageResponse = await fetch(new URL("/rest/v1/creative_generation_daily_usage?select=reserved_neurons,generation_count&usage_date=eq."+encodeURIComponent(new Date().toISOString().slice(0,10)), env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
+      let used = 0;
+      if (usageResponse.ok) { const usage = await usageResponse.json() as JsonRecord[]; used = Number(usage?.[0]?.reserved_neurons ?? 0); }
+      const signed = await Promise.all((Array.isArray(assets) ? assets : []).map(async asset => ({
+        id: asset.id, title: asset.title, prompt: asset.prompt, model: asset.model, byte_size: asset.byte_size,
+        status: asset.status, created_at: asset.created_at, image_url: await signCreativeImage(env, token, String(asset.object_key))
+      })));
+      return json({ data: { assets: signed, quota: { reserved_neurons: used, daily_limit: IMAGE_GENERATION_DAILY_BUDGET_NEURONS } } }, 200, headers);
+    }
+    if (request.method === "DELETE") {
+      if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return json({ error: { code: "INVALID_ID", message: "A valid generated image ID is required." } }, 400, headers);
+      const lookup = await fetch(new URL("/rest/v1/creative_assets?select=id,object_key&id=eq."+encodeURIComponent(id)+"&limit=1", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
+      if (!lookup.ok) return json({ error: { code: "IMAGE_LOOKUP_FAILED", message: "Could not find the generated image." } }, 502, headers);
+      const rows = await lookup.json() as JsonRecord[];
+      if (!Array.isArray(rows) || !rows[0]) return json({ error: { code: "IMAGE_NOT_FOUND", message: "Generated image not found." } }, 404, headers);
+      const removed = await fetch(new URL("/storage/v1/object/" + CREATIVE_STORAGE_BUCKET, env.SUPABASE_URL!), { method: "DELETE", headers: dbHeaders, body: JSON.stringify({ prefixes: [String(rows[0].object_key)] }), signal: AbortSignal.timeout(10000) });
+      if (!removed.ok && removed.status !== 404) return json({ error: { code: "IMAGE_DELETE_FAILED", message: "The private image file could not be deleted." } }, 502, headers);
+      const deleted = await fetch(new URL("/rest/v1/creative_assets?id=eq."+encodeURIComponent(id), env.SUPABASE_URL!), { method: "DELETE", headers: dbHeaders, signal: AbortSignal.timeout(10000) });
+      if (!deleted.ok) return json({ error: { code: "IMAGE_RECORD_DELETE_FAILED", message: "The image file was removed, but its record could not be deleted." } }, 502, headers);
+      return json({ data: { deleted: true } }, 200, headers);
+    }
+    return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only GET and DELETE are supported." } }, 405, headers);
+  } catch {
+    return json({ error: { code: "IMAGE_ASSET_REQUEST_FAILED", message: "Could not complete the private image request." } }, 502, headers);
+  }
+}
+async function handleCreativeGeneration(request: Request, env: Env, headers: Headers): Promise<Response> {
+  if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is supported." } }, 405, headers);
+  if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
+  if (!env.AI) return json({ error: { code: "IMAGE_GENERATION_NOT_CONFIGURED", message: "The free Cloudflare Workers AI binding is not available. No paid provider fallback is configured." } }, 503, headers);
+  const token = bearerToken(request);
+  if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in before generating an image." } }, 401, headers);
+  let ownerId: string | null = null, assetId: string | null = null, objectKey: string | null = null, objectUploaded = false;
+  try {
+    ownerId = await verifiedUserId(token, env);
+    if (!ownerId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
+    const input = await readJson(request);
+    const parsed = parseCreativeGenerationInput(input);
+    if (!parsed) return json({ error: { code: "INVALID_IMAGE_PROMPT", message: "Provide a title (up to 200 characters) and a prompt (up to 2,048 characters)." } }, 400, headers);
+    const dbHeaders = creativeDbHeaders(token, env);
+    const reserve = await fetch(new URL("/rest/v1/rpc/gigo_reserve_creative_generation", env.SUPABASE_URL!), { method: "POST", headers: dbHeaders, body: JSON.stringify({ p_reserved_neurons: IMAGE_GENERATION_RESERVATION_NEURONS }), signal: AbortSignal.timeout(10000) });
+    const reserveRaw = await reserve.text();
+    if (!reserve.ok) {
+      if (reserveRaw.includes("DAILY_IMAGE_QUOTA_EXCEEDED")) return json({ error: { code: "DAILY_IMAGE_QUOTA_EXCEEDED", message: "Today's free image-generation allowance has been used. It resets at 00:00 UTC; GiGo will not switch to paid generation." } }, 429, headers);
+      return json({ error: { code: "IMAGE_QUOTA_RESERVATION_FAILED", message: "Could not reserve the free image-generation allowance. Confirm migration 0054 is applied." } }, 502, headers);
+    }
+    let usage: JsonRecord = {};
+    try { const parsedUsage = JSON.parse(reserveRaw) as JsonRecord[]; usage = Array.isArray(parsedUsage) ? parsedUsage[0] ?? {} : parsedUsage; } catch {}
+    assetId = crypto.randomUUID();
+    objectKey = creativeImageObjectKey(ownerId, assetId);
+    const insert = await fetch(new URL("/rest/v1/creative_assets?select=id,title,prompt,model,object_key,status,reserved_neurons,created_at", env.SUPABASE_URL!), { method: "POST", headers: { ...dbHeaders, prefer: "return=representation" }, body: JSON.stringify({ id: assetId, user_id: ownerId, title: parsed.title, prompt: parsed.prompt, model: FREE_IMAGE_MODEL, object_key: objectKey, status: "generating", reserved_neurons: IMAGE_GENERATION_RESERVATION_NEURONS }), signal: AbortSignal.timeout(10000) });
+    if (!insert.ok) return json({ error: { code: "IMAGE_RECORD_CREATE_FAILED", message: "Could not create the private image record. Confirm migration 0054 is applied." } }, 502, headers);
+    const generated = await env.AI.run(FREE_IMAGE_MODEL, { prompt: parsed.prompt, steps: FREE_IMAGE_STEPS });
+    if (typeof generated?.image !== "string") throw new Error("IMAGE_MODEL_EMPTY_RESULT");
+    const imageBytes = decodeGeneratedJpeg(generated.image);
+    const imageBuffer = imageBytes.buffer.slice(imageBytes.byteOffset, imageBytes.byteOffset + imageBytes.byteLength) as ArrayBuffer;
+    const uploaded = await fetch(creativeStorageUrl(env, objectKey), { method: "POST", headers: { ...dbHeaders, "content-type": "image/jpeg", "x-upsert": "false" }, body: imageBuffer, signal: AbortSignal.timeout(20000) });
+    if (!uploaded.ok) throw new Error("IMAGE_STORAGE_UPLOAD_FAILED");
+    objectUploaded = true;
+    const update = await fetch(new URL("/rest/v1/creative_assets?id=eq."+encodeURIComponent(assetId), env.SUPABASE_URL!), { method: "PATCH", headers: { ...dbHeaders, prefer: "return=representation" }, body: JSON.stringify({ status: "ready", byte_size: imageBytes.byteLength }), signal: AbortSignal.timeout(10000) });
+    if (!update.ok) throw new Error("IMAGE_RECORD_UPDATE_FAILED");
+    const imageUrl = await signCreativeImage(env, token, objectKey);
+    return json({ data: { asset_id: assetId, title: parsed.title, prompt: parsed.prompt, model: FREE_IMAGE_MODEL, byte_size: imageBytes.byteLength, status: "ready", image_url: imageUrl, quota: { reserved_neurons: Number(usage.reserved_neurons ?? IMAGE_GENERATION_RESERVATION_NEURONS), daily_limit: IMAGE_GENERATION_DAILY_BUDGET_NEURONS } } }, 201, headers);
+  } catch (error) {
+    if (objectUploaded && objectKey) await fetch(new URL("/storage/v1/object/" + CREATIVE_STORAGE_BUCKET, env.SUPABASE_URL!), { method: "DELETE", headers: creativeDbHeaders(token, env), body: JSON.stringify({ prefixes: [objectKey] }), signal: AbortSignal.timeout(5000) }).catch(() => undefined);
+    if (assetId) await fetch(new URL("/rest/v1/creative_assets?id=eq."+encodeURIComponent(assetId), env.SUPABASE_URL!), { method: "PATCH", headers: { ...creativeDbHeaders(token, env), prefer: "return=minimal" }, body: JSON.stringify({ status: "failed", failure_code: "GENERATION_FAILED" }), signal: AbortSignal.timeout(5000) }).catch(() => undefined);
+    const reason = error instanceof Error ? error.message : "unknown";
+    if (reason === "GENERATED_IMAGE_SIZE_LIMIT") return json({ error: { code: "GENERATED_IMAGE_SIZE_LIMIT", message: "The generated image exceeded the private 5 MiB storage limit. The reserved free quota is not refunded." } }, 413, headers);
+    return json({ error: { code: "IMAGE_GENERATION_FAILED", message: "The free image model or private storage did not complete the request. The reserved free quota is not refunded." } }, 502, headers);
+  }
 }
 
 async function handleResearchDocuments(request: Request, env: Env, headers: Headers): Promise<Response> {
@@ -2544,6 +2669,9 @@ export default {
       "/api/v1/research/claims": "research_claims",
       "/api/v1/research/claim-evidence": "research_claim_evidence",
     };
+    if (url.pathname === "/api/v1/creative/generate") return handleCreativeGeneration(request, env, headers);
+    if (url.pathname === "/api/v1/creative/assets") return handleCreativeAssets(request, env, headers);
+
     const businessRoutes: Record<string, BusinessResource> = { "/api/v1/products": "products", "/api/v1/partners": "partner_candidates", "/api/v1/leads": "leads", "/api/v1/offers": "offers", "/api/v1/marketing/assets": "marketing_assets", "/api/v1/customers/cases": "customer_support_cases", "/api/v1/creative/briefs": "creative_briefs" };
     const businessResource = businessRoutes[url.pathname];
     if (businessResource) return handleBusinessResource(request, env, headers, businessResource);
