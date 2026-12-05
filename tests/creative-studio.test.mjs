@@ -11,7 +11,7 @@ test("Creative Studio stores owner-scoped briefs and output references only", ()
   assert.ok(source.includes("INVALID_CREATIVE_BRIEF"));
   assert.ok(source.includes("INVALID_REFERENCE_URLS"));
   assert.ok(sql.includes("for all using (user_id = auth.uid()) with check (user_id = auth.uid())"));
-  assert.ok(html.includes("does not itself generate media"));
+  assert.ok(html.includes("free-only image generation"));
   assert.ok(js.includes("/api/v1/creative/briefs"));
   assert.ok(js.includes("No media was generated or published."));
   assert.ok(js.includes("Output URL must be a valid HTTPS URL."));
