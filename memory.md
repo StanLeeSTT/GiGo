@@ -2337,3 +2337,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - PR #10's old Cloudflare preview referred to commit `24a3033`; it is not evidence of current production deployment.
 - No production deployment, database changes, migrations, secrets or external actions.
 - Next: complete CI on `feat/research-pdf-text-extraction`, then decide whether to open its narrow provenance/handoff correction PR. PDF parsing remains a separate design task due Workers Free CPU constraints.
+
+
+## 2026-12-05 — Provenance correction CI verification
+
+- Rechecked branch head `078037002b936ad493a620a5541b635134206a2b` against main `adff76ebfe57b63dd0a04030aec282cdf98e6ea4`: exactly five commits ahead, zero behind. The complete diff is limited to `src/research/ingest.ts`, `tests/research-document-ingestion.test.mjs`, `docs/NEXT_SESSION_HANDOFF.md` and `memory.md`.
+- Latest branch CI run `47468202442` completed successfully on the exact head `078037002b936ad493a620a5541b635134206a2b`. This resolves the earlier pending status. The code/test commits also had successful checks on their respective heads.
+- The provenance correction remains narrow and does not implement PDF extraction. No new dependency, migration, database mutation, secret change, deployment or live integration test occurred.
+- Next: open a narrowly scoped PR for the provenance and documentation correction; merge only after PR checks pass. Then design and implement PDF extraction with free-tier CPU and private-data constraints, while separately tracking Whop (not connected), image generation (not built), Telegram and production smoke tests.
