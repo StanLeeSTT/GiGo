@@ -126,6 +126,16 @@ test("research upload UI explains selected-brief destination and Android file-pi
  assert.match(client,/First select a research brief under/);
  assert.match(client,/5 MiB/);
 });
+test("research upload validates and propagates the selected research run ID",()=>{
+ assert.match(client,/function getResearchRunId/);
+ assert.match(client,/row\?\.id,row\?\.research_run_id,row\?\.run_id/);
+ assert.match(client,/selected=\{\.\.\.row,id:runId\}/);
+ assert.match(client,/const runId=getResearchRunId\(selected\)/);
+ assert.match(client,/data\.append\("research_run_id",runId\)/);
+ assert.doesNotMatch(client,/data\.append\("research_run_id",selected\.id\)/);
+ assert.match(client,/No file was uploaded/);
+});
+
 test("research upload reports actionable Supabase Storage failure codes",()=>{
  const start=source.indexOf("async function handleResearchDocuments");
  const end=source.indexOf("async function handleResearchDocumentExtraction",start);
