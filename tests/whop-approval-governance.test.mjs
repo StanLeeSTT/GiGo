@@ -84,3 +84,8 @@ test("Whop connector remains fail-closed until the approval bridge is integrated
   assert.match(adapter, /method !== "GET"/);
   assert.match(adapter, /WHOP_ACTIONS_DISABLED/);
 });
+
+test("Whop privileged RPCs verify the service role from JWT claims", () => {
+  assert.match(migration, /auth\.jwt\(\)->>'role'/);
+  assert.match(migration, /set search_path = ''/);
+});
