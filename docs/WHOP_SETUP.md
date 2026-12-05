@@ -56,7 +56,7 @@ The Worker now includes a two-step, owner-only approval bridge for a deliberatel
 4. Execute with `POST /api/v1/integrations/whop/manage/execute`, the same `Idempotency-Key`, and JSON containing `approval_id`, `resource`, `action`, `resource_id` and the exact same `parameters`.
 5. GiGo atomically consumes the approval through the service-role RPC before contacting Whop, then records the provider result in the durable execution ledger and Operations Centre audit.
 
-Initial enabled actions (only after migration 0055 is applied and the branch is merged/deployed):
+Initial guarded actions in merged main (usable only after the Worker deployment and required secrets are independently verified):
 - Products: create, update and delete.
 - Memberships: cancel, pause, resume and uncancel. Pause requests cannot set `void_payments=true`.
 
@@ -64,7 +64,7 @@ The approval request must be created and executed through the same owner account
 
 **Still disabled:** payment refunds/retries/voids, charges, payouts, withdrawals, transfers, plan and affiliate administration, disputes, webhook/API-key administration and any action that moves money. Those require endpoint-specific scope verification, amount/currency policy limits, reconciliation and additional tests. The approval bridge being present does not authorize autonomous financial execution.
 
-Migration `0055_whop_durable_action_approvals.sql` is still pending. Do not use the historical `GIGO_ONE_FILE_SETUP.sql` bundle against the existing project; after explicit approval, review and apply only the pending migration individually. The latest branch has not yet passed its post-change CI checks and is not production-ready.
+Migration `0055_whop_durable_action_approvals.sql` has been applied and live-verified in the connected Supabase project (version `20261205213913`). The execution ledger, consumed timestamp, approval-consumption/finalization RPCs, audit trigger and RLS were verified. Do not use the historical `GIGO_ONE_FILE_SETUP.sql` bundle against the existing project. Main-branch CI has passed, but production Worker deployment and owner-authenticated live Whop verification remain unconfirmed; the integration is not yet certified production-ready.
 
 ## 4. Signed sales webhook
 
@@ -84,12 +84,12 @@ Copy the webhook signing secret into `WHOP_WEBHOOK_SECRET`. The receiver verifie
 
 The owner has explicitly approved expanding GiGo from sales monitoring to full Whop business management. This approval changes GiGo's product policy; it does **not** mean every endpoint is already implemented, every API-key scope is granted, or Whop has enabled every financial capability for this account.
 
-### Implemented in this PR (not live until merged, deployed and verified)
+### Implemented in merged main (production availability still depends on verified deployment)
 
 - Owner-authenticated, server-side read access to products, plans, memberships and payment records.
 - Read-only transfer and withdrawal detail retrieval using Whop's documented API routes.
 - Redaction of payout-destination and bank-account data in provider responses.
-- All mutation methods fail closed with HTTP 423 until GiGo's durable Operations Centre approval/audit controls are implemented.
+- Product create/update/delete and membership cancel/pause/resume/uncancel are routed through exact owner-bound Operations Centre approval, single-use consumption and durable execution audit. Unsupported mutation routes remain fail-closed with HTTP 423.
 - Owner-session enforcement, fixed Whop API host/version, account-scoped list filters, request-size limits, provider credential redaction and request timeouts.
 - Existing signed sales webhook and owner-only Analytics reporting remain separate.
 
