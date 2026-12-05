@@ -2328,3 +2328,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - No migrations, database changes, secrets, production deployment or external side effects. Owner-confirmed migrations 0052/0053 remain applied and must not be rerun.
 - PDF extraction is still not implemented. Investigated edge-compatible PDF extraction options; parsing inside the Cloudflare Worker risks exceeding the Free plan's CPU budget. Next design should prefer local/browser extraction or a properly authenticated durable offload. Do not send private uploads to third-party APIs by default. OCR for scanned PDFs remains a separate feature.
 - Next: inspect exact branch CI results. If green, open a small PR for the provenance/handoff correction. Then design PDF text extraction around free-tier CPU and private-data constraints before implementing. Separately verify production deployment and owner Android upload/download/delete smoke test; neither is proven by CI.
+
+
+## 2026-12-05 — Close superseded duplicate operating-manual PR
+
+- Confirmed PR #10 (`feat/gigo-autonomous-operating-manual`) contained the older, pre-PR #11-base version of the same five-file operating-manual change that was corrected, retested and successfully merged through PR #12.
+- Closed PR #10 as superseded; PR #12 is the canonical merged implementation at `93d4dba5fc180f2d3215b14e3dfb04b8023f6c90`. No code branch was merged from PR #10.
+- PR #10's old Cloudflare preview referred to commit `24a3033`; it is not evidence of current production deployment.
+- No production deployment, database changes, migrations, secrets or external actions.
+- Next: complete CI on `feat/research-pdf-text-extraction`, then decide whether to open its narrow provenance/handoff correction PR. PDF parsing remains a separate design task due Workers Free CPU constraints.
