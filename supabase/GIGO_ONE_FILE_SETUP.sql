@@ -5565,7 +5565,7 @@ grant select on public.creative_generation_daily_usage to authenticated;
 create or replace function public.gigo_reserve_creative_generation(p_reserved_neurons integer default 400)
 returns table(usage_date date, reserved_neurons integer, daily_limit integer)
 language plpgsql security definer set search_path = public, pg_temp
-as $
+as $$
 declare
   v_user_id uuid := auth.uid();
   v_usage_date date := (now() at time zone 'utc')::date;
@@ -5584,7 +5584,7 @@ begin
   if v_reserved is null then raise exception 'DAILY_IMAGE_QUOTA_EXCEEDED'; end if;
   return query select v_usage_date, v_reserved, 8000;
 end;
-$;
+$$;
 revoke all on function public.gigo_reserve_creative_generation(integer) from public, anon;
 grant execute on function public.gigo_reserve_creative_generation(integer) to authenticated;
 
