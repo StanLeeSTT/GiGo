@@ -22,7 +22,7 @@ export function buildSupabaseBundle() {
   const suffix = current.slice(postflight);
   const names = canonicalNames();
   if (names.length !== 45 || !names[0].startsWith("0010_") || !names.at(-1).startsWith("0054_")) {
-    throw new Error("Expected the complete canonical migration range 0010-0054 (44 files).");
+    throw new Error("Expected the complete canonical migration range 0010-0054 (45 files).");
   }
   const blocks = names.map(name => {
     const sql = readFileSync(join(migrationsDir, name), "utf8");
