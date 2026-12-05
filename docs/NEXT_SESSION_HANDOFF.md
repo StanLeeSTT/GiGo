@@ -858,3 +858,12 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Migration 0055 has now been applied successfully to Supabase project `evluebrvgleewebddhjl` (migration version `20261205213913`). Verified ledger table, consumed timestamp, both service-only RPCs, audit trigger, and RLS.
 - Remaining work: open corrective PR, run CI and resolve any failures, merge only after checks pass, verify RPC grants/actual service-role boundary, then verify Cloudflare Worker/Whop read-only connectivity without exposing secrets. Do not test destructive or financial actions against the live Whop account. Do not deploy or activate write operations until the approval and reconciliation path has passed review.
 - Existing Supabase security lint warnings remain and are not proof of a 0055 regression; assess separately.
+
+
+## Latest update — 2026-12-05: PR #17 merged
+- Corrective PR #17 merged to `main`; squash merge commit `d12ce94fb0da6137365ec1e95bae6f62b556c7cb`.
+- PR checks passed: typecheck, Worker build, SQL bundle check, Node test suite, browser syntax check, and collection tests.
+- Supabase migration 0055 is applied and live-verified; service-only RPC grants and RLS were checked.
+- Poll post-merge GitHub Actions run `47572540894` for final success.
+- Remaining production gate: confirm Cloudflare Worker deployment and verify the owner-authenticated Whop read-only connection using the configured secrets without exposing them. The current tool environment could not reach the Worker host (DNS lookup failure) and cannot inspect Cloudflare secret values. Do not mark production-ready or enable financial/destructive writes until this gate is passed.
+- No live Whop mutation or financial operation has been performed.
