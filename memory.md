@@ -2576,3 +2576,10 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Post-merge push CI run `47572540894` was still in progress at handoff; poll for its final conclusion.
 - Production Worker deployment and authenticated Whop API verification are NOT confirmed: this environment cannot inspect Cloudflare secret values or reach the deployed Worker hostname (network DNS lookup failed). Do not claim the integration is production-ready or activate writes based on GitHub/Supabase checks alone.
 - No live Whop mutations, membership changes, product changes, transfers, payouts or other financial actions were executed. Preserve owner approval and fail-closed protections.
+
+
+## 2026-12-05 — Whop execution readiness response hardening
+- Confirmed main commit `59c0c7981978cb2a968b4111778cb02cc6b17f7f` includes merged PR #16 and corrective PR #17, with post-merge CI successful.
+- Rechecked Supabase migration 0055 live state: migration version `20261205213913`; Whop execution ledger, consumed timestamp, consume/finalize RPCs and RLS are present. Both privileged RPCs are SECURITY DEFINER with fixed search path; anon/authenticated execution is false and service_role execution is true.
+- Follow-up branch `fix/whop-execution-config-status-v2` corrects an API status mismatch: `execution_enabled` now depends on a configured Supabase URL plus a server-side secret/service-role credential. A regression test covers the missing-credential case.
+- Production Worker deployment and owner-authenticated Whop API verification remain unconfirmed. No live Whop mutation, financial action, secret change, migration or deployment was performed.
