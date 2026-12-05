@@ -53,8 +53,17 @@ async function loadAnalytics(){
     moduleCard("Customer Success",support.length,"Internal cases and unsent response drafts","/customers")
   ].join("");
 
-  const whopStatus=document.querySelector("#whop-sales-status"),whopStats=document.querySelector("#whop-sales-stats"),whopPartners=document.querySelector("#whop-partner-sales");
+  const whopStatus=document.querySelector("#whop-sales-status"),whopStats=document.querySelector("#whop-sales-stats"),whopPartners=document.querySelector("#whop-partner-sales"),whopSetup=document.querySelector("#whop-setup-guide");
   try{
+    const setup=await api.request("/api/v1/integrations/whop/status");
+    if(!setup.configured){
+      whopSetup.hidden=false;
+      const endpoint=setup.webhook_endpoint||"Configure the trusted HTTPS Worker origin first.";
+      const missing=(setup.missing_settings||[]).map(api.esc).join(", ")||"Owner ID must match the signed-in GiGo account.";
+      whopSetup.innerHTML='<div><strong>Whop is not connected yet.</strong><p>Webhook endpoint: <code>'+api.esc(endpoint)+'</code></p><p>Add these Cloudflare Worker settings: '+missing+'</p><p>Subscribe to: payment.succeeded, payment.failed, refund.created and dispute.created.</p><p>GiGo only reads signed sales events. It cannot issue refunds, transfer funds or control payouts.</p><a href="https://github.com/StanLeeSTT/GiGo/blob/main/docs/WHOP_SETUP.md" target="_blank" rel="noopener noreferrer">Open exact Whop setup instructions</a></div>';
+      whopStatus.textContent="Waiting for Whop webhook and Worker settings.";whopStats.innerHTML="";whopPartners.innerHTML="";return;
+    }
+    whopSetup.hidden=true;
     const report=await api.request("/api/v1/whop/sales");
     const currencies=Array.isArray(report?.currencies)?report.currencies:[];
     const partners=Array.isArray(report?.partner_sales)?report.partner_sales:[];

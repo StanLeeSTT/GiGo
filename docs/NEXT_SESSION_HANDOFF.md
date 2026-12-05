@@ -704,3 +704,22 @@ PR #6 remains draft/open. No merge, deployment, SQL or secret changes. The owner
 - Merge does not mean live: migration 0054 is NOT applied; AI binding is NOT deployed; no authenticated image generation, preview, download or delete smoke test has run. Migrations 0052/0053 remain owner-confirmed applied; do not rerun.
 - Whop remains unconnected. Existing webhook/report code is present; still needs the owner to configure `WHOP_WEBHOOK_SECRET`, `WHOP_OWNER_USER_ID`, and `WHOP_ACCOUNT_ID` and send a signed test event. No payout/financial-control capability is added.
 - Next: verify post-merge main CI on current main SHA. Then the owner must apply migration 0054 once, confirm Cloudflare Workers Free and deploy the AI binding; perform one authenticated generation/preview/download/delete smoke test. Then complete Whop webhook setup and verification. Production deployment still needs independent verification.
+
+
+## 2026-12-05 — Add Whop connection onboarding and status visibility
+
+- Created branch `feat/whop-connection-onboarding` from main `7ce4e757038e36703d2e3ed5e35e672f29612c1a` after PR #14 merge and successful main CI `47470018099`.
+- Added authenticated `GET /api/v1/integrations/whop/status`. It reports only configuration booleans, missing setting names, the webhook endpoint and supported events; it never returns the signing secret or account/user IDs. It distinguishes settings configured from actual verified events.
+- Updated Analytics Whop monitor with a setup notice when configuration is incomplete. Added `docs/WHOP_SETUP.md` with the exact endpoint, event list and Cloudflare secret/variable names. Added `tests/whop-connection-onboarding.test.mjs`.
+- Required Worker settings: `WHOP_WEBHOOK_SECRET` (secret), `WHOP_OWNER_USER_ID` (GiGo owner's Supabase Auth UUID), `WHOP_ACCOUNT_ID` (Whop `biz_...` ID), plus existing `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and trusted HTTPS `ALLOWED_ORIGINS`. No Whop API key is required for the webhook-only read-only design.
+- CI run `47470289911` passed on exact head `2c7263b53c201585120aa1b75f859101da1a1e89`; run `47470287440` passed on the preceding source commit. Inspect PR checks after opening the PR.
+- Whop remains NOT connected: no credentials were supplied/configured, no signed webhook event was received, and no live sales data was verified. No payout/withdrawal/transfer capability was added. No migrations or DB changes were made.
+- Next: open PR for the onboarding UI/docs, wait for all PR checks on exact head, merge if green. Then owner must create the Whop webhook, add the Worker settings, deploy, send a signed test event and verify Analytics. Image generation PR #14 is merged, but migration 0054 and Cloudflare AI binding remain pending owner rollout; do not claim image generation is live.
+
+
+## 2026-12-05 — Open PR #15 for Whop onboarding
+
+- Opened PR #15 `Add Whop connection onboarding and status in Analytics`: https://github.com/StanLeeSTT/GiGo/pull/15.
+- PR head at creation: `7788d2f2af31ac015100b93798c2acb767b15f12`; base main: `7ce4e757038e36703d2e3ed5e35e672f29612c1a`. PR is open and unmerged. Branch CI `47470289911` passed on the feature implementation; latest branch-head CI `47470377592` passed. PR-specific checks must be inspected on the latest head before merge.
+- PR changes 7 files: authenticated Whop status endpoint, Analytics setup notice, setup documentation, regression test, and memory/handoff. It does not configure credentials or claim a live Whop connection.
+- Next: inspect PR #15 checks; merge only when green. Then the owner follows `docs/WHOP_SETUP.md`, adds the Worker settings, deploys and sends a signed test event. Image generation PR #14 is already merged, but migration 0054 and Cloudflare AI binding remain pending; no image generation live smoke test has run.
