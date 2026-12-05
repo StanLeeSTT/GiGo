@@ -168,7 +168,7 @@ async function createWhopApproval(request: Request, env: WhopManagementEnv, acco
     expires_at:new Date(Date.now()+30*60*1000).toISOString()
   });
   if(!rpc.ok)return json({error:{code:"WHOP_APPROVAL_CREATE_FAILED",message:"Could not create the owner approval. Check the Operations Centre database migration and try again.",provider_status:rpc.status}},rpc.status>=500?502:rpc.status);
-  return json({data:{approval:rpc.data,resource:resolved.resource,action:resolved.action,resource_id:resolved.resourceId,parameters_sha256:parametersSha,expires_in_seconds:1800,execution_enabled:true}},201);
+  return json({data:{approval:rpc.data,resource:resolved.resource,action:resolved.action,resource_id:resolved.resourceId,parameters_sha256:parametersSha,expires_in_seconds:1800,execution_enabled:Boolean(env.SUPABASE_URL&&(env.SUPABASE_SECRET_KEY||env.SUPABASE_SERVICE_ROLE_KEY))}},201);
 }
 async function executeApprovedWhopAction(request: Request, env: WhopManagementEnv, accountId: string, owner: WhopOwnerContext): Promise<Response> {
   const input=await readObject(request);

@@ -867,3 +867,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Poll post-merge GitHub Actions run `47572540894` for final success.
 - Remaining production gate: confirm Cloudflare Worker deployment and verify the owner-authenticated Whop read-only connection using the configured secrets without exposing them. The current tool environment could not reach the Worker host (DNS lookup failure) and cannot inspect Cloudflare secret values. Do not mark production-ready or enable financial/destructive writes until this gate is passed.
 - No live Whop mutation or financial operation has been performed.
+
+
+## Latest checkpoint — Whop execution readiness response
+- Main at start: `59c0c7981978cb2a968b4111778cb02cc6b17f7f`; PR #16 and corrective PR #17 merged; main CI on migration fix and subsequent documentation commits passed.
+- Migration 0055 is live: version `20261205213913`; execution ledger, consumed timestamp, consume/finalize RPCs and RLS exist. Both privileged RPCs have fixed search paths and are executable only by service_role.
+- Follow-up branch `fix/whop-execution-config-status-v2` makes approval response `execution_enabled` accurately depend on the configured Supabase URL and server-side secret/service-role credential; includes missing-credential regression coverage.
+- Production Worker deployment and owner-authenticated Whop verification remain unconfirmed; Cloudflare controls are not connected in this session. No live Whop mutation or financial action was executed.
+- Next: run exact-branch CI, merge if all checks pass, then have the owner sign into GiGo and perform the non-destructive Whop connection check. Verify deployment separately before enabling additional resources/actions.
