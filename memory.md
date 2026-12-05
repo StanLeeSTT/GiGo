@@ -1,3 +1,16 @@
+## Latest checkpoint — 2026-12-05 Whop migration repair and bundle parity
+
+- Current branch: `feat/whop-full-management-api`; current code/doc HEAD before this checkpoint update: `aa3dbf4696f3d68218ec760df2090289f37efeea` plus the bundle-header correction in this commit. `main`: `593f112e9630b10646e8e288052bf24841dd746c`. PR #16 remains open/unmerged.
+- Fixed the incomplete SQL expression in `supabase/migrations/0055_whop_durable_action_approvals.sql` using explicit length and invalid-character checks. Removed a duplicated trailing SQL fragment that had been appended to the canonical migration, then rebuilt the 0055 block in `supabase/GIGO_ONE_FILE_SETUP.sql` from the canonical file. Direct comparison confirms the embedded 0055 block exactly equals the canonical migration (13,711 characters).
+- Added a regression assertion in `tests/whop-approval-governance.test.mjs` for the complete resource ID validation expression.
+- Relevant repair commits: `8df72b1361157599b6959390a4feb2fdf67806d9`, `9fad8b3933fc304d9d75f8403e104f30cb6cec63`, `dd5f465b0fb949f387f8c19a3709d7a87c5f8be8`, `a3bd4f313430c87da71ef114baf6829d5bdefb28`, `aa3dbf4696f3d68218ec760df2090289f37efeea`.
+- Latest CI run on prior head `2d7a1e0` failed at `npm run db:bundle:check` because the embedded 0055 block contained an extra duplicated tail. Typecheck and Wrangler dry-run build passed; npm tests were skipped after bundle parity failed. This has been corrected; a fresh workflow run for `aa3dbf4` was not yet returned by GitHub at the time of this checkpoint. Re-run/verify bundle parity, full tests and typecheck on the final exact head before proceeding.
+- Supabase project `evluebrvgleewebddhjl` (GiGo, ACTIVE_HEALTHY). Read-only introspection confirmed `approval_requests` and `operation_events` exist, but `whop_action_executions`, `approval_requests.whop_consumed_at`, and the three Whop approval RPCs do not exist. Migration 0055 is not applied. No DDL or data mutation was run.
+- Owner reports Whop credentials configured in Cloudflare; no live authenticated Whop request has verified them. PR preview is not production. Whop management routes remain read-only; all writes fail closed.
+- Bundle header now accurately states canonical range 0010-0055, owner-confirmed 0049-0053 applied, and 0054/0055 pending individual review/application. Full Whop management is approved product direction; mutations remain blocked pending the complete approval bridge.
+- No merge, production deployment, live Whop API request, account mutation, financial action or migration apply occurred.
+- Next: implement and test owner-authenticated Whop approval creation/consumption/finalization with exact canonical request hashes, idempotency, amount/currency limits, replay/concurrency/expiry/mismatch protections and ambiguous-outcome reconciliation. Verify each Whop endpoint and permission from current official docs before exposing any write. Triage the three npm high-severity advisories and Supabase Security Advisor findings before production release.
+
 ## Latest checkpoint — 2026-12-05 Whop migration repair
 
 - Current branch: `feat/whop-full-management-api`; code HEAD before this documentation checkpoint: `dd5f465b0fb949f387f8c19a3709d7a87c5f8be8`. `main`: `593f112e9630b10646e8e288052bf24841dd746c`. PR #16 remains open and unmerged.
