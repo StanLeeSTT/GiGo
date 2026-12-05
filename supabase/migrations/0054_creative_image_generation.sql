@@ -48,7 +48,11 @@ create table if not exists public.creative_generation_daily_usage (
   primary key (user_id, usage_date)
 );
 alter table public.creative_generation_daily_usage enable row level security;
+alter table public.creative_generation_daily_usage enable row level security;
+drop policy if exists creative_generation_usage_owner_read on public.creative_generation_daily_usage;
+create policy creative_generation_usage_owner_read on public.creative_generation_daily_usage for select to authenticated using (user_id = auth.uid());
 revoke all on public.creative_generation_daily_usage from public, anon, authenticated;
+grant select on public.creative_generation_daily_usage to authenticated;
 
 create or replace function public.gigo_reserve_creative_generation(p_reserved_neurons integer default 400)
 returns table(usage_date date, reserved_neurons integer, daily_limit integer)
@@ -68,7 +72,7 @@ begin
         generation_count = public.creative_generation_daily_usage.generation_count + 1,
         updated_at = now()
     where public.creative_generation_daily_usage.reserved_neurons + excluded.reserved_neurons <= 8000
-  returning public.creative_generation_daily_usage.reserved_neurons into v_reserved;
+  returning reserved_neurons into v_reserved;
   if v_reserved is null then raise exception 'DAILY_IMAGE_QUOTA_EXCEEDED'; end if;
   return query select v_usage_date, v_reserved, 8000;
 end;
