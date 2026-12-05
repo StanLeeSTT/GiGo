@@ -44,7 +44,7 @@ test("Whop mutations fail closed without the explicit confirmation header", asyn
     method: "POST", headers: { "content-type": "application/json", "idempotency-key": "create-prod-12345" }, body: JSON.stringify({ title: "Nope" })
   });
   const response = await handleWhopManagementRequest(request, env, new URL(request.url));
-  assert.equal(response.status, 428);
+  assert.equal(response.status, 423);
   assert.equal(called, false);
 });
 
