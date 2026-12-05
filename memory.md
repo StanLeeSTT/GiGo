@@ -2591,3 +2591,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Exact PR-head checks passed: GiGo checks run `47572861887` and TypeScript run `47572861892`. Post-merge main run `47572914598` was still in progress at this checkpoint; verify its final result.
 - Migration 0055 remains applied and verified (version `20261205213913`); both service-only RPC grants and RLS were rechecked.
 - User previously confirmed all four required Whop/owner configuration values were added to Cloudflare, but secret values and production Worker deployment cannot be independently inspected here. Live owner-authenticated Whop verification remains outstanding. No live Whop mutation or financial operation was executed.
+
+
+## 2026-12-05 — Whop release-state reconciliation
+- Rechecked main at `8e07871317c26bf4225be518cbcf7ba1bd1bc4cb`; post-merge GiGo checks run `47572966224` completed successfully. PR #16, corrective PR #17 and readiness-fix PR #19 are merged; PR #18 is obsolete/closed.
+- Supabase migration 0055 is applied and live-verified as version `20261205213913`: execution ledger, `approval_requests.whop_consumed_at`, consume/finalize RPCs, audit trigger and RLS are present. Privileged RPCs are service_role-only.
+- Merged Worker code provides owner-authenticated Whop reads and a limited approval bridge for product create/update/delete and membership cancel/pause/resume/uncancel. Approval is exact-parameter-bound, single-use and audited. Financial actions and other unsupported management surfaces remain disabled.
+- PR #19 makes `execution_enabled` reflect the presence of `SUPABASE_URL` and a server-side Supabase secret/service-role credential.
+- Production Cloudflare Worker deployment and owner-authenticated live Whop verification are still unconfirmed. Cloudflare controls are not connected in this session; do not claim production readiness or perform live mutations until the owner completes the authenticated connection check. No Whop write or financial operation was executed.
