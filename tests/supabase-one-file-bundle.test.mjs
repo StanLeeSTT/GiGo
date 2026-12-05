@@ -45,5 +45,6 @@ test('canonical migration files remain the source of truth', () => {
   assert.ok(readdirSync(migrationsDir).includes('0051_telegram_owner_connection.sql'));
   assert.ok(readdirSync(migrationsDir).includes('0052_supabase_private_research_storage.sql'));
   assert.ok(readdirSync(migrationsDir).includes('0053_allow_all_research_file_types.sql'));
-  assert.ok(readdirSync(migrationsDir).includes('0054_creative_image_generation.sql'));\n  assert.ok(readdirSync(migrationsDir).includes('0055_whop_durable_action_approvals.sql'));
+  assert.ok(readdirSync(migrationsDir).includes('0054_creative_image_generation.sql'));
+  assert.ok(readdirSync(migrationsDir).includes('0055_whop_durable_action_approvals.sql'));
 });
