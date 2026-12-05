@@ -883,3 +883,14 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Post-merge main CI run `47572914598` was in progress at checkpoint time; check its final conclusion before further release work.
 - Migration 0055 is applied and verified; ledger, consumed timestamp, consume/finalize RPCs and RLS exist. Both privileged RPCs are callable only by service_role.
 - Owner previously confirmed the four Whop/owner configuration values were entered in Cloudflare. Their values and actual production Worker deployment remain independently unverified here. Next required live check is an owner-authenticated, non-destructive Whop connection verification; do not run product/membership writes or financial actions as a test.
+
+
+## 2026-12-05 — Whop release-state reconciliation
+- Rechecked main at `8e07871317c26bf4225be518cbcf7ba1bd1bc4cb`; post-merge GiGo checks run `47572966224` completed successfully. PR #16, corrective PR #17 and readiness-fix PR #19 are merged; PR #18 is obsolete/closed.
+- Supabase migration 0055 is applied and live-verified as version `20261205213913`: execution ledger, `approval_requests.whop_consumed_at`, consume/finalize RPCs, audit trigger and RLS are present. Privileged RPCs are service_role-only.
+- Merged Worker code provides owner-authenticated Whop reads and a limited approval bridge for product create/update/delete and membership cancel/pause/resume/uncancel. Approval is exact-parameter-bound, single-use and audited. Financial actions and other unsupported management surfaces remain disabled.
+- PR #19 makes `execution_enabled` reflect the presence of `SUPABASE_URL` and a server-side Supabase secret/service-role credential.
+- Production Cloudflare Worker deployment and owner-authenticated live Whop verification are still unconfirmed. Cloudflare controls are not connected in this session; do not claim production readiness or perform live mutations until the owner completes the authenticated connection check. No Whop write or financial operation was executed.
+
+- Immediate next action: deploy the current main Worker through the existing Cloudflare deployment workflow/dashboard if not already deployed, then sign in to GiGo as the configured owner and call `GET /api/v1/integrations/whop/verify`. A successful response must show `authenticated: true` and `account_id_matches: true`; do not paste API keys or tokens into chat. If it fails, share only the HTTP status and redacted error body.
+- After verification, test only read-only list/detail routes first. Do not use live product deletion, membership changes, refunds, transfers or payouts as smoke tests. Financial operations need separate endpoint-specific design and authorization policy.
