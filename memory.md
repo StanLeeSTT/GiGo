@@ -2557,3 +2557,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - No migration applied, secrets changed, live Whop API request, account mutation, financial action, merge or deployment. PR #16 remains open. Production readiness is not established.
 - Remaining gaps: payout list/quote/destination methods, balance/ledger, affiliate/partner API, disputes lifecycle and durable approval/audit/reconciliation. Public docs search did not establish verified affiliate/partner endpoint contracts; do not guess. Existing governance migrations 0037/0039 intentionally deny financial execution; extend only with a forward migration after a tested design.
 - Next: verify all exact-head CI checks; inspect failures; then implement approval/audit schema and route integration. Keep writes locked until the complete path passes. Merge/deploy only after CI and required release authorization.
+
+
+## 2026-12-05 — Whop migration 0055 repair and live application
+- PR #16 was already merged to main at merge commit b7f1fd06a6c728d33c3b6a74683c01514ecaa4ba; do not merge it again.
+- Created corrective branch `fix/whop-0055-sql-approval-bridge` from main.
+- Fixed PostgreSQL syntax in `supabase/migrations/0055_whop_durable_action_approvals.sql`: replaced the invalid `IS DISTINCT FROM CASE WHEN ... END` amount comparison with the null-safe `IS DISTINCT FROM p_amount_minor::text`; mirrored the same correction in `supabase/GIGO_ONE_FILE_SETUP.sql` and added a regression assertion in `tests/whop-approval-governance.test.mjs`.
+- Applied corrected migration 0055 to the connected Supabase project `evluebrvgleewebddhjl` using the Supabase migration action. Supabase reports version `20261205213913`, name `whop_durable_action_approvals`.
+- Live verification passed: `public.whop_action_executions` exists; `approval_requests.whop_consumed_at` exists; both `gigo_consume_whop_action_approval` and `gigo_finish_whop_action_execution` exist; the approval audit trigger exists exactly once; execution ledger RLS is enabled.
+- Supabase security lint still reports existing warnings for older SECURITY DEFINER functions and leaked-password protection. These were not modified as part of Whop 0055.
+- Not yet complete: PR for corrective source changes, CI, actual Worker-to-Whop authenticated verification, secret/config validation without revealing credentials, and end-to-end non-destructive read-only verification. No Whop write or financial action was executed. Keep all mutation routes behind explicit owner approval and fail-closed until all checks pass.
