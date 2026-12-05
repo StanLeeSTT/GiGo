@@ -162,9 +162,9 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
 
   const query = new URLSearchParams();
   if (isRead && !itemId) {
-    for (const [key, value] of url.searchParams.entries()) {
+    url.searchParams.forEach((value, key) => {
       if (QUERY_ALLOWLIST.has(key) && value.length <= 300) query.append(key, value);
-    }
+    });
     query.set(config.accountParam, accountId);
     if (!query.has("first")) query.set("first", "25");
     providerPath += "?" + query.toString();
