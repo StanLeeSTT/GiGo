@@ -24,7 +24,9 @@ const RESOURCES: Record<string, ResourceConfig> = {
   products: { path: "products", accountParam: "account_id", collectionWrite: true, itemWrite: ["PATCH", "DELETE"] },
   plans: { path: "plans", accountParam: "company_id", collectionWrite: true, itemWrite: ["PATCH", "DELETE"] },
   memberships: { path: "memberships", accountParam: "account_id" },
-  payments: { path: "payments", accountParam: "account_id" }
+  payments: { path: "payments", accountParam: "account_id" },
+  transfers: { path: "transfers", accountParam: "account_id" },
+  withdrawals: { path: "withdrawals", accountParam: "account_id" }
 };
 
 function json(data: Record<string, unknown>, status = 200): Response {
@@ -42,7 +44,7 @@ function safeId(value: string): boolean {
 function scrub(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(scrub);
   if (!isRecord(value)) return value;
-  const blocked = new Set(["client_secret", "access_token", "refresh_token", "api_key", "webhook_secret", "secret"]);
+  const blocked = new Set(["client_secret", "access_token", "refresh_token", "api_key", "webhook_secret", "secret", "account_number", "routing_number", "iban", "swift_code", "tax_id", "ssn", "payout_token"]);
   const clean: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(value)) if (!blocked.has(key.toLowerCase())) clean[key] = scrub(child);
   return clean;
@@ -99,7 +101,7 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
     try {
       const response = await callWhop(apiKey, `products?account_id=${encodeURIComponent(accountId)}&first=1`, "GET");
       if (!response.ok) return respond(response);
-      return json({ data: { authenticated: true, account_id_matches: true, api_version_date: API_VERSION_DATE, capabilities: ["products", "plans", "memberships", "payments"], affiliate_settings: "managed through product settings", financial_actions_require_explicit_confirmation: true } });
+      return json({ data: { authenticated: true, account_id_matches: true, api_version_date: API_VERSION_DATE, capabilities: ["products", "plans", "memberships", "payments", "transfers_read", "withdrawals_read"], mutations_enabled: false, financial_actions_require_operations_approval: true } });
     } catch {
       return json({ error: { code: "WHOP_API_UNAVAILABLE", message: "Could not reach Whop. Check connectivity and retry." } }, 502);
     }
@@ -118,6 +120,7 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
   if (itemId && !safeId(itemId)) return json({ error: { code: "INVALID_WHOP_RESOURCE_ID", message: "The Whop resource ID is invalid." } }, 400);
 
   const method = request.method.toUpperCase();
+  if (method !== "GET") return json({ error: { code: "WHOP_MUTATIONS_TEMPORARILY_DISABLED", message: "Whop changes are temporarily disabled until GiGo durable approval, audit and reconciliation controls are implemented. Read-only account access remains available." } }, 423);
   const financialActions = new Set(["refund", "capture", "void", "retry"]);
   if (resource === "payments" && method !== "GET") {
     if (!itemId || !action || !financialActions.has(action) || method !== "POST") {
@@ -141,7 +144,7 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
   const isItemWrite = Boolean(itemId && !action && config.itemWrite?.includes(method as "PATCH" | "DELETE"));
   const isMembershipAction = resource === "memberships" && Boolean(itemId && action && method === "POST");
   const isPaymentAction = resource === "payments" && Boolean(itemId && action && method === "POST" && financialActions.has(action));
-  if (!(isRead || isCreate || isItemWrite || isMembershipAction || isPaymentAction)) {
+  if (!isRead) {
     return json({ error: { code: "WHOP_METHOD_NOT_SUPPORTED", message: "This HTTP method is not enabled for the selected Whop resource." } }, 405);
   }
 
