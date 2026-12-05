@@ -1,6 +1,14 @@
 export interface WhopManagementEnv {
   WHOP_API_KEY?: string;
   WHOP_ACCOUNT_ID?: string;
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
+  SUPABASE_SECRET_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+}
+export interface WhopOwnerContext {
+  userId: string;
+  accessToken: string;
 }
 
 const API_BASE = "https://api.whop.com/api/v1";
@@ -71,7 +79,138 @@ async function respond(response: Response): Promise<Response> {
   return json({ data: scrub(payload) }, response.status);
 }
 
-export async function handleWhopManagementRequest(request: Request, env: WhopManagementEnv, url: URL): Promise<Response> {
+
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  const record = value as Record<string, unknown>;
+  return "{" + Object.keys(record).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(record[key])).join(",") + "}";
+}
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2,"0")).join("");
+}
+async function readObject(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const raw = await request.text();
+    if (raw.length > 16000) return null;
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return isRecord(parsed) ? parsed : null;
+  } catch { return null; }
+}
+function allowedKeys(value: Record<string, unknown>, keys: string[]): boolean {
+  return Object.keys(value).every(key => keys.includes(key));
+}
+type WhopAction = { method: string; path: string; body?: Record<string, unknown>; resource: string; action: string; resourceId: string | null };
+function resolveApprovedAction(accountId: string, resource: unknown, action: unknown, resourceId: unknown, parameters: unknown): WhopAction | null {
+  if (typeof resource !== "string" || typeof action !== "string" || !isRecord(parameters)) return null;
+  const id = resourceId === null || resourceId === undefined || resourceId === "" ? null : typeof resourceId === "string" && safeId(resourceId) ? resourceId : undefined;
+  if (id === undefined) return null;
+  if (resource === "products" && action === "create" && id === null) {
+    const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","plan_options","experience_ids","metadata"];
+    if (!allowedKeys(parameters,keys) || typeof parameters.title !== "string" || !parameters.title.trim() || parameters.title.length > 200) return null;
+    return { method:"POST",path:"products",body:{...parameters,company_id:accountId},resource,action,resourceId:null };
+  }
+  if (resource === "products" && action === "update" && id) {
+    const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","metadata","store_page_config","gallery_images","product_tax_code_id"];
+    if (!allowedKeys(parameters,keys) || Object.keys(parameters).length === 0) return null;
+    return { method:"PATCH",path:"products/"+encodeURIComponent(id),body:parameters,resource,action,resourceId:id };
+  }
+  if (resource === "products" && action === "delete" && id && Object.keys(parameters).length === 0) {
+    return { method:"DELETE",path:"products/"+encodeURIComponent(id),resource,action,resourceId:id };
+  }
+  if (resource === "memberships" && id && ["cancel","pause","resume","uncancel"].includes(action)) {
+    const keys = action === "pause" ? ["resumes_at","void_payments"] : action === "cancel" ? ["cancel_at_period_end","cancellation_reason"] : [];
+    if (!allowedKeys(parameters,keys)) return null;
+    if (action === "pause" && parameters.void_payments === true) return null;
+    if (action === "pause" && parameters.resumes_at !== undefined && (typeof parameters.resumes_at !== "string" || !Number.isFinite(Date.parse(parameters.resumes_at)))) return null;
+    if (action === "cancel" && parameters.cancel_at_period_end !== undefined && typeof parameters.cancel_at_period_end !== "boolean") return null;
+    if (action === "cancel" && parameters.cancellation_reason !== undefined && (typeof parameters.cancellation_reason !== "string" || parameters.cancellation_reason.length > 500)) return null;
+    return { method:"POST",path:"memberships/"+encodeURIComponent(id)+"/"+action,body:parameters,resource,action,resourceId:id };
+  }
+  return null;
+}
+async function callOwnerRpc(env: WhopManagementEnv, owner: WhopOwnerContext, payload: Record<string, unknown>): Promise<{ok:boolean;status:number;data:unknown}> {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return {ok:false,status:503,data:null};
+  const response = await fetch(new URL("/rest/v1/rpc/gigo_operations_mutate",env.SUPABASE_URL),{
+    method:"POST",
+    headers:{apikey:env.SUPABASE_ANON_KEY,authorization:"Bearer "+owner.accessToken,"content-type":"application/json",accept:"application/json"},
+    body:JSON.stringify({p_resource:"approval_requests",p_action:"create",p_id:null,p_payload:payload}),
+    signal:AbortSignal.timeout(10000)
+  });
+  const raw=await response.text(); let data:unknown=null; try{data=raw?JSON.parse(raw):null;}catch{}
+  return {ok:response.ok,status:response.status,data};
+}
+async function callServiceRpc(env: WhopManagementEnv, name: string, body: Record<string, unknown>): Promise<{ok:boolean;status:number;data:unknown}> {
+  const key=env.SUPABASE_SECRET_KEY||env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!env.SUPABASE_URL||!key)return {ok:false,status:503,data:null};
+  const headers:Record<string,string>={apikey:key,"content-type":"application/json",accept:"application/json"};
+  if(!key.startsWith("sb_secret_"))headers.authorization="Bearer "+key;
+  const response=await fetch(new URL("/rest/v1/rpc/"+name,env.SUPABASE_URL),{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+  const raw=await response.text();let data:unknown=null;try{data=raw?JSON.parse(raw):null;}catch{}
+  return {ok:response.ok,status:response.status,data};
+}
+async function createWhopApproval(request: Request, env: WhopManagementEnv, accountId: string, owner: WhopOwnerContext): Promise<Response> {
+  const input=await readObject(request);
+  if(!input)return json({error:{code:"INVALID_BODY",message:"Send a JSON object no larger than 16 KB."}},400);
+  const resolved=resolveApprovedAction(accountId,input.resource,input.action,input.resource_id,input.parameters??{});
+  if(!resolved)return json({error:{code:"WHOP_ACTION_NOT_SUPPORTED",message:"This action or its parameters are not enabled for approval."}},422);
+  const idempotencyKey=request.headers.get("idempotency-key")||"";
+  if(!/^[A-Za-z0-9._:-]{8,200}$/.test(idempotencyKey))return json({error:{code:"IDEMPOTENCY_KEY_REQUIRED",message:"Provide an Idempotency-Key containing 8–200 safe characters."}},400);
+  const canonical=canonicalJson(resolved.body??{});
+  const parametersSha=await sha256(canonical);
+  const payload={integration:"whop",resource:resolved.resource,resource_id:resolved.resourceId,action:resolved.action,parameters:resolved.body??{},parameters_sha256:parametersSha,idempotency_key:idempotencyKey,amount_minor:null,currency:null};
+  const rpc=await callOwnerRpc(env,owner,{
+    action_type:"whop."+resolved.resource+"."+resolved.action,
+    title:"Review Whop "+resolved.action+" "+resolved.resource,
+    summary:"Approve or reject this exact Whop request. The approved parameters are immutable and will be checked again before execution.",
+    action_payload:payload,risk_level:"high",requested_channels:["in_app"],
+    expires_at:new Date(Date.now()+30*60*1000).toISOString()
+  });
+  if(!rpc.ok)return json({error:{code:"WHOP_APPROVAL_CREATE_FAILED",message:"Could not create the owner approval. Check the Operations Centre database migration and try again.",provider_status:rpc.status}},rpc.status>=500?502:rpc.status);
+  return json({data:{approval:rpc.data,resource:resolved.resource,action:resolved.action,resource_id:resolved.resourceId,parameters_sha256:parametersSha,expires_in_seconds:1800,execution_enabled:true}},201);
+}
+async function executeApprovedWhopAction(request: Request, env: WhopManagementEnv, accountId: string, owner: WhopOwnerContext): Promise<Response> {
+  const input=await readObject(request);
+  if(!input||typeof input.approval_id!=="string"||!/^[0-9a-f-]{36}$/i.test(input.approval_id))return json({error:{code:"INVALID_APPROVAL",message:"A valid approval_id and exact approved request are required."}},400);
+  const resolved=resolveApprovedAction(accountId,input.resource,input.action,input.resource_id,input.parameters??{});
+  if(!resolved)return json({error:{code:"WHOP_ACTION_NOT_SUPPORTED",message:"This action or its parameters are not enabled for execution."}},422);
+  const idempotencyKey=request.headers.get("idempotency-key")||"";
+  if(!/^[A-Za-z0-9._:-]{8,200}$/.test(idempotencyKey))return json({error:{code:"IDEMPOTENCY_KEY_REQUIRED",message:"Use the same Idempotency-Key that was included when requesting approval."}},400);
+  const parametersSha=await sha256(canonicalJson(resolved.body??{}));
+  const consumed=await callServiceRpc(env,"gigo_consume_whop_action_approval",{
+    p_owner_id:owner.userId,p_approval_id:input.approval_id,p_resource:resolved.resource,p_resource_id:resolved.resourceId,
+    p_action:resolved.action,p_parameters_sha256:parametersSha,p_idempotency_key:idempotencyKey,p_amount_minor:null,p_currency:null
+  });
+  if(!consumed.ok)return json({error:{code:"WHOP_APPROVAL_SERVICE_UNAVAILABLE",message:"GiGo could not verify and consume the approval. No Whop request was sent.",provider_status:consumed.status}},502);
+  const consumedData=isRecord(consumed.data)?consumed.data:{};
+  if(consumedData.consumed!==true)return json({error:{code:"WHOP_APPROVAL_NOT_CONSUMABLE",message:"The approval is missing, rejected, expired, mismatched or already used. Create a new approval.",reason:consumedData.reason??"not_consumable"}},409);
+  const execution=isRecord(consumedData.execution)?consumedData.execution:{};
+  const executionId=typeof execution.id==="string"?execution.id:"";
+  if(!executionId)return json({error:{code:"WHOP_EXECUTION_LEDGER_INVALID",message:"Approval was consumed but the execution record was not returned. Do not retry; reconcile the Operations Centre record."}},202);
+  let provider:Response;
+  try {
+    provider=await callWhop(env.WHOP_API_KEY!,resolved.path,resolved.method,resolved.body,idempotencyKey);
+  } catch {
+    await callServiceRpc(env,"gigo_finish_whop_action_execution",{p_owner_id:owner.userId,p_execution_id:executionId,p_status:"unknown",p_result_summary:"Provider request outcome is ambiguous after a network timeout. Reconcile in Whop before any retry.",p_failure_code:"PROVIDER_OUTCOME_UNKNOWN"}).catch(()=>undefined);
+    return json({error:{code:"WHOP_OUTCOME_UNKNOWN",message:"Whop may have received this request. GiGo recorded an unknown outcome; do not retry until the Whop account is reconciled.",execution_id:executionId}},202);
+  }
+  const providerPayload=await provider.clone().json().catch(()=>null) as unknown;
+  const providerRecord=isRecord(providerPayload)?providerPayload:{};
+  const providerId=typeof providerRecord.id==="string"?providerRecord.id:typeof (providerRecord.data as Record<string,unknown>|undefined)?.id==="string"?(providerRecord.data as Record<string,unknown>).id as string:null;
+  const finalStatus=provider.ok?"succeeded":provider.status>=500?"unknown":"failed";
+  const finish=await callServiceRpc(env,"gigo_finish_whop_action_execution",{
+    p_owner_id:owner.userId,p_execution_id:executionId,p_status:finalStatus,
+    p_provider_reference:providerId,p_result_summary:provider.ok?"Whop accepted the approved action.":finalStatus==="unknown"?"Whop returned a server error; reconcile before retrying.":"Whop rejected the approved action.",
+    p_failure_code:provider.ok?null:finalStatus==="unknown"?"PROVIDER_SERVER_ERROR":"PROVIDER_REJECTED"
+  });
+  if(!finish.ok)return json({error:{code:"WHOP_RECONCILIATION_REQUIRED",message:"The Whop response was received, but GiGo could not finalize its audit record. Do not retry; reconcile the provider and execution record.",execution_id:executionId,provider_status:provider.status}},202);
+  if(finalStatus==="unknown")return json({error:{code:"WHOP_OUTCOME_UNKNOWN",message:"Whop returned a server error. The action is marked for reconciliation; do not retry blindly.",execution_id:executionId}},202);
+  const safeResponse=await respond(provider);
+  return new Response(safeResponse.body,{status:safeResponse.status,headers:safeResponse.headers});
+}
+
+export async function handleWhopManagementRequest(request: Request, env: WhopManagementEnv, url: URL, owner?: WhopOwnerContext): Promise<Response> {
   const apiKey = env.WHOP_API_KEY ?? "";
   const accountId = env.WHOP_ACCOUNT_ID ?? "";
   if (!apiKey) return json({ error: { code: "WHOP_API_KEY_NOT_CONFIGURED", message: "Add WHOP_API_KEY as a Cloudflare Worker secret." } }, 503);
@@ -92,6 +231,14 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
   if (!url.pathname.startsWith(prefix)) return json({ error: { code: "NOT_FOUND", message: "Unknown Whop management route." } }, 404);
   const segments = url.pathname.slice(prefix.length).split("/").filter(Boolean);
   if (segments.length < 1 || segments.length > 3) return json({ error: { code: "INVALID_WHOP_ROUTE", message: "The requested Whop resource route is not supported." } }, 404);
+  if (segments.length === 1 && segments[0] === "approvals" && request.method === "POST") {
+    if (!owner) return json({error:{code:"WHOP_OWNER_CONTEXT_REQUIRED",message:"A verified owner session is required."}},401);
+    return createWhopApproval(request,env,accountId,owner);
+  }
+  if (segments.length === 1 && segments[0] === "execute" && request.method === "POST") {
+    if (!owner) return json({error:{code:"WHOP_OWNER_CONTEXT_REQUIRED",message:"A verified owner session is required."}},401);
+    return executeApprovedWhopAction(request,env,accountId,owner);
+  }
   const resource = segments[0];
   const config = RESOURCES[resource];
   if (!config) return json({ error: { code: "WHOP_RESOURCE_NOT_SUPPORTED", message: "This resource is not enabled in GiGo's Whop connector." } }, 404);
