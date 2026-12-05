@@ -19,3 +19,6 @@ run_worker_first = ["/api/*", "/healthz"]
 [triggers]
 crons = ["* * * * *"]
 
+
+[ai]
+binding = "AI"
