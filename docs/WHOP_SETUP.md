@@ -92,7 +92,7 @@ The owner has explicitly approved expanding GiGo from sales monitoring to full W
 
 Build and test the remaining management surface against Whop's current official API contract and actual key permissions:
 
-- Payout and withdrawal visibility, quotes, saved payout methods and payout execution.
+- Payouts: withdrawal visibility, quotes, saved payout methods and payout execution.
 - Transfers and balance/ledger visibility and reconciliation.
 - Full affiliate/partner administration and commissions.
 - Refund/dispute lifecycle and other supported payment operations.
