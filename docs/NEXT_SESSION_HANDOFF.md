@@ -715,3 +715,11 @@ PR #6 remains draft/open. No merge, deployment, SQL or secret changes. The owner
 - CI run `47470289911` passed on exact head `2c7263b53c201585120aa1b75f859101da1a1e89`; run `47470287440` passed on the preceding source commit. Inspect PR checks after opening the PR.
 - Whop remains NOT connected: no credentials were supplied/configured, no signed webhook event was received, and no live sales data was verified. No payout/withdrawal/transfer capability was added. No migrations or DB changes were made.
 - Next: open PR for the onboarding UI/docs, wait for all PR checks on exact head, merge if green. Then owner must create the Whop webhook, add the Worker settings, deploy, send a signed test event and verify Analytics. Image generation PR #14 is merged, but migration 0054 and Cloudflare AI binding remain pending owner rollout; do not claim image generation is live.
+
+
+## 2026-12-05 — Open PR #15 for Whop onboarding
+
+- Opened PR #15 `Add Whop connection onboarding and status in Analytics`: https://github.com/StanLeeSTT/GiGo/pull/15.
+- PR head at creation: `7788d2f2af31ac015100b93798c2acb767b15f12`; base main: `7ce4e757038e36703d2e3ed5e35e672f29612c1a`. PR is open and unmerged. Branch CI `47470289911` passed on the feature implementation; latest branch-head CI `47470377592` passed. PR-specific checks must be inspected on the latest head before merge.
+- PR changes 7 files: authenticated Whop status endpoint, Analytics setup notice, setup documentation, regression test, and memory/handoff. It does not configure credentials or claim a live Whop connection.
+- Next: inspect PR #15 checks; merge only when green. Then the owner follows `docs/WHOP_SETUP.md`, adds the Worker settings, deploys and sends a signed test event. Image generation PR #14 is already merged, but migration 0054 and Cloudflare AI binding remain pending; no image generation live smoke test has run.
