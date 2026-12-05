@@ -28,7 +28,8 @@ test("Whop approval consumption is service-role-only and bound to the authentica
 });
 
 test("Whop action execution is single-use and owner-idempotent with durable start and completion events", () => {
-  assert.match(migration, /approval_request_id uuid not null unique/);
+  assert.match(migration, /approval_request_id uuid not null unique references public\.approval_requests\(id\) on delete cascade/);
+  assert.match(migration, /whop_execution_completion_consistency/);
   assert.match(migration, /unique index if not exists whop_action_execution_owner_idempotency/);
   assert.match(migration, /whop\.action\.execution_started/);
   assert.match(migration, /gigo_finish_whop_action_execution/);
