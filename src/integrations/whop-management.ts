@@ -151,7 +151,7 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
     if (!parsed) return json({ error: { code: "INVALID_WHOP_BODY", message: "Send a JSON object no larger than 64 KB." } }, 400);
     body = { ...parsed };
     delete body.confirm;
-    if (resource === "products" || resource === "plans") body[config.accountParam] = accountId;
+    if (isCreate && (resource === "products" || resource === "plans")) body[config.accountParam] = accountId;
   }
 
   if (!isRead) {
