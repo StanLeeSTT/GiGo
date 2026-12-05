@@ -759,3 +759,14 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - The PR does not yet implement payout/withdrawal lifecycle, transfer/ledger/balance, full affiliate/partner administration or dispute lifecycle. Whop API key scopes and account eligibility must be verified; no live request has been made.
 - No SQL/migration, secret, deployment, live Whop request, payment/refund/transfer/payout or external account mutation occurred.
 - Immediate next task: implement and test a dedicated forward migration/runtime contract for owner-bound Whop approvals, durable idempotent audit and reconciliation; keep financial mutation routes fail-closed until this is complete. Add documented read-only endpoint coverage only after checking current Whop schemas. Then re-run full CI at exact head, merge only if all checks and review pass, and verify deployment/live read-only connection separately.
+
+
+## 2026-12-05 — Whop read-only expansion checkpoint
+
+- Final PR #16 source head at this checkpoint: 350aa8133740577e88ee27620dfc5b2328bb793d.
+- Added read-only transfer and withdrawal detail retrieval routes. Sensitive payout destination/bank fields are redacted. Official Whop docs require payout:transfer:read for transfer retrieval and payout:withdrawal:read plus payout:destination:read for withdrawal retrieval. Account scopes not live-verified.
+- All non-GET management requests return 423 before reaching Whop. This includes CRUD, membership mutations, refunds/capture/void/retry and money movement. Lock remains until Operations Centre approvals, exact-parameter binding, durable audit, idempotency, limits, replay protection and reconciliation are implemented and tested.
+- Tests cover mutation lock and read-only transfer/withdrawal redaction. README and WHOP_SETUP reflect read-only rollout.
+- Commits: a2a992b adapter; ee24867 and 422f7fe tests; 230dcac setup docs; 350aa81 README. Exact-head typecheck run 47558214537 was in progress; full suite status unverified.
+- No live API calls, DB migrations, secret changes, financial actions, deployment or merge.
+- Next: verify exact-head CI; design forward-only Whop approval/audit migration/runtime path; research official docs for affiliate/partner, ledger and dispute routes. Never re-enable writes before safeguards are proven.
