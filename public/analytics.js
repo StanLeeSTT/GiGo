@@ -1,5 +1,31 @@
 const api=window.GIGO_API;
 const status=document.querySelector("#analytics-status"),stats=document.querySelector("#analytics-stats"),pipeline=document.querySelector("#analytics-pipeline");
+const whopVerifyButton=document.querySelector("#whop-verify-button");
+const whopVerifyStatus=document.querySelector("#whop-verify-status");
+let whopSetupState=null;
+async function verifyWhopConnection(){
+  if(!whopVerifyStatus)return false;
+  if(!whopSetupState?.management_configured){
+    const missing=(whopSetupState?.missing_management_settings||[]).join(", ")||"WHOP_API_KEY";
+    whopVerifyStatus.textContent="Verification is not ready. Configure the missing Worker setting(s): "+missing+". No credential values belong in this page.";
+    return false;
+  }
+  if(whopVerifyButton){whopVerifyButton.disabled=true;whopVerifyButton.textContent="Verifying…";}
+  whopVerifyStatus.textContent="Checking the server-side Whop API key and configured business account…";
+  try{
+    const result=await api.request("/api/v1/integrations/whop/verify");
+    if(result?.authenticated!==true||result?.account_id_matches!==true)throw new Error("Whop did not confirm both authentication and the configured business account.");
+    const capabilities=Array.isArray(result.capabilities)?result.capabilities.join(", "):"";
+    whopVerifyStatus.textContent="Verified: Whop authenticated successfully and the configured business account is reachable. Read capabilities: "+capabilities+". This does not enable unsupported or financial actions.";
+    return true;
+  }catch(error){
+    whopVerifyStatus.textContent="Whop verification failed: "+String(error?.message||"Check the Account API key permissions and configured business ID.");
+    return false;
+  }finally{
+    if(whopVerifyButton){whopVerifyButton.disabled=false;whopVerifyButton.textContent="Verify Whop API connection";}
+  }
+}
+if(whopVerifyButton)whopVerifyButton.addEventListener("click",()=>{void verifyWhopConnection();});
 const modules=[
   ["projects","/api/v1/projects"],
   ["tasks","/api/v1/tasks"],
@@ -56,16 +82,18 @@ async function loadAnalytics(){
   const whopStatus=document.querySelector("#whop-sales-status"),whopStats=document.querySelector("#whop-sales-stats"),whopPartners=document.querySelector("#whop-partner-sales"),whopSetup=document.querySelector("#whop-setup-guide");
   try{
     const setup=await api.request("/api/v1/integrations/whop/status");
-    let managementVerified=false;
-    if(setup.management_configured){
-      try{await api.request("/api/v1/integrations/whop/verify");managementVerified=true;}catch(error){whopStatus.textContent="Whop API key is present but verification failed: "+String(error?.message||"Check API permissions.");}
+    whopSetupState=setup;
+    const managementVerified=setup.management_configured?await verifyWhopConnection():false;
+    if(!setup.management_configured&&whopVerifyStatus){
+      const missing=(setup.missing_management_settings||[]).join(", ")||"WHOP_API_KEY";
+      whopVerifyStatus.textContent="Not yet configured. Add the missing Worker setting(s): "+missing+"; then use Verify Whop API connection.";
     }
     if(!setup.configured || !setup.management_configured){
       whopSetup.hidden=false;
       const endpoint=setup.webhook_endpoint||"Configure the trusted HTTPS Worker origin first.";
       const missingWebhook=(setup.missing_settings||[]).map(api.esc).join(", ")||"Webhook owner settings are ready.";
       const missingManagement=(setup.missing_management_settings||[]).map(api.esc).join(", ")||"API key is configured.";
-      whopSetup.innerHTML='<div><strong>Whop connection setup</strong><p>Webhook endpoint: <code>'+api.esc(endpoint)+'</code></p><p>Webhook settings still needed: '+missingWebhook+'</p><p>Management API settings still needed: '+missingManagement+'</p><p>API verification: '+(managementVerified?'verified against Whop':'not verified')+'</p><p>Subscribe to: payment.succeeded, payment.failed, refund.created and dispute.created.</p><a href="https://github.com/StanLeeSTT/GiGo/blob/main/docs/WHOP_SETUP.md" target="_blank" rel="noopener noreferrer">Open exact Whop setup instructions</a></div>';
+      whopSetup.innerHTML='<div><strong>Whop connection setup</strong><p>Webhook endpoint: <code>'+api.esc(endpoint)+'</code></p><p>Webhook settings still needed: '+missingWebhook+'</p><p>Management API settings still needed: '+missingManagement+'</p><p>API verification: '+(managementVerified?'verified against Whop':'not verified')+'</p><p>Subscribe to: payment.succeeded, payment.failed, refund.created and dispute.created.</p><p>Create or manage the Account API key in the <a href="https://whop.com/dashboard/developer" target="_blank" rel="noopener noreferrer">Whop Developer Dashboard</a>, then store it only as the Cloudflare Worker secret.</p><a href="https://github.com/StanLeeSTT/GiGo/blob/main/docs/WHOP_SETUP.md" target="_blank" rel="noopener noreferrer">Open exact Whop setup instructions</a></div>';
       whopStatus.textContent=managementVerified?"Whop management API verified; signed sales webhook setup is still pending.":"Whop setup is incomplete. Add the missing Cloudflare Worker settings.";
       whopStats.innerHTML="";whopPartners.innerHTML="";return;
     }
