@@ -2,17 +2,17 @@
 
 ## Scope and method
 
-This review used the connected Supabase project's Security Advisor, Performance Advisor and read-only PostgreSQL catalog queries. No production DDL, data mutation, secret change or migration application was performed.
+This review used the connected Supabase project's Security and Performance issues/advisors plus read-only PostgreSQL catalog queries before and after the approved migrations.
 
-Project ref: `evluebrvgleewebddhjl`.
+Project ref: `evluebrvgleewebddhjl` (GiGo, ACTIVE_HEALTHY, PostgreSQL 17).
 
-## Security findings
+## Applied hardening
+
+Both migrations below were explicitly authorized and successfully applied to the live project. The first attempt at the RLS optimization failed its postflight assertion and rolled back in full; the corrected canonical migration was then applied successfully. The migration ledger records both applied migrations. Do not replay either migration or the one-file bundle against this existing project.
 
 ### Trigger-only SECURITY DEFINER functions
 
-The live advisor reported six `anon_security_definer_function_executable` findings and fifteen `authenticated_security_definer_function_executable` findings.
-
-Catalog inspection confirmed the six anonymous-callable functions are trigger handlers, not intended PostgREST RPCs:
+Before the migration, six trigger handlers were directly executable by API roles:
 
 - `public.gigo_check_research_document_owner()`
 - `public.gigo_check_research_evidence_ownership()`
@@ -21,40 +21,44 @@ Catalog inspection confirmed the six anonymous-callable functions are trigger ha
 - `public.gigo_schedule_next_outreach_followup()`
 - `public.handle_new_user()`
 
-The same six appear in the authenticated warning. The other nine authenticated SECURITY DEFINER RPCs were individually inspected: each contains an `auth.uid()` owner guard and has an empty/fixed search path. They are intended owner-authenticated Operations Centre/outreach RPCs and must not be blanket-revoked.
+The migration also hardens `public.set_updated_at()`, a trigger-only invoker function.
 
-Prepared migration: `20261206081143_harden_trigger_function_privileges.sql`.
+Applied migration: `20261206081143_harden_trigger_function_privileges.sql`.
 
-It revokes `EXECUTE` from `PUBLIC`, `anon` and `authenticated` on the six trigger-only functions and `public.set_updated_at()`; it fixes the timestamp helper's search path to `pg_catalog`. A postflight block verifies that the trigger bindings still exist, API-role execution is denied, and owner RPC privileges remain intact.
+It revokes EXECUTE from `PUBLIC`, `anon` and `authenticated` on the six trigger handlers and `set_updated_at()`; sets the timestamp helper's search_path to `pg_catalog`; and asserts all seven trigger bindings remain present. Post-application catalog checks confirmed all seven functions deny direct execution to `anon` and `authenticated`, while their trigger bindings remain intact.
 
-### RLS tables without user policies
+The two Operations Centre owner RPCs checked after application, `gigo_operations_mutate(text,text,uuid,jsonb)` and `gigo_set_autonomy_pause(boolean,text)`, remain executable by `authenticated` and not by `anon`.
+
+### RLS tables without client policies
 
 The five reviewed tables `telegram_connections`, `telegram_delivery_receipts`, `telegram_pairing_tokens`, `telegram_update_receipts` and `whop_payment_events` have RLS enabled and no `anon`/`authenticated` table grants. They are service-role-only integration tables. No broad client policies should be added.
 
-### Leaked-password protection
-
-The advisor reports this disabled. Supabase's current documentation says leaked-password protection is available on Pro and above and is not included on Free. This is intentionally not worked around with a paid upgrade under GiGo's free-first constraint. Keep strong password requirements and owner MFA where available; record this as a known Free-plan limitation.
-
-Reference: https://supabase.com/docs/guides/auth/password-security
-
-## Performance findings
+## Performance hardening
 
 ### RLS initplan warnings
 
-The live Performance Advisor reported 59 policies with direct `auth.uid()` calls. A read-only `pg_policies` query confirmed all 59 use `auth.uid()`; none rely on `auth.jwt()` or `current_setting()`.
+Before the migration, 59 public RLS policies used direct `auth.uid()` expressions.
 
-Prepared migration: `20261206081350_optimize_rls_auth_initplans.sql`.
+Applied migration: `20261206081350_optimize_rls_auth_initplans.sql`.
 
-The migration reads the current public policies, preserves existing scalar-wrapped calls, replaces direct `auth.uid()` occurrences with `(select auth.uid())`, and alters only the policy expressions. It does not create/drop policies or change their roles, commands, ownership predicates or table grants. It verifies that no unwrapped calls remain. This follows Supabase's documented RLS initplan optimization: https://supabase.com/docs/guides/database/postgres/row-level-security#call-functions-with-select
+It preserves existing scalar-wrapped calls, converts direct `auth.uid()` calls to scalar subqueries, and alters only policy expressions. It does not create/drop policies or change their roles, commands, ownership predicates or table grants. Its postflight assertion accounts for PostgreSQL's normalized `pg_policies` output.
+
+Post-application verification confirmed:
+- All 59 public policies remain present.
+- Zero policies retain direct/unwrapped `auth.uid()` expressions.
+- The migration ledger records the migration as applied.
 
 ### Unused indexes
 
-The advisor reported 38 unused indexes. These include indexes for newer GiGo modules (collection, Whop, Telegram, outreach and operations). Usage counters can be low or reset before these workflows receive production traffic. No index is dropped based only on the current unused-index warning; retain them until workload and query-plan evidence supports a removal.
+The earlier advisor reported 38 unused indexes, including indexes for newer GiGo modules. Usage counters can be low or reset before those workflows receive production traffic. No index is dropped based only on the unused-index warning; retain them until workload and query-plan evidence supports a removal.
 
-## Health and release status
+## Remaining findings and limits
 
-- Supabase Health Advisor: no findings at the time of review.
-- The two migrations above are prepared in the draft PR and included in the canonical one-file setup bundle for fresh installations.
-- Neither migration has been applied to the live Supabase project.
-- Do not rerun migration 0055 or replay the one-file setup bundle against the existing project.
-- After explicit authorization to apply these new migrations, re-run Security and Performance Advisors and verify the intended findings have cleared. Keep the nine owner-authenticated RPCs and service-only table boundaries intact.
+- The post-change Supabase issues response still reports nine authenticated SECURITY DEFINER RPC warnings. These are the intentionally retained owner-authenticated RPC surface. Do not blanket-revoke them; review each function's authorization body and exact product use before changing grants.
+- Leaked-password protection remains disabled. Supabase documents this as a Pro-and-above feature, so it remains a known Free-plan limitation under GiGo's free-first constraint. Do not upgrade solely to clear the warning without owner approval.
+- The five service-role-only integration tables remain intentionally inaccessible to client roles.
+- The earlier Health Advisor check reported no findings; recheck it as part of future release reviews.
+
+References:
+- https://supabase.com/docs/guides/auth/password-security
+- https://supabase.com/docs/guides/database/postgres/row-level-security#call-functions-with-select
