@@ -75,11 +75,11 @@ For production, configure Worker variables/secrets using Cloudflare's dashboard 
 
 The canonical, versioned source of truth remains `supabase/migrations/`. Keep every individual migration file; do not delete or replace that history with a generated bundle.
 
-For the **existing GiGo Supabase project only**, the convenience one-file SQL bundle is at `supabase/GIGO_ONE_FILE_SETUP.sql`. It includes canonical migrations `0010` through `0053` in order, plus idempotent repairs for `0002` and `0003`, with preflight and postflight checks. The current bundle is maintained for source parity and future setup references; it is **not** an instruction to replay migrations on the existing database.
+For the **existing GiGo Supabase project only**, the convenience one-file SQL bundle is at `supabase/GIGO_ONE_FILE_SETUP.sql`. It includes canonical migrations `0010` through `0055` in order, plus the timestamped trigger-privilege and RLS policy performance migrations and idempotent repairs for `0002` and `0003`, with preflight and postflight checks. The current bundle is maintained for source parity and future setup references; it is **not** an instruction to replay migrations on the existing database.
 
-**Existing-project status:** the owner confirmed that migrations `0052_supabase_private_research_storage.sql` and `0053_allow_all_research_file_types.sql` were successfully applied. Do not rerun either migration or the one-file bundle. The owner also previously reported applying `0049`–`0051`; that status is owner-reported and has not been independently introspected. Reconcile any older migration-history gaps before making further database changes. Manual SQL Editor runs do not automatically populate the Supabase CLI migration ledger.
+**Existing-project status:** the owner confirmed that migrations `0052_supabase_private_research_storage.sql` and `0053_allow_all_research_file_types.sql` were successfully applied, and previously reported applying `0049`–`0051`; those older SQL Editor runs have not been independently introspected in the migration ledger. The live ledger independently records migration 0055 (`whop_durable_action_approvals`) plus `20261206081143_harden_trigger_function_privileges` and `20261206081350_optimize_rls_auth_initplans` as applied. Do not rerun 0055, either timestamped hardening migration, or the one-file bundle against this existing project. Manual SQL Editor runs do not automatically populate the Supabase migration ledger.
 
-The bundle creates database objects only. It does not configure Cloudflare/R2, secrets, API providers, sender domains or deployments. CI currently verifies bundle parity through `0053`; this is not proof of live database state or deployment.
+The bundle creates database objects only. It does not configure Cloudflare/R2, secrets, API providers, sender domains or deployments. CI verifies exact bundle parity for canonical migrations `0010`–`0055` plus the two timestamped security/performance migrations; this is not proof of live database state or deployment.
 ## Production readiness — important
 
 The source code and CI are not the same as a live deployment. Before calling GiGo production-ready:
@@ -106,7 +106,7 @@ GiGo includes an opt-in Decodo adapter for public-page metadata collection. Add 
 
 ## CI and one-file SQL bundle
 
-GitHub Actions runs TypeScript typecheck, the Node test suite, browser JavaScript syntax checks and exact migration-bundle parity checks on development branches. After adding a migration, run `npm run db:bundle` to rebuild `supabase/GIGO_ONE_FILE_SETUP.sql`; run `npm run db:bundle:check` to verify that migrations 0010-0050 are embedded exactly once and in order. Keep every individual migration file: those files remain canonical.
+GitHub Actions runs TypeScript typecheck, the Node test suite, browser JavaScript syntax checks and exact migration-bundle parity checks on development branches. After adding a migration, run `npm run db:bundle` to rebuild `supabase/GIGO_ONE_FILE_SETUP.sql`; run `npm run db:bundle:check` to verify that canonical migrations 0010-0055 and the two timestamped security/performance migrations are embedded exactly once and in order. Keep every individual migration file: those files remain canonical.
 
 ## License and deployment
 

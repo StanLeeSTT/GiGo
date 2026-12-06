@@ -117,6 +117,8 @@ create index if not exists assistant_messages_user_created_idx
 
 
 -- ============================================================================
+-- ============================================================================
+-- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0010_universal_collection_engine.sql
 -- ============================================================================
 
@@ -389,7 +391,7 @@ grant execute on function public.gigo_cancel_collection_run(uuid) to authenticat
 
 
 -- END CANONICAL MIGRATION 0010_universal_collection_engine.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0011_scheduler_job_type_allowlist.sql
@@ -449,7 +451,7 @@ comment on function public.gigo_claim_due_jobs(integer) is
 
 
 -- END CANONICAL MIGRATION 0011_scheduler_job_type_allowlist.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0012_collection_run_enqueue.sql
@@ -575,7 +577,7 @@ comment on function public.gigo_create_collection_run(text, integer, jsonb, text
 
 
 -- END CANONICAL MIGRATION 0012_collection_run_enqueue.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0013_collection_worker_claim.sql
@@ -743,7 +745,7 @@ comment on function public.gigo_claim_collection_jobs(integer, integer) is
 
 
 -- END CANONICAL MIGRATION 0013_collection_worker_claim.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0014_collection_worker_persistence.sql
@@ -1015,7 +1017,7 @@ comment on function public.gigo_collection_worker_item(uuid, uuid, jsonb) is
 
 
 -- END CANONICAL MIGRATION 0014_collection_worker_persistence.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0015_collection_provider_health.sql
@@ -1071,7 +1073,7 @@ grant execute on function public.gigo_set_collection_provider_health(uuid, text)
 
 
 -- END CANONICAL MIGRATION 0015_collection_provider_health.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0016_collection_worker_heartbeat.sql
@@ -1105,7 +1107,7 @@ grant execute on function public.gigo_collection_worker_heartbeat(uuid, uuid) to
 
 
 -- END CANONICAL MIGRATION 0016_collection_worker_heartbeat.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0017_collection_cooperative_cancellation.sql
@@ -1285,7 +1287,7 @@ grant execute on function public.gigo_finish_collection_job(uuid, uuid, text, js
 
 
 -- END CANONICAL MIGRATION 0017_collection_cooperative_cancellation.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0018_collection_cumulative_progress.sql
@@ -1371,7 +1373,7 @@ comment on function public.gigo_collection_worker_progress(uuid, uuid, jsonb, js
 
 
 -- END CANONICAL MIGRATION 0018_collection_cumulative_progress.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0019_collection_intelligence.sql
@@ -1561,7 +1563,7 @@ comment on table public.collection_insight_evidence is
 
 
 -- END CANONICAL MIGRATION 0019_collection_intelligence.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0020_collection_insight_review.sql
@@ -1651,7 +1653,7 @@ comment on table public.collection_insight_reviews is
 
 
 -- END CANONICAL MIGRATION 0020_collection_insight_review.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0021_cross_platform_lead_evidence.sql
@@ -1774,7 +1776,7 @@ comment on table public.lead_evidence is
 
 
 -- END CANONICAL MIGRATION 0021_cross_platform_lead_evidence.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0022_outreach_campaigns.sql
@@ -1974,7 +1976,7 @@ comment on table public.outreach_suppressions is
 
 
 -- END CANONICAL MIGRATION 0022_outreach_campaigns.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0023_outreach_campaign_approval.sql
@@ -2088,7 +2090,7 @@ grant execute on function public.gigo_approve_outreach_campaign(uuid,text,text,i
 
 
 -- END CANONICAL MIGRATION 0023_outreach_campaign_approval.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0024_outreach_recipient_guard.sql
@@ -2154,7 +2156,7 @@ comment on function public.gigo_guard_outreach_recipient() is
 
 
 -- END CANONICAL MIGRATION 0024_outreach_recipient_guard.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0025_outreach_templates.sql
@@ -2199,7 +2201,7 @@ comment on table public.outreach_templates is
 
 
 -- END CANONICAL MIGRATION 0025_outreach_templates.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0026_outreach_template_approval_guard.sql
@@ -2251,7 +2253,7 @@ comment on function public.gigo_validate_outreach_template_sequence() is
 
 
 -- END CANONICAL MIGRATION 0026_outreach_template_approval_guard.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0027_outreach_template_immutability.sql
@@ -2295,7 +2297,7 @@ create trigger outreach_template_immutable_guard
 
 
 -- END CANONICAL MIGRATION 0027_outreach_template_immutability.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0028_outreach_outbox_worker.sql
@@ -2501,7 +2503,7 @@ comment on function public.gigo_claim_due_outreach_messages(integer,integer) is
 
 
 -- END CANONICAL MIGRATION 0028_outreach_outbox_worker.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0029_outreach_campaign_window_guard.sql
@@ -2546,7 +2548,7 @@ create trigger outreach_campaign_window_guard
 
 
 -- END CANONICAL MIGRATION 0029_outreach_campaign_window_guard.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0030_outreach_sequence_preparation.sql
@@ -2697,7 +2699,7 @@ comment on function public.gigo_prepare_outreach_sequence(uuid,uuid,jsonb) is
 
 
 -- END CANONICAL MIGRATION 0030_outreach_sequence_preparation.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0031_outreach_inbound_event_safety.sql
@@ -2815,7 +2817,7 @@ comment on function public.gigo_record_outreach_recipient_event(uuid,text,text,t
 
 
 -- END CANONICAL MIGRATION 0031_outreach_inbound_event_safety.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0032_outreach_followup_clock.sql
@@ -2982,7 +2984,7 @@ comment on function public.gigo_schedule_next_outreach_followup() is
 
 
 -- END CANONICAL MIGRATION 0032_outreach_followup_clock.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0033_outreach_contact_eligibility.sql
@@ -3058,7 +3060,7 @@ comment on column public.outreach_recipients.marketing_contact_registered is
 
 
 -- END CANONICAL MIGRATION 0033_outreach_contact_eligibility.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0034_outreach_outbox_privilege_hardening.sql
@@ -3204,7 +3206,7 @@ comment on function public.gigo_prepare_outreach_sequence(uuid, uuid, uuid, json
 
 
 -- END CANONICAL MIGRATION 0034_outreach_outbox_privilege_hardening.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0035_outreach_inbound_event_idempotency.sql
@@ -3352,7 +3354,7 @@ comment on function public.gigo_record_outreach_recipient_event(uuid,text,text,t
 
 
 -- END CANONICAL MIGRATION 0035_outreach_inbound_event_idempotency.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0036_outreach_database_rendering_and_final_guard.sql
@@ -3782,7 +3784,7 @@ grant execute on function public.gigo_approve_outreach_campaign(uuid,text,text,i
 
 
 -- END CANONICAL MIGRATION 0036_outreach_database_rendering_and_final_guard.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0037_durable_autonomy_governance.sql
@@ -4022,7 +4024,7 @@ comment on table public.autonomy_audit_events is
 
 
 -- END CANONICAL MIGRATION 0037_durable_autonomy_governance.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0038_outreach_signature_and_partnership_terms.sql
@@ -4151,7 +4153,7 @@ comment on column public.outreach_campaigns.campaign_kind is
 
 
 -- END CANONICAL MIGRATION 0038_outreach_signature_and_partnership_terms.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0039_autonomy_initialization_and_approval_consumption.sql
@@ -4271,7 +4273,7 @@ comment on function public.gigo_consume_autonomy_approval(uuid,uuid,text,text,te
 
 
 -- END CANONICAL MIGRATION 0039_autonomy_initialization_and_approval_consumption.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0040_marketing_assets.sql
@@ -4313,7 +4315,7 @@ comment on table public.marketing_assets is
 
 
 -- END CANONICAL MIGRATION 0040_marketing_assets.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0041_customer_support_cases.sql
@@ -4356,7 +4358,7 @@ comment on table public.customer_support_cases is
 
 
 -- END CANONICAL MIGRATION 0041_customer_support_cases.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0042_creative_briefs.sql
@@ -4400,7 +4402,7 @@ comment on table public.creative_briefs is
 
 
 -- END CANONICAL MIGRATION 0042_creative_briefs.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0043_research_evidence_traceability.sql
@@ -4564,7 +4566,7 @@ comment on table public.research_claim_evidence is
 
 
 -- END CANONICAL MIGRATION 0043_research_evidence_traceability.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0044_private_research_documents.sql
@@ -4615,7 +4617,7 @@ comment on table public.research_documents is 'Private R2-backed research files;
 
 
 -- END CANONICAL MIGRATION 0044_private_research_documents.sql
-
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0045_research_document_passage_provenance.sql
@@ -4722,10 +4724,8 @@ comment on column public.research_evidence_passages.research_document_id is
 
 
 -- END CANONICAL MIGRATION 0045_research_document_passage_provenance.sql
-
-
 -- ============================================================================
--- ============================================================================
+
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0046_decodo_web_data_api.sql
 -- ============================================================================
@@ -4752,6 +4752,7 @@ comment on function public.gigo_create_collection_run(text,integer,jsonb,text,te
 -- END CANONICAL MIGRATION 0046_decodo_web_data_api.sql
 -- ============================================================================
 
+-- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0047_whop_readonly_sales_ledger.sql
 -- ============================================================================
 
@@ -4800,6 +4801,7 @@ comment on column public.whop_payment_events.amount is
 
 
 -- END CANONICAL MIGRATION 0047_whop_readonly_sales_ledger.sql
+-- ============================================================================
 
 -- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0048_collection_provider_quota_ledger.sql
@@ -5598,8 +5600,6 @@ comment on function public.gigo_reserve_creative_generation(integer) is 'Atomica
 -- ============================================================================
 
 -- ============================================================================
--- ============================================================================
--- ============================================================================
 -- BEGIN CANONICAL MIGRATION 0055_whop_durable_action_approvals.sql
 -- ============================================================================
 
@@ -5894,6 +5894,166 @@ comment on function public.gigo_finish_whop_action_execution(uuid,uuid,text,text
 
 
 -- END CANONICAL MIGRATION 0055_whop_durable_action_approvals.sql
+-- ============================================================================
+
+-- ============================================================================
+-- BEGIN CANONICAL MIGRATION 20261206081143_harden_trigger_function_privileges.sql
+-- ============================================================================
+
+begin;
+
+-- These SECURITY DEFINER functions are internal trigger handlers, not public RPCs.
+-- Existing triggers continue to invoke them; API roles must not call them directly.
+revoke execute on function public.gigo_check_research_document_owner() from public, anon, authenticated;
+revoke execute on function public.gigo_check_research_evidence_ownership() from public, anon, authenticated;
+revoke execute on function public.gigo_enforce_outreach_copy_policy() from public, anon, authenticated;
+revoke execute on function public.gigo_guard_outreach_send_eligibility() from public, anon, authenticated;
+revoke execute on function public.gigo_schedule_next_outreach_followup() from public, anon, authenticated;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+-- The shared timestamp helper is also trigger-only and runs with invoker privileges.
+revoke execute on function public.set_updated_at() from public, anon, authenticated;
+alter function public.set_updated_at() set search_path = pg_catalog;
+
+-- Fail the migration if any intended privilege change did not take effect or a
+-- trigger binding is unexpectedly missing. Keep the owner-authenticated RPCs intact.
+do $verify$
+declare
+  v_name text;
+  v_signature text;
+  v_config text[];
+begin
+  foreach v_name in array array[
+    'gigo_check_research_document_owner',
+    'gigo_check_research_evidence_ownership',
+    'gigo_enforce_outreach_copy_policy',
+    'gigo_guard_outreach_send_eligibility',
+    'gigo_schedule_next_outreach_followup',
+    'handle_new_user',
+    'set_updated_at'
+  ] loop
+    v_signature := format('public.%I()', v_name);
+    if has_function_privilege('anon', v_signature, 'EXECUTE')
+      or has_function_privilege('authenticated', v_signature, 'EXECUTE') then
+      raise exception 'API role still has EXECUTE on trigger-only function %', v_signature;
+    end if;
+    if not exists (
+      select 1 from pg_trigger
+      where tgfoid = to_regprocedure(v_signature) and not tgisinternal
+    ) then
+      raise exception 'Expected trigger binding is missing for %', v_signature;
+    end if;
+  end loop;
+
+  select proconfig into v_config
+  from pg_proc where oid = 'public.set_updated_at()'::regprocedure;
+  if not coalesce(v_config @> array['search_path=pg_catalog'], false) then
+    raise exception 'set_updated_at must use a fixed pg_catalog search_path';
+  end if;
+
+  if not has_function_privilege('authenticated',
+      'public.gigo_operations_mutate(text,text,uuid,jsonb)', 'EXECUTE')
+    or not has_function_privilege('authenticated',
+      'public.gigo_set_autonomy_pause(boolean,text)', 'EXECUTE') then
+    raise exception 'Owner-authenticated Operations Centre RPC privileges were unexpectedly changed';
+  end if;
+end;
+$verify$;
+
+commit;
+
+
+-- END CANONICAL MIGRATION 20261206081143_harden_trigger_function_privileges.sql
+-- ============================================================================
+
+-- ============================================================================
+-- BEGIN CANONICAL MIGRATION 20261206081350_optimize_rls_auth_initplans.sql
+-- ============================================================================
+
+begin;
+
+-- Supabase's RLS initplan advisor recommends evaluating auth.uid() once per
+-- statement via a scalar subquery rather than once for every candidate row.
+-- pg_policies normalizes scalar subqueries (for example, "( SELECT auth.uid() AS uid)"),
+-- so identify and preserve those normalized forms rather than matching raw input text.
+do $optimize$
+declare
+  policy_row record;
+  next_qual text;
+  next_check text;
+  alter_statement text;
+  before_count integer;
+  after_count integer;
+begin
+  select count(*) into before_count
+  from pg_policies
+  where schemaname = 'public'
+    and (
+      regexp_replace(coalesce(qual, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
+      or regexp_replace(coalesce(with_check, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
+    );
+
+  for policy_row in
+    select schemaname, tablename, policyname, qual, with_check
+    from pg_policies
+    where schemaname = 'public'
+      and (
+        regexp_replace(coalesce(qual, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
+        or regexp_replace(coalesce(with_check, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
+      )
+    order by tablename, policyname
+  loop
+    next_qual := policy_row.qual;
+    if next_qual is not null then
+      next_qual := regexp_replace(next_qual, '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '__GIGO_AUTH_UID_SCALAR__', 'gi');
+      next_qual := regexp_replace(next_qual, 'auth\.uid\(\)', '(select auth.uid())', 'gi');
+      next_qual := replace(next_qual, '__GIGO_AUTH_UID_SCALAR__', '(select auth.uid())');
+    end if;
+
+    next_check := policy_row.with_check;
+    if next_check is not null then
+      next_check := regexp_replace(next_check, '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '__GIGO_AUTH_UID_SCALAR__', 'gi');
+      next_check := regexp_replace(next_check, 'auth\.uid\(\)', '(select auth.uid())', 'gi');
+      next_check := replace(next_check, '__GIGO_AUTH_UID_SCALAR__', '(select auth.uid())');
+    end if;
+
+    alter_statement := format(
+      'ALTER POLICY %I ON %I.%I',
+      policy_row.policyname,
+      policy_row.schemaname,
+      policy_row.tablename
+    );
+    if policy_row.qual is not null then
+      alter_statement := alter_statement || format(' USING (%s)', next_qual);
+    end if;
+    if policy_row.with_check is not null then
+      alter_statement := alter_statement || format(' WITH CHECK (%s)', next_check);
+    end if;
+    execute alter_statement;
+  end loop;
+
+  select count(*) into after_count
+  from pg_policies
+  where schemaname = 'public'
+    and (
+      regexp_replace(coalesce(qual, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
+      or regexp_replace(coalesce(with_check, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
+    );
+
+  if after_count <> 0 then
+    raise exception 'RLS initplan optimization left % unwrapped auth.uid() policies', after_count;
+  end if;
+
+  if before_count < 1 then
+    raise exception 'Expected owner RLS policies were not found; refusing an empty optimization';
+  end if;
+end;
+$optimize$;
+
+commit;
+
+
+-- END CANONICAL MIGRATION 20261206081350_optimize_rls_auth_initplans.sql
 -- ============================================================================
 
 DO $gigo_postflight$

@@ -1,3 +1,27 @@
+# Authoritative checkpoint — 2026-12-06 (Supabase security hardening applied; PR #26 resynchronized)
+
+- Repository: `StanLeeSTT/GiGo`; working branch: `feat/supabase-security-hardening`; latest sync commit: `f73b8f08db0560e66252eb5b6ffc08451a7ee314`. This is a two-parent merge commit that syncs the feature branch with current `main` at `a59016125a8805bedf343daa28e2c83d1ade1b25`. Re-fetch branch/main HEAD before further writes.
+- Supabase project `evluebrvgleewebddhjl` is `ACTIVE_HEALTHY`, PostgreSQL 17. Live migration ledger:
+  - `20261205213913 whop_durable_action_approvals` (existing Whop durable approval migration 0055)
+  - `20261206193457 20261206081143_harden_trigger_function_privileges`
+  - `20261206193523 20261206081350_optimize_rls_auth_initplans`
+- Both new hardening migrations were explicitly approved by the owner and successfully applied to live Supabase. The trigger-privilege migration succeeded on its first application. The first attempt at the RLS initplan migration failed its verification assertion and rolled back transactionally; no partial policy changes were left. The canonical migration was corrected to account for PostgreSQL's normalized `pg_policies` scalar-subquery representation, then successfully applied once. Do not reapply either migration.
+- Live verification after both migrations:
+  - All 59 public RLS policies remain present; 0 have unwrapped `auth.uid()` expressions after excluding normalized scalar subqueries. The optimization changes expression evaluation, not policy roles, commands, owner predicates or data access intent.
+  - Seven trigger-only functions (`gigo_check_research_document_owner`, `gigo_check_research_evidence_ownership`, `gigo_enforce_outreach_copy_policy`, `gigo_guard_outreach_send_eligibility`, `gigo_schedule_next_outreach_followup`, `handle_new_user`, `set_updated_at`) remain bound to their existing triggers and are no longer directly executable by `anon` or `authenticated`.
+  - `set_updated_at()` now has fixed `search_path=pg_catalog`.
+  - Owner Operations Centre RPCs `gigo_operations_mutate(text,text,uuid,jsonb)` and `gigo_set_autonomy_pause(boolean,text)` remain executable by `authenticated`; anonymous execution remains denied.
+  - Supabase issues/advisors still report nine authenticated SECURITY DEFINER RPC warnings; these are the intentionally retained owner-authenticated RPC surface and must not be blanket-revoked. Leaked-password protection remains disabled and is a separate Supabase plan/setting limitation. Re-review individual RPC authorization bodies before changing any of them.
+  - Five integration tables intentionally lacking client policies remain service-role-only; do not add broad client policies.
+- PR #26 branch was four commits behind main. It has now been synchronized with main using a two-parent merge commit. Main's latest Analytics Whop verification UI, Whop adapter correction, related tests, Whop setup documentation, CI workflow and lockfile are preserved in the merged tree. Do not assume PR is mergeable until fresh exact-head CI and GitHub mergeability are checked.
+- The first workflow run on pre-sync head `89ba154ee148932c192933ea0a3e5192cb1eb54d` failed because `GIGO_ONE_FILE_SETUP.sql` still embedded the old RLS migration. The bundle was regenerated/synchronized to the corrected canonical migration; README bundle scope was aligned. A subsequent full test run on that pre-sync head also failed the same bundle-parity assertion. Those failures are superseded only after CI passes on the new exact branch head.
+- PR #26 contains the reviewed least-privilege CI correction: `contents: read`, reproducible `npm ci`, no CI-generated migrations/self-commits/self-pushes, typecheck, Worker dry-run build, canonical bundle parity, tests and high-severity npm audit gate.
+- No production Cloudflare Worker deployment was performed or verified. No Worker secrets were changed. Whop live authentication remains unverified; do not claim production readiness until Cloudflare confirms the production revision and the owner completes the non-destructive Analytics **Verify Whop API connection** check showing `authenticated: true` and `account_id_matches: true`.
+- No Whop account mutation, outbound outreach, payment, refund, payout, transfer or other financial action was executed. Existing per-action approval and audit controls remain mandatory.
+- Next exact actions: (1) fetch current branch/main HEAD and PR #26; (2) verify all CI workflows on exact current head; (3) review any merge conflicts or newly introduced CI failures; (4) only after exact-head checks pass, move PR out of draft and merge if within the owner's approval; (5) verify merge SHA and main CI; (6) ask separately before any production Worker deployment. Never replay 0055, the two new migrations, or the one-file bundle on the existing project.
+
+---
+
 # Release checkpoint — 2026-12-06 (Whop Analytics verification + dependency security merged)
 
 - Owner confirmed WHOP_ACCOUNT_ID (Whop Company ID beginning biz_) and WHOP_OWNER_USER_ID are now configured as Cloudflare Text variables. This is owner-reported configuration; this environment cannot inspect Cloudflare variable values or types. Keep WHOP_API_KEY and WHOP_WEBHOOK_SECRET as Worker Secrets. Never request or expose their values.
