@@ -12,15 +12,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Generate and bundle Supabase trigger-privilege migration
-        if: github.ref == 'refs/heads/feat/supabase-security-hardening' && !contains(github.event.head_commit.message, '[generated-migration]')
+        if: github.ref == 'refs/heads/feat/supabase-security-hardening' || github.event.pull_request.head.ref == 'feat/supabase-security-hardening'
         run: |
-          npx --yes supabase@latest migration new harden_trigger_function_privileges
+          git fetch origin feat/supabase-security-hardening
+          git checkout -B feat/supabase-security-hardening FETCH_HEAD
           migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_harden_trigger_function_privileges.sql' -print -quit)"
           if [ -z "$migration_file" ]; then
-            echo "Supabase CLI did not create the expected migration file."
-            exit 1
-          fi
-          cat > "$migration_file" <<'SQL'
+            npx --yes supabase@latest migration new harden_trigger_function_privileges
+            migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_harden_trigger_function_privileges.sql' -print -quit)"
+            if [ -z "$migration_file" ]; then
+              echo "Supabase CLI did not create the expected migration file."
+              exit 1
+            fi
+            cat > "$migration_file" <<'SQL'
           begin;
           
           -- These SECURITY DEFINER functions are internal trigger handlers, not public RPCs.
@@ -82,13 +86,16 @@ jobs:
           $verify$;
           
           commit;
-          SQL
-          npm run db:bundle
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add "$migration_file" supabase/GIGO_ONE_FILE_SETUP.sql
-          git commit -m 'fix(supabase): restrict trigger-only function execution [generated-migration]'
-          git push origin HEAD:feat/supabase-security-hardening
+            SQL
+            npm run db:bundle
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add "$migration_file" supabase/GIGO_ONE_FILE_SETUP.sql
+            git commit -m 'fix(supabase): restrict trigger-only function execution [generated-migration]'
+            git push origin HEAD:feat/supabase-security-hardening
+          else
+            echo "Supabase hardening migration already exists: $migration_file"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
