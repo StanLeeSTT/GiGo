@@ -6,7 +6,7 @@ The newest status is recorded at the top of root `memory.md`. Re-fetch main and 
 - Main HEAD: `44553a938b4ec00817e8df24e59179ff29a81815`.
 - PR #24: Analytics Whop verification control; head `346f73e408e7b397f9f3ff99ae89ae6fee7af459`; exact-head CI passed (run `47627158549`); open, not merged. The verify request now uses raw REST `company_id` and requires `access_pass:basic:read`.
 - PR #25: npm high-severity remediation and lockfile; head `5307b6a8bfa2275feacae260c48c49459422fd1a`; exact-head CI passed (run `47626346500`); npm audit reports 0 vulnerabilities; open, not merged.
-- PR #26: Supabase function/RLS security and performance remediation; current head `70e22914274e8dd0e34fec8c9a3884ce0c87de89` (documentation-only commits after code-bearing head `95d2370f2554c5ae84327672d90eac0143cf7172`); code-bearing exact-head CI passed (run `47626850301`), latest docs-only CI passed (run `47626980111`); preview build passed; open and draft, not merged.
+- PR #26: Supabase function/RLS security and performance remediation; current head `84bfdcee824325a09335975e0b63770f96f3a69d` (documentation-only commits after code-bearing head `95d2370f2554c5ae84327672d90eac0143cf7172`); code-bearing exact-head CI passed (run `47626850301`), latest docs-only CI passed (run `47626980111`); preview build passed; open and draft, not merged.
 - Main code CI on `44553a9` passed, but main's install still showed the old 3 npm high advisories until PR #25 merges.
 
 ### Whop: no acceptance/OAuth button
