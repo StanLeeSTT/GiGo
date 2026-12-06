@@ -219,7 +219,7 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
   if (url.pathname === "/api/v1/integrations/whop/verify") {
     if (request.method !== "GET") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use GET for connection verification." } }, 405);
     try {
-      const response = await callWhop(apiKey, `products?account_id=${encodeURIComponent(accountId)}&first=1`, "GET");
+      const response = await callWhop(apiKey, `products?company_id=${encodeURIComponent(accountId)}&first=1`, "GET");
       if (!response.ok) return respond(response);
       return json({ data: { authenticated: true, account_id_matches: true, api_version_date: API_VERSION_DATE, capabilities: ["products", "plans", "memberships", "payments", "transfers_read", "withdrawals_read"], mutations_enabled: false, financial_actions_require_operations_approval: true } });
     } catch {
