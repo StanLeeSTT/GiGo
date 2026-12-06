@@ -1,3 +1,45 @@
+## Current authoritative checkpoint — 2026-12-06
+
+The newest status is recorded at the top of root `memory.md`. Re-fetch main and the open PR heads before further work.
+
+### Exact repository state
+- Main HEAD: `44553a938b4ec00817e8df24e59179ff29a81815`.
+- PR #24: Analytics Whop verification control; head `218099f1cea8402ebe332ef565fa6a13636b9dde`; exact-head CI passed (run `47626113015`); open, not merged.
+- PR #25: npm high-severity remediation and lockfile; head `5307b6a8bfa2275feacae260c48c49459422fd1a`; exact-head CI passed (run `47626346500`); npm audit reports 0 vulnerabilities; open, not merged.
+- PR #26: Supabase function/RLS security and performance remediation; head `95d2370f2554c5ae84327672d90eac0143cf7172`; exact-head CI passed (run `47626850301`); preview build passed; open and draft, not merged.
+- Main code CI on `44553a9` passed, but main's install still showed the old 3 npm high advisories until PR #25 merges.
+
+### Whop: no acceptance/OAuth button
+The current main Analytics UI has no dedicated manual verify button. PR #24 adds one. It calls the existing owner-authenticated `GET /api/v1/integrations/whop/verify` route. It checks the server-side Account API key and configured business account; it does not grant scopes. The owner must create/manage the Account API key and its permissions in the Whop Developer Dashboard, and GiGo must hold the key only as a Cloudflare Worker secret. Review the owner's forthcoming full Analytics page text before giving UI navigation instructions.
+
+The production Worker revision and authenticated live Whop verification remain unconfirmed. A public Worker health check could not be reached from this environment. Never claim production-ready until the owner confirms the redacted verify response contains `authenticated: true` and `account_id_matches: true`.
+
+### Dependency remediation
+PR #25 resolves the three npm high advisories by upgrading Wrangler to 4.171.0 and Workers types to 5.20261203.1, committing package-lock and enforcing npm ci plus a high-severity audit gate. Exact-head audit: 0 vulnerabilities. Do not use `--force`.
+
+### Supabase advisor review
+Read-only review confirmed six trigger-only SECURITY DEFINER handlers were callable by anon/authenticated; nine other authenticated SECURITY DEFINER RPCs are intentional and each has auth.uid() owner checks and fixed search_path. The prepared migration revokes API-role EXECUTE only on the trigger-only functions and `set_updated_at()`, and pins the latter's search_path to `pg_catalog`.
+
+The Performance Advisor reported 59 public policies with direct auth.uid() calls. The second prepared migration wraps them in `(select auth.uid())` without creating/dropping policies or changing owner predicates. Five Telegram/Whop tables are service-role-only with RLS and no anon/authenticated grants. Preserve 38 currently-unused indexes until production workload evidence supports removal. Health Advisor had no findings. Leaked-password protection is Pro+ only and excluded from Free; keep this as a known free-plan limitation.
+
+PR #26 contains CLI-generated migrations:
+- `20261206081143_harden_trigger_function_privileges.sql`
+- `20261206081350_optimize_rls_auth_initplans.sql`
+
+Both are included in the canonical one-file setup bundle. Neither is applied to the live project. Migration 0055 is already applied; never rerun 0055 or replay the bundle on this database.
+
+### Required next steps
+1. Review the Analytics page text the owner will paste and reconcile it with PR #24's new control.
+2. Obtain explicit authorization before merging any PR, deploying, or applying either new Supabase migration.
+3. After PR #24 is deployed, have the owner run the non-destructive Whop verification and inspect only redacted output.
+4. Merge PR #25 only with explicit authorization; verify main uses npm ci and npm audit remains clean.
+5. Apply the two new Supabase migrations only after explicit approval; then rerun Security/Performance Advisors and verify expected findings clear.
+6. Continue Operations Centre/background execution, Telegram and then image-generation/digital-product work.
+
+Preserve the project's private single-owner, free-first, cloud-first/mobile-first direction. No credentials in chat, no live Whop mutations/financial tests, no outreach, no spending and no consequential external action without the appropriate authorization.
+
+---
+
 ## Next-session execution prompt (copy into the next GiGo chat)
 
 You are continuing the existing GiGo project, not starting a new project. Work directly in GitHub repository `StanLeeSTT/GiGo`. The exact product name is **GiGo**. Treat the repository as the source of truth and do not rely on stale chat summaries.
