@@ -10,13 +10,13 @@ const bundlePath = join(root, 'supabase', 'GIGO_ONE_FILE_SETUP.sql');
 test('one-file Supabase bundle contains canonical migrations 0010-0055 exactly once and in order', () => {
   const bundle = readFileSync(bundlePath, 'utf8');
   const expectedFiles = readdirSync(migrationsDir)
-    .filter((name) => /^00(?:1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-5])_.*\.sql$/.test(name))
+    .filter((name) => /^(?:00(?:1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-5])|[0-9]{14})_.*\.sql$/.test(name))
     .sort();
   const marker = /-- BEGIN CANONICAL MIGRATION ([^\r\n]+)\r?\n-- =+\r?\n\r?\n([\s\S]*?)\r?\n\r?\n-- END CANONICAL MIGRATION \1/g;
   const embedded = [...bundle.matchAll(marker)];
 
   assert.equal(expectedFiles.length, 47, 'expected canonical migrations 0010-0055 plus one timestamped hardening migration');
-  assert.match(expectedFiles.at(-1), /^\\d{14}_harden_trigger_function_privileges\\.sql$/);
+  assert.match(expectedFiles.at(-1), /^[0-9]{14}_harden_trigger_function_privileges\.sql$/);
   assert.deepEqual(embedded.map((match) => match[1]), expectedFiles);
   for (const match of embedded) {
     const canonical = readFileSync(join(migrationsDir, match[1]), 'utf8');
@@ -52,9 +52,10 @@ test('canonical migration files remain the source of truth', () => {
 
 test('trigger-only functions are not directly executable by API roles', () => {
   const files = readdirSync(migrationsDir);
-  const migrationName = files.find((name) => /^\\d{14}_harden_trigger_function_privileges\\.sql$/.test(name));
+  const migrationName = files.find((name) => /^[0-9]{14}_harden_trigger_function_privileges\.sql$/.test(name));
   assert.ok(migrationName, 'expected CLI-generated trigger privilege migration');
   const sql = readFileSync(join(migrationsDir, migrationName), 'utf8');
+  const normalized = sql.toLowerCase();
   for (const name of [
     'gigo_check_research_document_owner',
     'gigo_check_research_evidence_ownership',
@@ -63,8 +64,8 @@ test('trigger-only functions are not directly executable by API roles', () => {
     'gigo_schedule_next_outreach_followup',
     'handle_new_user'
   ]) {
-    assert.match(sql, new RegExp('revoke execute on function public\\\\.' + name + '\\\\(\\\\) from public, anon, authenticated', 'i'));
+    assert.ok(normalized.includes(`revoke execute on function public.${name}() from public, anon, authenticated;`), `missing EXECUTE revocation for ${name}`);
   }
-  assert.match(sql, /alter function public\\.set_updated_at\\(\\) set search_path = pg_catalog/i);
-  assert.doesNotMatch(sql, /revoke execute on function public\\.gigo_(?:operations_mutate|set_autonomy_policy|set_autonomy_pause)/i);
+  assert.ok(normalized.includes('alter function public.set_updated_at() set search_path = pg_catalog;'));
+  assert.doesNotMatch(normalized, /revoke execute on function public.gigo_(?:operations_mutate|set_autonomy_policy|set_autonomy_pause)/i);
 });
