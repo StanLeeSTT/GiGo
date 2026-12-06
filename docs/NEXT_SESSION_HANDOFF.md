@@ -4,13 +4,13 @@ The newest status is recorded at the top of root `memory.md`. Re-fetch main and 
 
 ### Exact repository state
 - Main HEAD: `44553a938b4ec00817e8df24e59179ff29a81815`.
-- PR #24: Analytics Whop verification control; head `218099f1cea8402ebe332ef565fa6a13636b9dde`; exact-head CI passed (run `47626113015`); open, not merged.
+- PR #24: Analytics Whop verification control; head `346f73e408e7b397f9f3ff99ae89ae6fee7af459`; exact-head CI passed (run `47627158549`); open, not merged. The verify request now uses raw REST `company_id` and requires `access_pass:basic:read`.
 - PR #25: npm high-severity remediation and lockfile; head `5307b6a8bfa2275feacae260c48c49459422fd1a`; exact-head CI passed (run `47626346500`); npm audit reports 0 vulnerabilities; open, not merged.
 - PR #26: Supabase function/RLS security and performance remediation; head `95d2370f2554c5ae84327672d90eac0143cf7172`; exact-head CI passed (run `47626850301`); preview build passed; open and draft, not merged.
 - Main code CI on `44553a9` passed, but main's install still showed the old 3 npm high advisories until PR #25 merges.
 
 ### Whop: no acceptance/OAuth button
-The current main Analytics UI has no dedicated manual verify button. PR #24 adds one. It calls the existing owner-authenticated `GET /api/v1/integrations/whop/verify` route. It checks the server-side Account API key and configured business account; it does not grant scopes. The owner must create/manage the Account API key and its permissions in the Whop Developer Dashboard, and GiGo must hold the key only as a Cloudflare Worker secret. Review the owner's forthcoming full Analytics page text before giving UI navigation instructions.
+The current main Analytics UI has no dedicated manual verify button. PR #24 adds one. It calls the existing owner-authenticated `GET /api/v1/integrations/whop/verify` route. It checks the server-side Account API key and configured business account using the raw Products endpoint's required `company_id` query parameter and `access_pass:basic:read`; it does not grant scopes. The owner must create/manage the Account API key and its permissions in the Whop Developer Dashboard, and GiGo must hold the key only as a Cloudflare Worker secret. Review the owner's forthcoming full Analytics page text before giving UI navigation instructions.
 
 The production Worker revision and authenticated live Whop verification remain unconfirmed. A public Worker health check could not be reached from this environment. Never claim production-ready until the owner confirms the redacted verify response contains `authenticated: true` and `account_id_matches: true`.
 
