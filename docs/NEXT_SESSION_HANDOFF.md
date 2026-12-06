@@ -1,3 +1,16 @@
+# Release checkpoint — 2026-12-06 (Whop Analytics verification + dependency security merged)
+
+- Owner confirmed WHOP_ACCOUNT_ID (Whop Company ID beginning biz_) and WHOP_OWNER_USER_ID are now configured as Cloudflare Text variables. This is owner-reported configuration; this environment cannot inspect Cloudflare variable values or types. Keep WHOP_API_KEY and WHOP_WEBHOOK_SECRET as Worker Secrets. Never request or expose their values.
+- Merged PR #25 (dependency remediation) as 7377ddbc04d658542e638179c2788ffeb41b7cb0. Its least-privilege CI uses contents: read, reproducible npm ci, an audit report and a high-severity audit gate. Exact-head PR CI passed; audit report showed 0 vulnerabilities (0 high/critical/total).
+- Merged PR #24 (Analytics Whop verification control) as 5ee82d2f42abb17c13c87cfc5451a07b13bd5a55. Analytics now renders Verify Whop API connection and a status region; the action calls owner-authenticated read-only GET /api/v1/integrations/whop/verify. The Whop Products verification query uses documented company_id and first=1, with minimum access_pass:basic:read permission. This is not OAuth consent and does not grant API scopes or enable unsupported operations.
+- Exact merged-main CI run 47639059010 completed successfully on 5ee82d2f42abb17c13c87cfc5451a07b13bd5a55: npm ci, typecheck, Wrangler dry-run build, canonical SQL bundle parity, full tests and npm audit --audit-level=high all passed. PR #24 and #25 are merged.
+- No new Supabase migration or SQL was applied in this release. Migration 0055 remains recorded as applied/live-verified in the preceding authoritative checkpoint; do not rerun it or the one-file historical SQL bundle.
+- Production deployment is NOT independently verified from this environment. The repository has no Cloudflare deployment connector available here, and the GitHub workflow inspected is CI/build validation, not a production deploy workflow. A passing Wrangler dry-run is not a live deployment. Cloudflare may be configured for automatic deploy-on-push, but that has not been confirmed. Do not claim production Worker deployment or Whop live verification until the production Worker revision is confirmed and the owner completes the Analytics verification.
+- Next exact release gate: confirm Cloudflare gigo-api production deployment points to main commit 5ee82d2f42abb17c13c87cfc5451a07b13bd5a55 (or a later docs-only commit). If Cloudflare is not auto-deploying, use Workers & Pages → gigo-api → Deployments to deploy the latest main revision. Then sign in to GiGo as owner, open Analytics, click Verify Whop API connection, and share only the HTTP status plus redacted result/error. Success must show authenticated: true and account_id_matches: true. Never share API keys, webhook secrets, UUIDs or tokens.
+- Do not use a destructive account action, payment, refund, payout or transfer as a smoke test. The supported product/membership changes remain approval-bound; other financial operations remain disabled pending separate implementation and transaction-specific authorization.
+
+---
+
 # Verification checkpoint — 2026-12-06 (Analytics Whop control + dependency security PRs)
 
 - Current `main` HEAD inspected: `44553a938b4ec00817e8df24e59179ff29a81815`; the Analytics HTML on main does not contain a Whop verification button. This matches the owner's pasted Analytics page.
