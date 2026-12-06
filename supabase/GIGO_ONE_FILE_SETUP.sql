@@ -5974,7 +5974,8 @@ begin;
 
 -- Supabase's RLS initplan advisor recommends evaluating auth.uid() once per
 -- statement via a scalar subquery rather than once for every candidate row.
--- Preserve already-wrapped calls before replacing direct calls in policy text.
+-- pg_policies normalizes scalar subqueries (for example, "( SELECT auth.uid() AS uid)"),
+-- so identify and preserve those normalized forms rather than matching raw input text.
 do $optimize$
 declare
   policy_row record;
@@ -5988,8 +5989,8 @@ begin
   from pg_policies
   where schemaname = 'public'
     and (
-      replace(coalesce(qual, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
-      or replace(coalesce(with_check, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
+      regexp_replace(coalesce(qual, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
+      or regexp_replace(coalesce(with_check, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
     );
 
   for policy_row in
@@ -5997,22 +5998,22 @@ begin
     from pg_policies
     where schemaname = 'public'
       and (
-        replace(coalesce(qual, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
-        or replace(coalesce(with_check, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
+        regexp_replace(coalesce(qual, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
+        or regexp_replace(coalesce(with_check, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
       )
     order by tablename, policyname
   loop
     next_qual := policy_row.qual;
     if next_qual is not null then
-      next_qual := replace(next_qual, '(select auth.uid())', '__GIGO_AUTH_UID_SCALAR__');
-      next_qual := replace(next_qual, 'auth.uid()', '(select auth.uid())');
+      next_qual := regexp_replace(next_qual, '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '__GIGO_AUTH_UID_SCALAR__', 'gi');
+      next_qual := regexp_replace(next_qual, 'auth\.uid\(\)', '(select auth.uid())', 'gi');
       next_qual := replace(next_qual, '__GIGO_AUTH_UID_SCALAR__', '(select auth.uid())');
     end if;
 
     next_check := policy_row.with_check;
     if next_check is not null then
-      next_check := replace(next_check, '(select auth.uid())', '__GIGO_AUTH_UID_SCALAR__');
-      next_check := replace(next_check, 'auth.uid()', '(select auth.uid())');
+      next_check := regexp_replace(next_check, '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '__GIGO_AUTH_UID_SCALAR__', 'gi');
+      next_check := regexp_replace(next_check, 'auth\.uid\(\)', '(select auth.uid())', 'gi');
       next_check := replace(next_check, '__GIGO_AUTH_UID_SCALAR__', '(select auth.uid())');
     end if;
 
@@ -6035,8 +6036,8 @@ begin
   from pg_policies
   where schemaname = 'public'
     and (
-      replace(coalesce(qual, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
-      or replace(coalesce(with_check, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
+      regexp_replace(coalesce(qual, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
+      or regexp_replace(coalesce(with_check, ''), '\(\s*SELECT\s+auth\.uid\(\)[^)]*\)', '', 'gi') ilike '%auth.uid()%'
     );
 
   if after_count <> 0 then
@@ -6050,7 +6051,6 @@ end;
 $optimize$;
 
 commit;
-
 
 
 -- END CANONICAL MIGRATION 20261206081350_optimize_rls_auth_initplans.sql
