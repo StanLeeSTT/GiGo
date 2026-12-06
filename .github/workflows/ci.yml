@@ -28,7 +28,6 @@ jobs:
           fi
       - run: npm ci
       - name: Capture dependency advisory report
-        if: github.ref == 'refs/heads/feat/security-dependency-remediation'
         run: |
           npm audit --json > npm-audit.json || true
           node --input-type=commonjs -e '
@@ -42,10 +41,9 @@ jobs:
       - run: npm run db:bundle:check
       - run: npm test
       - name: Enforce high-severity dependency audit gate
-        if: github.ref == 'refs/heads/feat/security-dependency-remediation'
         run: npm audit --audit-level=high
       - name: Upload npm audit report
-        if: always() && github.ref == 'refs/heads/feat/security-dependency-remediation'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: npm-audit-report
