@@ -7,7 +7,7 @@ const originalFetch = globalThis.fetch;
 
 test.afterEach(() => { globalThis.fetch = originalFetch; });
 
-test("Whop verify calls the fixed API host with the account scope and never returns credentials", async () => {
+test("Whop verify uses the documented company_id query and never returns credentials", async () => {
   let seen;
   globalThis.fetch = async (url, init) => {
     seen = { url: String(url), init };
@@ -17,7 +17,11 @@ test("Whop verify calls the fixed API host with the account scope and never retu
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.data.authenticated, true);
-  assert.match(seen.url, /^https:\/\/api\.whop\.com\/api\/v1\/products\?account_id=biz_test1234/);
+  assert.equal(payload.data.account_id_matches, true);
+  const verifyUrl = new URL(seen.url);
+  assert.equal(verifyUrl.searchParams.get("company_id"), env.WHOP_ACCOUNT_ID);
+  assert.equal(verifyUrl.searchParams.get("account_id"), null);
+  assert.equal(verifyUrl.searchParams.get("first"), "1");
   assert.equal(new Headers(seen.init.headers).get("authorization"), "Bearer whop_test_secret");
   assert.equal(JSON.stringify(payload).includes("whop_test_secret"), false);
 });
