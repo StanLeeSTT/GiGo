@@ -4,6 +4,8 @@ on:
     branches: [main, 'feat/**']
   pull_request:
     branches: [main, 'feat/**']
+permissions:
+  contents: read
 jobs:
   typecheck:
     runs-on: ubuntu-latest
@@ -12,8 +14,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
+      - name: Capture dependency advisory report
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=commonjs -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+            console.log("Vulnerability totals:", JSON.stringify(report.metadata?.vulnerabilities ?? {}));
+            for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) console.log(JSON.stringify({name, severity:item.severity, direct:item.isDirect, range:item.range, fixAvailable:item.fixAvailable, via:(item.via??[]).map(v=>typeof v === "string" ? v : {name:v.name,title:v.title,range:v.range,url:v.url})}));
+          '
       - run: npm run typecheck
       - run: npm run build
       - run: npm run db:bundle:check
       - run: npm test
+      - name: Enforce high-severity dependency audit gate
+        run: npm audit --audit-level=high
+      - name: Upload npm audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: npm-audit.json
+          if-no-files-found: ignore
