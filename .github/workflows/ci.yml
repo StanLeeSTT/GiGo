@@ -1,11 +1,11 @@
 name: GiGo checks
 on:
   push:
-    branches: [main, 'feat/**', 'feat/security-dependency-remediation']
+    branches: [main, 'feat/**']
   pull_request:
     branches: [main, 'feat/**']
 permissions:
-  contents: write
+  contents: read
 jobs:
   typecheck:
     runs-on: ubuntu-latest
@@ -14,18 +14,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate lockfile and apply safe dependency updates
-        if: github.ref == 'refs/heads/feat/security-dependency-remediation' && !contains(github.event.head_commit.message, '[generated-lock]')
-        run: |
-          npm install --package-lock-only --ignore-scripts
-          npm audit fix --package-lock-only --ignore-scripts || true
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add package-lock.json
-          if ! git diff --cached --quiet; then
-            git commit -m 'chore(deps): add audited npm lockfile [generated-lock]'
-            git push origin HEAD:feat/security-dependency-remediation
-          fi
       - run: npm ci
       - name: Capture dependency advisory report
         run: |
