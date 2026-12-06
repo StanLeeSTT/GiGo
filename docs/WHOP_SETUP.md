@@ -25,11 +25,11 @@ Save the Worker settings and deploy the `gigo-api` Worker. Sign in to GiGo as th
 
 `GET /api/v1/integrations/whop/verify`
 
-This performs a real, minimal products read against the configured Whop account. A successful result confirms that the API key is accepted and the account scope is reachable. The status screen only reports whether a key is present; it does not prove the key works.
+This performs a real, minimal products read against the configured Whop account. A successful result confirms that the API key is accepted and the account scope is reachable. The status endpoint reports configuration presence; it does not prove the key works. Analytics now exposes a **Verify Whop API connection** button. It calls the owner-authenticated verification route, which performs a minimal products read and reports whether Whop accepted the key and the configured business account is reachable. This verification is read-only and does not grant additional scopes.
 
-## 3. Supported read-only management routes
+## 3. Owner-authenticated management routes
 
-All routes require the signed-in GiGo owner session. The API key is only used server-side. In this release the connector is deliberately **read-only**:
+All routes require the signed-in GiGo owner session. The Account API key is used only server-side. The current merged implementation supports the read routes below plus a deliberately limited set of approval-bound product and membership changes described later in this document.
 
 | GiGo route | Capability |
 |---|---|
@@ -59,6 +59,8 @@ The Worker now includes a two-step, owner-only approval bridge for a deliberatel
 Initial guarded actions in merged main (usable only after the Worker deployment and required secrets are independently verified):
 - Products: create, update and delete.
 - Memberships: cancel, pause, resume and uncancel. Pause requests cannot set `void_payments=true`.
+
+The Analytics verification action is not an OAuth consent flow and does not create or grant an API key. The verification probe uses Whop's documented Products list query parameter `company_id` (not the SDK's `account_id` alias) and a read-only `first=1` request; see the [official Products API reference](https://docs.whop.com/api-reference/products/list-products). The Products list endpoint requires the `access_pass:basic:read` permission. Grant that minimum permission for the verification probe; add other scopes only when the corresponding GiGo capability is enabled and its official endpoint contract has been reviewed. Create/manage the Account API key from your Whop dashboard under **Developer → Account API keys**. Use Whop's [official API-key setup guide](https://whop.com/blog/how-to-use-the-whop-api/) to find the section and manage key permissions. Select only the permissions required for intended features, then save the key only as a Cloudflare Worker secret. The Whop API uses a server-side Bearer key and a dated `Api-Version-Date` header; GiGo pins its current API adapter version. See the [official Whop API documentation](https://docs.whop.com/api-reference/overview) and [Whop developer documentation index](https://docs.whop.com/llms.txt).
 
 The approval request must be created and executed through the same owner account. Requests without a verified owner session, required Supabase credentials, a matching approved record, or the original idempotency key fail closed. Provider timeouts and server errors are recorded as unknown/reconciliation-required; they are never blindly retried. A consumed approval cannot be reused.
 

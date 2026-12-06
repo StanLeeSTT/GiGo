@@ -20,3 +20,13 @@ test("Analytics page does not promise unsupported financial reporting", () => {
   assert.ok(page.includes("They are not revenue, profit, conversion, cost or ROI metrics."));
   assert.ok(page.includes("cannot execute payments"));
 });
+
+test("Analytics exposes an explicit owner-authenticated Whop API verification action", () => {
+  assert.ok(page.includes('id="whop-verify-button"'));
+  assert.ok(page.includes('id="whop-verify-status"'));
+  assert.ok(script.includes('api.request("/api/v1/integrations/whop/verify")'));
+  assert.ok(script.includes("account_id_matches"));
+  assert.ok(script.includes("missing_management_settings"));
+  assert.ok(script.includes("does not enable unsupported or financial actions"));
+  assert.ok(script.includes("whop.com/blog/how-to-use-the-whop-api"));
+});

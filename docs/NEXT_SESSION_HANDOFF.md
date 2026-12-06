@@ -1,26 +1,3 @@
-# Authoritative checkpoint — 2026-12-06 (Supabase security hardening applied; PR #26 validation)
-
-- Repository: `StanLeeSTT/GiGo`; working branch: `feat/supabase-security-hardening`; main HEAD observed during this task: `a59016125a8805bedf343daa28e2c83d1ade1b25`. Branch HEAD moved after the migration correction and bundle/README synchronization; re-fetch the exact HEAD and CI before merge.
-- Supabase project `evluebrvgleewebddhjl` is `ACTIVE_HEALTHY`, PostgreSQL 17. The live migration ledger now records:
-  - `20261205213913 whop_durable_action_approvals` (the existing 0055 Whop durable approval migration)
-  - `20261206193457 20261206081143_harden_trigger_function_privileges`
-  - `20261206193523 20261206081350_optimize_rls_auth_initplans`
-- Both new hardening migrations were explicitly approved by the owner and successfully applied to live Supabase. The trigger-privilege migration succeeded on its first application. The first attempt at the RLS initplan migration failed its verification assertion and rolled back transactionally; no partial policy changes were left. The canonical migration was corrected to account for PostgreSQL's normalized `pg_policies` scalar-subquery representation, then successfully applied once. Do not reapply either migration.
-- Live verification after both migrations:
-  - All 59 public RLS policies remain present; 0 have unwrapped `auth.uid()` expressions after excluding normalized scalar subqueries. The optimization changes expression evaluation, not policy roles, commands, owner predicates or data access intent.
-  - Seven trigger-only functions (`gigo_check_research_document_owner`, `gigo_check_research_evidence_ownership`, `gigo_enforce_outreach_copy_policy`, `gigo_guard_outreach_send_eligibility`, `gigo_schedule_next_outreach_followup`, `handle_new_user`, `set_updated_at`) remain bound to their existing triggers and are no longer directly executable by `anon` or `authenticated`.
-  - `set_updated_at()` now has fixed `search_path=pg_catalog`.
-  - Owner Operations Centre RPCs `gigo_operations_mutate(text,text,uuid,jsonb)` and `gigo_set_autonomy_pause(boolean,text)` remain executable by `authenticated`; anonymous execution remains denied.
-  - Supabase issues/advisors still report nine authenticated SECURITY DEFINER RPC warnings; these are the intentionally retained owner-authenticated RPC surface and must not be blanket-revoked. Leaked-password protection remains disabled and is a separate Supabase plan/setting limitation. Re-review individual RPC authorization bodies before changing any of them.
-  - The five integration tables intentionally lacking client policies remain service-role-only; do not add broad client policies.
-- PR #26 remains open, draft, unmerged at the last status check. Its exact head at the time of the check was `89ba154ee148932c192933ea0a3e5192cb1eb54d`; a later commit updated `supabase/GIGO_ONE_FILE_SETUP.sql` to match the corrected canonical migration, and README wording was aligned. Exact latest-head CI must be rechecked after the final documentation updates. The first workflow run on `89ba154` failed because the setup bundle still embedded the old migration; the full test suite also detected that same bundle mismatch. The bundle was subsequently synchronized. Do not use the earlier green CI runs on `615f58c` as proof for the current head.
-- PR #26 contains the reviewed least-privilege CI correction: `contents: read`, reproducible `npm ci`, no CI-generated migrations/self-commits/self-pushes, typecheck, Worker dry-run build, canonical bundle parity, tests and high-severity npm audit gate.
-- No production Cloudflare Worker deployment was performed or verified. No Worker secrets were changed. Whop live authentication remains unverified; do not claim production readiness until Cloudflare confirms the production revision and the owner completes the non-destructive Analytics **Verify Whop API connection** check showing `authenticated: true` and `account_id_matches: true`.
-- No Whop account mutation, outbound outreach, payment, refund, payout, transfer or other financial action was executed. Existing per-action approval and audit controls remain mandatory.
-- Next exact actions: (1) fetch current PR #26 head and main HEAD; (2) inspect the final SQL migration and bundle parity; (3) verify all CI workflows on the exact current head; (4) reconcile whether the PR branch is behind main and resolve any drift; (5) only then move PR out of draft and merge if authorized by the owner; (6) verify merge SHA and main CI; (7) ask separately before any production Worker deployment. Never replay 0055, the two new migrations, or the one-file bundle on the existing project.
-
----
-
 # Release checkpoint — 2026-12-06 (Whop Analytics verification + dependency security merged)
 
 - Owner confirmed WHOP_ACCOUNT_ID (Whop Company ID beginning biz_) and WHOP_OWNER_USER_ID are now configured as Cloudflare Text variables. This is owner-reported configuration; this environment cannot inspect Cloudflare variable values or types. Keep WHOP_API_KEY and WHOP_WEBHOOK_SECRET as Worker Secrets. Never request or expose their values.
@@ -988,11 +965,3 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Latest code-bearing main commit `8e07871317c26bf4225be518cbcf7ba1bd1bc4cb` passed GiGo CI run `47572966224`. PR #22 is documentation-only; no workflow run was created for its merge commit.
 - Cloudflare deployment and owner-authenticated Whop `/verify` remain unverified because no Cloudflare control-plane connector is available and the Worker hostname could not be reached from this runtime. Do not claim production readiness. No live Whop mutation or financial operation was performed.
 - Next: deploy current main Worker if it is not already deployed; sign into GiGo as the configured owner; run `GET /api/v1/integrations/whop/verify`; confirm `authenticated: true` and `account_id_matches: true`. Share only redacted status/error output, never secrets. Then test read-only routes; do not use live product deletion, membership changes or money movement as smoke tests.
-
-
-## 2026-12-06 — PR #26 CI correction and current release gate
-- Removed the self-modifying CI workflow that had `contents: write`, generated migrations during CI and pushed commits back to its own branch. The branch now uses main's least-privilege workflow (`contents: read`, `npm ci`, typecheck, build, bundle parity, tests, high-severity audit gate).
-- Synced `package.json` and `package-lock.json` from main after the first corrected CI attempt exposed that the security branch lacked the lockfile required by `npm ci`.
-- Latest tested branch head: `7b8d4d220d5e56a47f2042edc8258b8de729cd3f`. GitHub Actions run `47689498953` passed; Cloudflare Workers preview build `803f6d30-ddf0-4b02-9502-922fdc1f232a` passed.
-- PR #26 remains draft, reports mergeable=false and is four commits behind main. Reconcile its base/conflicts and rerun exact-head checks before merge. Do not apply either new Supabase migration until separately authorized. Migration 0055 is already applied; do not replay it or the one-file bundle.
-- No production DDL, Worker secret changes, Whop mutations, outreach or financial actions were performed in this step.
