@@ -1,0 +1,68 @@
+name: Dependency lock and audit
+on:
+  push:
+    branches: [security/dependency-remediation]
+permissions:
+  contents: write
+jobs:
+  lock-audit:
+    if: "!contains(github.event.head_commit.message, '[generated-lock]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: security/dependency-remediation
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Generate reproducible lockfile
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Apply non-breaking dependency security updates
+        run: npm audit fix --package-lock-only --ignore-scripts || true
+      - name: Capture exact advisory report
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=commonjs -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+            console.log("Vulnerability totals:", JSON.stringify(report.metadata?.vulnerabilities ?? {}));
+            for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+              console.log(JSON.stringify({
+                name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                fixAvailable: item.fixAvailable,
+                via: (item.via ?? []).map(v => typeof v === "string" ? v : {name:v.name, title:v.title, range:v.range, url:v.url})
+              }));
+            }
+          '
+      - name: Commit lockfile on remediation branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(deps): add audited npm lockfile [generated-lock]"
+            git push origin HEAD:security/dependency-remediation
+          fi
+      - name: Install exactly from lockfile
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build Worker bundle
+        run: npm run build
+      - name: Verify Supabase bundle parity
+        run: npm run db:bundle:check
+      - name: Run regression tests
+        run: npm test
+      - name: Enforce high-severity audit gate
+        run: npm audit --audit-level=high
+      - name: Upload npm audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: npm-audit.json
+          if-no-files-found: ignore
