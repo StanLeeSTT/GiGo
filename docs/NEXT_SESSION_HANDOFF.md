@@ -1,3 +1,27 @@
+# Authoritative checkpoint — 2026-12-06 (PR #26 merged; live Supabase hardening verified)
+
+- Repository: `StanLeeSTT/GiGo`; PR #26 (`security(supabase): restrict trigger-only RPC execution`) was merged into `main` by squash at `741cc6c69a8eaae4c2a3420c182c9903a53a4804` on 2026-12-06 19:38:48 UTC. Feature head merged: `d63a219b786d9c63ad58e0a2a6c03f2ff76285e4`. Re-fetch main HEAD and CI after this docs update.
+- PR exact-head CI on `d63a219` passed all three workflows: `47692653419` (typecheck/browser syntax/collection tests), `47692653411` (npm ci, typecheck, Wrangler dry-run build, canonical SQL bundle parity, full tests, high-severity npm audit gate), and `47692650745` (companion CI). The corrected migration block in `supabase/GIGO_ONE_FILE_SETUP.sql` was checked byte-for-byte against `20261206081350_optimize_rls_auth_initplans.sql`.
+- The branch was synchronized with main before merge; it included the current Analytics Whop verification UI, latest Whop adapter correction, associated tests and Whop setup documentation. Do not revert those main changes.
+- Supabase project `evluebrvgleewebddhjl` is `ACTIVE_HEALTHY`, PostgreSQL 17. Live migration ledger:
+  - `20261205213913 whop_durable_action_approvals` (existing Whop durable approval migration 0055)
+  - `20261206193457 20261206081143_harden_trigger_function_privileges`
+  - `20261206193523 20261206081350_optimize_rls_auth_initplans`
+- Both new hardening migrations were explicitly authorized and successfully applied. The first RLS migration attempt failed its postflight assertion and rolled back fully; the corrected canonical migration was then applied once. Do not reapply either hardening migration, migration 0055, or the one-file setup bundle on this existing project.
+- Post-change live verification:
+  - All 59 public RLS policies remain present; 0 have unwrapped `auth.uid()` expressions after excluding PostgreSQL-normalized scalar subqueries. Policy roles, commands, owner predicates and table grants were not changed.
+  - Seven trigger-only functions remain bound to their triggers and deny direct execution by `anon` and `authenticated`.
+  - `set_updated_at()` uses fixed `search_path=pg_catalog`.
+  - `gigo_operations_mutate(text,text,uuid,jsonb)` and `gigo_set_autonomy_pause(boolean,text)` remain executable by `authenticated`; anonymous execution is denied.
+  - Nine owner-authenticated SECURITY DEFINER warnings remain intentionally; leaked-password protection is separately disabled as a Free-plan limitation. Five service-role-only integration tables remain protected without client policies. Do not blanket-revoke owner RPCs or add broad client policies.
+- Documentation updated: `docs/SUPABASE_SECURITY_REVIEW.md`, `README.md`, `memory.md`, and `docs/NEXT_SESSION_HANDOFF.md`. Canonical SQL bundle and builder/tests were synchronized.
+- Main CI for merge commit `741cc6c` was still in progress at the last check. Re-fetch latest main HEAD and confirm its exact-head workflows after this docs commit; do not use PR-head green checks as a substitute for main CI.
+- Production Worker deployment remains unverified and was NOT performed. No Worker secrets were changed. Whop live authenticated verification remains unconfirmed; require production Worker revision confirmation and owner-run Analytics **Verify Whop API connection** showing `authenticated: true` and `account_id_matches: true` before calling Whop production-ready.
+- No Whop account mutation, outbound outreach, payment, refund, payout, transfer or other financial action was executed.
+- Next: verify main CI; then follow the existing release handoff for Cloudflare production revision verification and owner-authenticated Whop read-only verification. Ask separately before any production deployment or other external consequential action.
+
+---
+
 # Authoritative checkpoint — 2026-12-06 (Supabase security hardening applied; PR #26 resynchronized)
 
 - Repository: `StanLeeSTT/GiGo`; working branch: `feat/supabase-security-hardening`; latest sync commit: `f73b8f08db0560e66252eb5b6ffc08451a7ee314`. This is a two-parent merge commit that syncs the feature branch with current `main` at `a59016125a8805bedf343daa28e2c83d1ade1b25`. Re-fetch branch/main HEAD before further writes.
