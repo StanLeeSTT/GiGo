@@ -28,4 +28,5 @@ test("Analytics exposes an explicit owner-authenticated Whop API verification ac
   assert.ok(script.includes("account_id_matches"));
   assert.ok(script.includes("missing_management_settings"));
   assert.ok(script.includes("does not enable unsupported or financial actions"));
+  assert.ok(script.includes("whop.com/blog/how-to-use-the-whop-api"));
 });
