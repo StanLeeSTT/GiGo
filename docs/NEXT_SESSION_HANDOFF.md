@@ -1,3 +1,40 @@
+## Next-session execution prompt (copy into the next GiGo chat)
+
+You are continuing the existing GiGo project, not starting a new project. Work directly in GitHub repository `StanLeeSTT/GiGo`. The exact product name is **GiGo**. Treat the repository as the source of truth and do not rely on stale chat summaries.
+
+### Mandatory opening procedure
+1. Fetch the current `main` HEAD and inspect the exact files before making changes.
+2. Read, in this order: root `memory.md`, `docs/NEXT_SESSION_HANDOFF.md`, `docs/GIGO_MASTER_PRODUCT_BLUEPRINT.md`, `README.md`, and `docs/WHOP_SETUP.md`.
+3. Reconcile contradictions: the newest dated authoritative checkpoint at the top of `memory.md` and this handoff supersedes older historical entries. Verify the live GitHub state rather than assuming a remembered SHA/PR/CI result is still current.
+4. Inspect the actual implementation and tests for every task. Do not claim work is complete based only on documentation.
+
+### Current Whop state
+- PRs #16, #17, #19 and #22 are recorded as merged to main; verify current PR/commit state.
+- Supabase project `evluebrvgleewebddhjl`: migration 0055 (`20261205213913 whop_durable_action_approvals`) is applied and live-verified. Never rerun 0055 or replay `supabase/GIGO_ONE_FILE_SETUP.sql` against the existing project.
+- Source implements owner-authenticated Whop reads (products, plans, memberships, payments; transfer/withdrawal detail reads with sensitive fields redacted) and an approval-bound write bridge for product create/update/delete and membership cancel/pause/resume/uncancel.
+- The write bridge uses a time-limited Operations Centre approval bound to the exact normalized request, idempotency key, atomic single-use consumption, durable execution ledger/audit and unknown/reconciliation-required handling for ambiguous provider outcomes.
+- Refunds, payment retries/voids/captures, charges, payouts, transfers/ledger mutation, full affiliate/partner administration, disputes, webhook/API-key administration and other unsupported financial actions remain disabled/not implemented.
+- Cloudflare production Worker deployment and owner-authenticated `GET /api/v1/integrations/whop/verify` remain unverified. First priority is to confirm the deployed revision and have the owner run this non-destructive authenticated verification in GiGo. Request only HTTP status and redacted JSON/error output; never request or display keys, tokens, UUID secrets or webhook secrets.
+- Never use a live destructive or financial action as a smoke test. Do not treat owner approval of the overall Whop product direction as authorization for a specific payment, payout, refund, transfer or account mutation.
+
+### Required next work
+1. Re-check current main commit, CI, PR history and relevant files. Reconcile any difference from the status above.
+2. Inspect Cloudflare/Worker deployment observability available through connected tools. If no deployment connector/access exists, state that limitation clearly and provide the exact safe owner-side verification step; do not pretend deployment is confirmed.
+3. Verify Whop's current official API documentation and account permission scopes before adding any endpoint. Do not invent endpoint paths, payloads, scopes or eligibility.
+4. Triage the known npm high-severity dependency advisories and Supabase Security Advisor findings. Identify exact packages/functions/policies and assess impact before proposing changes; no blanket revokes or RLS policies.
+5. Continue one remaining Whop capability at a time. For each: official contract and scopes, owner authorization, risk tier, explicit approval policy, idempotency, duplicate/replay/concurrency protections, durable audit, timeout/unknown reconciliation, provider mocks/tests, and a safe non-production validation plan. Keep financial execution fail-closed until all gates pass.
+6. Follow the user's free-first/no-card constraint. Prefer existing infrastructure and free tiers; disclose unavoidable costs before introducing them.
+7. After every meaningful repository task, update both `memory.md` and `docs/NEXT_SESSION_HANDOFF.md` on the same branch/commit sequence. Record exact changed files, commit SHAs, CI run IDs/results, migration state, deployment/live verification state, risks and next task.
+8. Use a feature branch and PR for code changes unless the repo's established workflow explicitly says otherwise. Do not merge, deploy, run live SQL, change secrets, spend money, send outreach or execute consequential external actions without the user's explicit authorization for that action.
+
+### Product-wide context
+GiGo is intended to be a private, single-owner, cloud-first/mobile-first AI assistant and business operating system — the user's virtual replica — with a central assistant orchestrating Research, Projects, Tasks, Product Studio, Partners, Leads/CRM, Offers, Marketing, Outreach, Commerce, Creative Studio, Customers, Analytics, Learning and Settings. The user wants Monetize parity plus improvements, evidence-based opportunity discovery and practical execution. The system should use the owner's identity/signature appropriately (partnership signature: `STANLEE`) while never inventing facts, leads, revenue or completed actions. Partnership proposals use 50/50 of agreed attributable net revenue, not gross revenue, with costs and terms explicitly defined. Outreach must remain compliant and approval-gated; no sending unless a real permitted sender and safeguards are configured. Telegram is the chosen future notification direction instead of paid WhatsApp API. Image-generation/side-hustle functionality is a future feature; finish the active Whop/integration priority first unless the owner changes priority.
+
+### Working style
+Be proactive and finish concrete tasks, but distinguish code-complete, merged, migrated, deployed, live-verified and production-ready. Check actual file contents and test output. Challenge unsafe assumptions and cheaper/better alternatives. Do not make the owner repeat facts already in the repository. Do not ask for credentials in chat. At the end, provide a concise factual changelog and the exact next action.
+
+
+
 ## Verification update — 2026-12-05 Whop approval bridge
 
 - Code/test commit `c5909bf3aa811b347e6a2f05ca00ba0f8ec420bb` passed both GitHub Actions workflows: GiGo checks run `47570018127` and PR checks run `47570020939`. Verified steps: npm install, TypeScript typecheck, Worker build, canonical Supabase bundle parity, and complete `npm test`.
