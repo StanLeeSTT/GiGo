@@ -15,7 +15,8 @@ test('one-file Supabase bundle contains canonical migrations 0010-0055 exactly o
   const marker = /-- BEGIN CANONICAL MIGRATION ([^\r\n]+)\r?\n-- =+\r?\n\r?\n([\s\S]*?)\r?\n\r?\n-- END CANONICAL MIGRATION \1/g;
   const embedded = [...bundle.matchAll(marker)];
 
-  assert.equal(expectedFiles.length, 46, 'expected canonical migration range 0010-0055');
+  assert.equal(expectedFiles.length, 47, 'expected canonical migrations 0010-0055 plus one timestamped hardening migration');
+  assert.match(expectedFiles.at(-1), /^\\d{14}_harden_trigger_function_privileges\\.sql$/);
   assert.deepEqual(embedded.map((match) => match[1]), expectedFiles);
   for (const match of embedded) {
     const canonical = readFileSync(join(migrationsDir, match[1]), 'utf8');
@@ -47,4 +48,23 @@ test('canonical migration files remain the source of truth', () => {
   assert.ok(readdirSync(migrationsDir).includes('0053_allow_all_research_file_types.sql'));
   assert.ok(readdirSync(migrationsDir).includes('0054_creative_image_generation.sql'));
   assert.ok(readdirSync(migrationsDir).includes('0055_whop_durable_action_approvals.sql'));
+});
+
+test('trigger-only functions are not directly executable by API roles', () => {
+  const files = readdirSync(migrationsDir);
+  const migrationName = files.find((name) => /^\\d{14}_harden_trigger_function_privileges\\.sql$/.test(name));
+  assert.ok(migrationName, 'expected CLI-generated trigger privilege migration');
+  const sql = readFileSync(join(migrationsDir, migrationName), 'utf8');
+  for (const name of [
+    'gigo_check_research_document_owner',
+    'gigo_check_research_evidence_ownership',
+    'gigo_enforce_outreach_copy_policy',
+    'gigo_guard_outreach_send_eligibility',
+    'gigo_schedule_next_outreach_followup',
+    'handle_new_user'
+  ]) {
+    assert.match(sql, new RegExp('revoke execute on function public\\\\.' + name + '\\\\(\\\\) from public, anon, authenticated', 'i'));
+  }
+  assert.match(sql, /alter function public\\.set_updated_at\\(\\) set search_path = pg_catalog/i);
+  assert.doesNotMatch(sql, /revoke execute on function public\\.gigo_(?:operations_mutate|set_autonomy_policy|set_autonomy_pause)/i);
 });
