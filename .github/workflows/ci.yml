@@ -4,6 +4,8 @@ on:
     branches: [main, 'feat/**']
   pull_request:
     branches: [main, 'feat/**']
+permissions:
+  contents: write
 jobs:
   typecheck:
     runs-on: ubuntu-latest
