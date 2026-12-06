@@ -5,207 +5,35 @@ on:
   pull_request:
     branches: [main, 'feat/**']
 permissions:
-  contents: write
+  contents: read
 jobs:
   typecheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Generate and bundle Supabase trigger-privilege migration
-        if: github.ref == 'refs/heads/feat/supabase-security-hardening' || github.event.pull_request.head.ref == 'feat/supabase-security-hardening'
-        run: |
-          git fetch origin feat/supabase-security-hardening
-          git checkout -B feat/supabase-security-hardening FETCH_HEAD
-          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_harden_trigger_function_privileges.sql' -print -quit)"
-          if [ -z "$migration_file" ]; then
-            npx --yes supabase@latest migration new harden_trigger_function_privileges
-            migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_harden_trigger_function_privileges.sql' -print -quit)"
-            if [ -z "$migration_file" ]; then
-              echo "Supabase CLI did not create the expected migration file."
-              exit 1
-            fi
-            cat > "$migration_file" <<'SQL'
-          begin;
-          
-          -- These SECURITY DEFINER functions are internal trigger handlers, not public RPCs.
-          -- Existing triggers continue to invoke them; API roles must not call them directly.
-          revoke execute on function public.gigo_check_research_document_owner() from public, anon, authenticated;
-          revoke execute on function public.gigo_check_research_evidence_ownership() from public, anon, authenticated;
-          revoke execute on function public.gigo_enforce_outreach_copy_policy() from public, anon, authenticated;
-          revoke execute on function public.gigo_guard_outreach_send_eligibility() from public, anon, authenticated;
-          revoke execute on function public.gigo_schedule_next_outreach_followup() from public, anon, authenticated;
-          revoke execute on function public.handle_new_user() from public, anon, authenticated;
-          
-          -- The shared timestamp helper is also trigger-only and runs with invoker privileges.
-          revoke execute on function public.set_updated_at() from public, anon, authenticated;
-          alter function public.set_updated_at() set search_path = pg_catalog;
-          
-          -- Fail the migration if any intended privilege change did not take effect or a
-          -- trigger binding is unexpectedly missing. Keep the owner-authenticated RPCs intact.
-          do $verify$
-          declare
-            v_name text;
-            v_signature text;
-            v_config text[];
-          begin
-            foreach v_name in array array[
-              'gigo_check_research_document_owner',
-              'gigo_check_research_evidence_ownership',
-              'gigo_enforce_outreach_copy_policy',
-              'gigo_guard_outreach_send_eligibility',
-              'gigo_schedule_next_outreach_followup',
-              'handle_new_user',
-              'set_updated_at'
-            ] loop
-              v_signature := format('public.%I()', v_name);
-              if has_function_privilege('anon', v_signature, 'EXECUTE')
-                or has_function_privilege('authenticated', v_signature, 'EXECUTE') then
-                raise exception 'API role still has EXECUTE on trigger-only function %', v_signature;
-              end if;
-              if not exists (
-                select 1 from pg_trigger
-                where tgfoid = to_regprocedure(v_signature) and not tgisinternal
-              ) then
-                raise exception 'Expected trigger binding is missing for %', v_signature;
-              end if;
-            end loop;
-          
-            select proconfig into v_config
-            from pg_proc where oid = 'public.set_updated_at()'::regprocedure;
-            if not coalesce(v_config @> array['search_path=pg_catalog'], false) then
-              raise exception 'set_updated_at must use a fixed pg_catalog search_path';
-            end if;
-          
-            if not has_function_privilege('authenticated',
-                'public.gigo_operations_mutate(text,text,uuid,jsonb)', 'EXECUTE')
-              or not has_function_privilege('authenticated',
-                'public.gigo_set_autonomy_pause(boolean,text)', 'EXECUTE') then
-              raise exception 'Owner-authenticated Operations Centre RPC privileges were unexpectedly changed';
-            end if;
-          end;
-          $verify$;
-          
-          commit;
-          SQL
-            npm run db:bundle
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add "$migration_file" supabase/GIGO_ONE_FILE_SETUP.sql
-            git commit -m 'fix(supabase): restrict trigger-only function execution [generated-migration]'
-            git push origin HEAD:feat/supabase-security-hardening
-          else
-            echo "Supabase hardening migration already exists: $migration_file"
-          fi
-      - name: Generate and bundle RLS initplan optimization migration
-        if: github.ref == 'refs/heads/feat/supabase-security-hardening' || github.event.pull_request.head.ref == 'feat/supabase-security-hardening'
-        run: |
-          git fetch origin feat/supabase-security-hardening
-          git checkout -B feat/supabase-security-hardening FETCH_HEAD
-          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_optimize_rls_auth_initplans.sql' -print -quit)"
-          if [ -z "$migration_file" ]; then
-            npx --yes supabase@latest migration new optimize_rls_auth_initplans
-            migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_optimize_rls_auth_initplans.sql' -print -quit)"
-            if [ -z "$migration_file" ]; then
-              echo "Supabase CLI did not create the expected RLS optimization migration."
-              exit 1
-            fi
-            cat > "$migration_file" <<'SQL'
-          begin;
-          
-          -- Supabase's RLS initplan advisor recommends evaluating auth.uid() once per
-          -- statement via a scalar subquery rather than once for every candidate row.
-          -- Preserve already-wrapped calls before replacing direct calls in policy text.
-          do $optimize$
-          declare
-            policy_row record;
-            next_qual text;
-            next_check text;
-            alter_statement text;
-            before_count integer;
-            after_count integer;
-          begin
-            select count(*) into before_count
-            from pg_policies
-            where schemaname = 'public'
-              and (
-                replace(coalesce(qual, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
-                or replace(coalesce(with_check, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
-              );
-          
-            for policy_row in
-              select schemaname, tablename, policyname, qual, with_check
-              from pg_policies
-              where schemaname = 'public'
-                and (
-                  replace(coalesce(qual, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
-                  or replace(coalesce(with_check, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
-                )
-              order by tablename, policyname
-            loop
-              next_qual := policy_row.qual;
-              if next_qual is not null then
-                next_qual := replace(next_qual, '(select auth.uid())', '__GIGO_AUTH_UID_SCALAR__');
-                next_qual := replace(next_qual, 'auth.uid()', '(select auth.uid())');
-                next_qual := replace(next_qual, '__GIGO_AUTH_UID_SCALAR__', '(select auth.uid())');
-              end if;
-          
-              next_check := policy_row.with_check;
-              if next_check is not null then
-                next_check := replace(next_check, '(select auth.uid())', '__GIGO_AUTH_UID_SCALAR__');
-                next_check := replace(next_check, 'auth.uid()', '(select auth.uid())');
-                next_check := replace(next_check, '__GIGO_AUTH_UID_SCALAR__', '(select auth.uid())');
-              end if;
-          
-              alter_statement := format(
-                'ALTER POLICY %I ON %I.%I',
-                policy_row.policyname,
-                policy_row.schemaname,
-                policy_row.tablename
-              );
-              if policy_row.qual is not null then
-                alter_statement := alter_statement || format(' USING (%s)', next_qual);
-              end if;
-              if policy_row.with_check is not null then
-                alter_statement := alter_statement || format(' WITH CHECK (%s)', next_check);
-              end if;
-              execute alter_statement;
-            end loop;
-          
-            select count(*) into after_count
-            from pg_policies
-            where schemaname = 'public'
-              and (
-                replace(coalesce(qual, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
-                or replace(coalesce(with_check, ''), '(select auth.uid())', '') ilike '%auth.uid()%'
-              );
-          
-            if after_count <> 0 then
-              raise exception 'RLS initplan optimization left % unwrapped auth.uid() policies', after_count;
-            end if;
-          
-            if before_count < 1 then
-              raise exception 'Expected owner RLS policies were not found; refusing an empty optimization';
-            end if;
-          end;
-          $optimize$;
-          
-          commit;
-          
-          SQL
-            npm run db:bundle
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add "$migration_file" supabase/GIGO_ONE_FILE_SETUP.sql
-            git commit -m 'perf(supabase): optimize owner RLS auth initplans [generated-migration]'
-            git push origin HEAD:feat/supabase-security-hardening
-          else
-            echo "RLS initplan migration already exists: $migration_file"
-          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
+      - name: Capture dependency advisory report
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=commonjs -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+            console.log("Vulnerability totals:", JSON.stringify(report.metadata?.vulnerabilities ?? {}));
+            for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) console.log(JSON.stringify({name, severity:item.severity, direct:item.isDirect, range:item.range, fixAvailable:item.fixAvailable, via:(item.via??[]).map(v=>typeof v === "string" ? v : {name:v.name,title:v.title,range:v.range,url:v.url})}));
+          '
       - run: npm run typecheck
       - run: npm run build
       - run: npm run db:bundle:check
       - run: npm test
+      - name: Enforce high-severity dependency audit gate
+        run: npm audit --audit-level=high
+      - name: Upload npm audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: npm-audit.json
+          if-no-files-found: ignore
