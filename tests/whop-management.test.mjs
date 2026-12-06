@@ -17,6 +17,7 @@ test("Whop verify uses the documented company_id query and never returns credent
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.data.authenticated, true);
+  assert.equal(payload.data.account_id_matches, true);
   const verifyUrl = new URL(seen.url);
   assert.equal(verifyUrl.searchParams.get("company_id"), env.WHOP_ACCOUNT_ID);
   assert.equal(verifyUrl.searchParams.get("account_id"), null);
