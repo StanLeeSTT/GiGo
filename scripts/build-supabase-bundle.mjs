@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const migrationsDir = join(root, "supabase", "migrations");
 const bundlePath = join(root, "supabase", "GIGO_ONE_FILE_SETUP.sql");
-const rangePattern = /^00(?:1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-5])_.*\.sql$/;
+const rangePattern = /^(?:00(?:1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-5])|[0-9]{14})_.*\.sql$/;
 
 function canonicalNames() {
   return readdirSync(migrationsDir).filter(name => rangePattern.test(name)).sort();
@@ -21,7 +21,7 @@ export function buildSupabaseBundle() {
   const prefix = current.slice(0, firstMarker);
   const suffix = current.slice(postflight);
   const names = canonicalNames();
-  if (names.length !== 47 || !names[0].startsWith("0010_") || !/^\\d{14}_harden_trigger_function_privileges\\.sql$/.test(names.at(-1))) {
+  if (names.length !== 47 || !names[0].startsWith("0010_") || !/^[0-9]{14}_harden_trigger_function_privileges\.sql$/.test(names.at(-1))) {
     throw new Error("Expected canonical migrations 0010-0055 plus the timestamped trigger-privilege hardening migration (47 files).");
   }
   const blocks = names.map(name => {
