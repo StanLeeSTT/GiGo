@@ -1,4 +1,51 @@
-# Authoritative continuation checkpoint — 2026-12-06 (Whop / next-session state)
+# Authoritative continuation checkpoint — 2026-12-06 (Whop verification, npm and Supabase security)
+
+> This checkpoint supersedes older status entries below. Repository state and exact-head checks were re-fetched on 2026-12-06; keep historical entries for audit context, but do not treat their old branch names, SHAs or migration states as current.
+
+## Repository and release state
+- Repository: `StanLeeSTT/GiGo`; default branch `main` HEAD: `44553a938b4ec00817e8df24e59179ff29a81815`.
+- The main-head GitHub Actions run `47624657077` passed typecheck, build, Supabase bundle parity and the complete test suite. Its npm install step still reported 3 high-severity advisories; those were subsequently resolved on PR #25, not yet on main.
+- PR #24 (open, not merged): `feat/whop-analytics-verification`, head `346f73e408e7b397f9f3ff99ae89ae6fee7af459`. Adds a visible **Verify Whop API connection** button and status output in Analytics, calls the existing owner-authenticated non-destructive verify endpoint, updates Whop setup guidance and adds UI regression tests. The verify probe was corrected to use the official raw Products endpoint's required `company_id` query parameter and `first=1`; it requires `access_pass:basic:read`. Exact-head CI passed (run `47627158549`). The button verifies a configured server-side Account API key/business account; it is not an OAuth consent or permission-grant button.
+- PR #25 (open, not merged): `feat/security-dependency-remediation`, head `5307b6a8bfa2275feacae260c48c49459422fd1a`. Upgrades Wrangler to 4.171.0 and `@cloudflare/workers-types` to 5.20261203.1, adds a reproducible `package-lock.json`, changes CI to `npm ci` and enforces `npm audit --audit-level=high`. Exact-head run `47626346500` passed; npm audit reported 0 total vulnerabilities (0 critical/high/moderate/low). A Cloudflare Worker preview build also passed. Main remains on the old dependency graph until PR #25 is merged.
+- PR #26 (open, draft, not merged): `feat/supabase-security-hardening`, current PR #26 head: re-fetch the PR branch before further work. The tested code-bearing head was `95d2370f2554c5ae84327672d90eac0143cf7172`; subsequent commits only updated documentation and handoff records. Code-bearing exact-head run `47626850301` passed typecheck, Worker build, canonical Supabase bundle parity and the complete test suite; latest docs-only run `47626980111` also passed; Cloudflare Workers Builds preview check passed. This PR prepares two CLI-generated migrations and includes them in the one-file bundle:
+  - `20261206081143_harden_trigger_function_privileges.sql`
+  - `20261206081350_optimize_rls_auth_initplans.sql`
+  Also adds `docs/SUPABASE_SECURITY_REVIEW.md`, bundle-builder/test updates and README alignment.
+- None of PRs #24, #25 or #26 has been merged. No production deployment was initiated by this work. Cloudflare preview builds are not proof of a production rollout.
+
+## Whop integration status
+- Previously merged PRs #16, #17, #19 and #22 remain merged. Supabase migration 0055 is already applied and live-verified. Never rerun 0055 or replay the historical/updated one-file setup bundle against this existing project.
+- The existing Whop owner-authenticated verify route is `GET /api/v1/integrations/whop/verify`. Analytics currently lacks a dedicated manual button on main; PR #24 adds it. The current integration check requires the server-side `WHOP_API_KEY`, valid `WHOP_ACCOUNT_ID`, configured `WHOP_OWNER_USER_ID` and a signed-in owner session. API key scope selection happens in the Whop Developer Dashboard; GiGo cannot grant itself Whop scopes.
+- The Analytics UI will distinguish management API verification from webhook readiness. A successful verify proves the key is accepted and the configured business account is reachable; it does not enable refunds, payouts, transfers, disputes, affiliate administration or other disabled capabilities.
+- Production Worker revision and live authenticated Whop verification are still NOT confirmed. A public `/healthz` check could not be completed from this environment because the external Worker hostname was inaccessible to the available network tools. Do not claim production-ready until the owner runs the non-destructive verification in the deployed app and confirms `authenticated: true` and `account_id_matches: true`. Never request credentials in chat.
+- No live Whop mutation, financial action or outreach was performed.
+
+## Dependency remediation
+- Exact npm audit report on PR #25: 0 vulnerabilities after upgrading the pinned Wrangler and matching Workers types package and generating a lockfile.
+- CI on PR #25 uses `npm ci` and includes a continuing high-severity audit gate. This is not effective on main until PR #25 merges.
+- Do not use `npm audit fix --force`; the fix used a compatible non-major Wrangler update.
+
+## Supabase Security and Performance Advisor review
+Read-only review of project `evluebrvgleewebddhjl` established:
+- Six SECURITY DEFINER trigger handlers were callable by `anon`; the same six were included in the 15 authenticated SECURITY DEFINER warnings. The other nine authenticated RPCs were individually inspected: each has an `auth.uid()` owner guard and a fixed/empty search path. Keep those nine owner-authenticated RPCs available; do not blanket-revoke.
+- `set_updated_at()` had a mutable search path. The prepared migration revokes API-role EXECUTE on the trigger-only helper and pins its path to `pg_catalog`.
+- The five tables `telegram_connections`, `telegram_delivery_receipts`, `telegram_pairing_tokens`, `telegram_update_receipts` and `whop_payment_events` have RLS enabled and no anon/authenticated table grants; they are intentionally service-role-only. Do not add broad client policies.
+- Performance Advisor found 59 public RLS policies with direct `auth.uid()` calls. The prepared migration wraps these as `(select auth.uid())`, preserving policy roles, commands and owner predicates.
+- 38 indexes were reported unused. Preserve them for now: several support new modules that have not yet had meaningful production traffic; do not drop indexes based only on usage counters.
+- Health Advisor returned no findings.
+- Leaked-password protection is disabled. Official Supabase docs say this is available on Pro and above, not Free. Preserve GiGo's free-first constraint; record this as a known plan limitation rather than upgrade or attempt a workaround.
+- Both new migrations are prepared in PR #26 and included in the bundle, but neither has been applied to the live database. Do not apply them without explicit owner authorization. After authorized application, re-run Security and Performance Advisors and verify the intended findings clear.
+
+## User's current instruction and next actions
+- The owner could not find a Whop acceptance/verification control in Analytics and intends to paste the full Analytics page text. Review that text against PR #24 and explain exactly where verification appears after the code is merged/deployed.
+- Next, obtain the owner's explicit decision before merging PRs or applying SQL. Preserve the rule: no merge, deploy, live SQL, secrets changes, spending, outreach or consequential external action without appropriate authorization.
+- After PR #24 is merged/deployed, guide the owner to use the visible verify button and inspect only the redacted response/status. Then confirm the actual production Worker revision separately.
+- Review PR #25 and merge only with explicit authorization; verify the resulting main-head lockfile, npm ci, zero-high audit and production build.
+- Review PR #26 migrations carefully. Migration 0055 remains applied; only the two new timestamped migrations are pending. Never replay the one-file bundle on the existing project.
+- After the active Whop/security gates, resume Operations Centre/background execution, Telegram notification completion and then Creative Studio/image-generation/digital-product work.
+- Constraints: private single-owner, free-first/no-card, cloud-first/mobile-first; do not expose credentials; preserve action-level owner approvals, audit, idempotency, amount/currency controls and reconciliation for consequential Whop operations.
+
+## Previous checkpoint — 2026-12-06 (Whop / next-session state)
 
 > This section supersedes contradictory older Whop status entries below. Older entries are retained as historical audit notes; use this checkpoint and the current source files as the operational truth.
 

@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const migrationsDir = join(root, "supabase", "migrations");
 const bundlePath = join(root, "supabase", "GIGO_ONE_FILE_SETUP.sql");
-const rangePattern = /^00(?:1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-5])_.*\.sql$/;
+const rangePattern = /^(?:00(?:1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-5])|[0-9]{14})_.*\.sql$/;
 
 function canonicalNames() {
   return readdirSync(migrationsDir).filter(name => rangePattern.test(name)).sort();
@@ -21,8 +21,12 @@ export function buildSupabaseBundle() {
   const prefix = current.slice(0, firstMarker);
   const suffix = current.slice(postflight);
   const names = canonicalNames();
-  if (names.length !== 46 || !names[0].startsWith("0010_") || !names.at(-1).startsWith("0055_")) {
-    throw new Error("Expected the complete canonical migration range 0010-0055 (46 files).");
+  const timestamped = names.filter(name => /^[0-9]{14}_/.test(name));
+  if (names.length !== 48 || !names[0].startsWith("0010_")
+    || timestamped.length !== 2
+    || !timestamped[0].endsWith("_harden_trigger_function_privileges.sql")
+    || !timestamped[1].endsWith("_optimize_rls_auth_initplans.sql")) {
+    throw new Error("Expected canonical migrations 0010-0055 plus the two timestamped security/performance migrations (48 files).");
   }
   const blocks = names.map(name => {
     const sql = readFileSync(join(migrationsDir, name), "utf8");
@@ -51,10 +55,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.stderr.write("GIGO_ONE_FILE_SETUP.sql does not exactly embed the canonical migration sequence. Run npm run db:bundle.\n");
       process.exitCode = 1;
     } else {
-      process.stdout.write("Supabase one-file bundle exactly embeds canonical migrations 0010-0055.\n");
+      process.stdout.write("Supabase one-file bundle exactly embeds canonical migrations 0010-0055 and the timestamped security/performance migrations.\n");
     }
   } else {
     writeFileSync(bundlePath, buildSupabaseBundle(), "utf8");
-    process.stdout.write("Updated supabase/GIGO_ONE_FILE_SETUP.sql from canonical migrations 0010-0055.\n");
+    process.stdout.write("Updated supabase/GIGO_ONE_FILE_SETUP.sql from canonical migrations 0010-0055 and the timestamped security/performance migrations.\n");
   }
 }
