@@ -17,7 +17,21 @@ Set:
 
 Keep the existing `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY` (or existing service-role secret), and trusted HTTPS `ALLOWED_ORIGINS` settings unchanged. Never place the Whop API key or webhook secret in GitHub, browser JavaScript, or ChatGPT.
 
-The Whop API key must be an **Account API key** for the same business ID. Grant only the scopes needed for the operations you want to enable. Whop returns 403 when a key lacks a required permission; GiGo must not try to bypass provider permissions.
+After adding or editing any setting, select **Deploy** in the Cloudflare dashboard. A saved edit is not necessarily active on the production Worker. Confirm you are editing `gigo-api` under its **Production** environment, not Preview or Build variables.
+
+GiGo's `wrangler.toml` now sets `keep_vars = true` so later Wrangler deployments preserve dashboard-managed runtime variables that are not declared in the file. This prevents future code deployments from silently removing `WHOP_ACCOUNT_ID` and `WHOP_OWNER_USER_ID`. Secrets are also runtime bindings; keep the API key as a Secret, not a plaintext Text variable.
+
+The Whop API key must be an **Account API key** for the same business ID. Grant at least `access_pass:basic:read` for the verification probe. Grant only the scopes needed for the operations you want to enable. Whop returns 401 for an invalid/expired key and 403 when a key lacks a required permission; GiGo must not try to bypass provider permissions.
+
+### If Analytics still reports settings missing
+
+1. Open `gigo-api` → **Settings** → **Variables and Secrets** and confirm the four exact names above are listed in the Production environment.
+2. Confirm `WHOP_API_KEY` is type **Secret**. Cloudflare does not reveal its value after saving; do not try to read or copy it back.
+3. Select **Deploy** to publish the settings.
+4. Wait for the new production version to become active, then refresh Analytics.
+5. If only `WHOP_API_KEY` remains missing, add it again as a Secret and deploy. If the IDs remain missing, check that they are under **Variables and Secrets**, not **Build variables and secrets**.
+
+The status response reports only missing names and boolean readiness fields. It never returns the configured values.
 
 ## 2. Deploy and verify the API connection
 
