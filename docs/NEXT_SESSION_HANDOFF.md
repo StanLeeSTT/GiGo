@@ -1,3 +1,15 @@
+# Authoritative checkpoint — 2026-12-08 (Whop verification transport repair in review)
+
+- Current main baseline inspected before changes: `96ca966da98f04e18ee211b8ba6abdba7fce8e5b`. This is later than the older PR #27 merge SHA recorded in previous entries.
+- The Analytics verification probe correctly targets Whop's documented `GET https://api.whop.com/api/v1/products?company_id=biz_...&first=1` endpoint and requires `access_pass:basic:read`. Official docs also document HTTP 401 for invalid/missing API keys and HTTP 403 for insufficient permissions.
+- Root code defect addressed on branch `fix/whop-connection-diagnostics`: the shared Whop fetch helper forced `redirect: "error"`, so a legitimate provider/edge redirect was converted into a thrown fetch exception and the verification UI collapsed it into the misleading generic "Could not reach Whop" message. The request now follows standard HTTPS redirects.
+- Transport failures are now classified without exposing raw exception text or credentials (timeout, redirect, TLS, network). Provider HTTP 401 and 403 responses now have distinct stable error codes and retain provider status; the response body remains scrubbed of secrets.
+- Added regression tests for redirect-follow mode, timeout diagnostics, and 401/403 distinction. Updated `docs/WHOP_SETUP.md`.
+- Changes are on a feature branch and have NOT been merged or deployed. No secrets were read or changed, no live Whop API call was made, no Supabase migration/SQL was applied, and no account/payment/refund/payout/transfer/outreach mutation was executed.
+- Next: run all exact-head CI workflows and review diffs. If green, open a PR. Do not merge or deploy without the owner's separate explicit release authorization. After deployment, run the owner-authenticated read-only Analytics verification and require `authenticated: true` plus `account_id_matches: true`.
+
+---
+
 # Authoritative checkpoint — 2026-12-08 (Whop Worker settings persistence repair merged)
 
 - Repository: `StanLeeSTT/GiGo`; current `main` HEAD after merge: `845db77523a514e0380bff9173d9f0ec49a9a8c2`.
