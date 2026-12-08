@@ -1,3 +1,12 @@
+# Latest authoritative checkpoint — 2026-12-08 (Whop verification parameter correction in progress)
+
+- Owner ran Analytics → Verify Whop API connection against production and supplied the exact provider error: “Use account_id instead of company_id.” This is direct live evidence that the previous verification request parameter was wrong; it is not evidence of missing Cloudflare variables or invalid credentials.
+- Inspected current main source: `src/integrations/whop-management.ts` verification route sent `products?company_id=...&first=1`, while the shared resource configuration already declares Products list filtering as `account_id`. The existing regression test incorrectly locked in `company_id`.
+- Correction branch: `fix/whop-verify-account-id-param`, based on main commit `730dc6af0558920d4e86be9774bedd960fb3b380`. Changed only the read-only Products verification query to `account_id`, updated the exact query regression assertions and Whop setup docs. Cloudflare `WHOP_ACCOUNT_ID` remains the same `biz_...` value; no secrets or dashboard variables need changing.
+- Pending: run exact-head GitHub Actions, inspect full diff, open PR. Do not merge/deploy without explicit release authorization. After deployment, owner repeats the read-only Analytics verification and shares only redacted result. No Whop mutations, financial actions, Supabase SQL or secret changes were performed.
+
+---
+
 # Latest authoritative checkpoint — 2026-12-08 (PR #29 merged; awaiting owner-authenticated Whop runtime verification)
 
 - PR #29 (`test(cloudflare): guard Whop runtime variable preservation`) was merged after both exact-head workflows passed: GiGo checks run `48107898815` and TypeScript typecheck run `48107898769`, both conclusion `success`. Merge commit: `cfbd200cab511127a8151a619e8f0e2c8a4748b9`. Main HEAD verified at this merge commit.
