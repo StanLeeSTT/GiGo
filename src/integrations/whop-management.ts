@@ -211,8 +211,8 @@ async function executeApprovedWhopAction(request: Request, env: WhopManagementEn
 }
 
 export async function handleWhopManagementRequest(request: Request, env: WhopManagementEnv, url: URL, owner?: WhopOwnerContext): Promise<Response> {
-  const apiKey = env.WHOP_API_KEY ?? "";
-  const accountId = env.WHOP_ACCOUNT_ID ?? "";
+  const apiKey = (env.WHOP_API_KEY ?? "").trim();
+  const accountId = (env.WHOP_ACCOUNT_ID ?? "").trim();
   if (!apiKey) return json({ error: { code: "WHOP_API_KEY_NOT_CONFIGURED", message: "Add WHOP_API_KEY as a Cloudflare Worker secret." } }, 503);
   if (!/^biz_[A-Za-z0-9_-]{4,120}$/.test(accountId)) return json({ error: { code: "WHOP_ACCOUNT_ID_INVALID", message: "Configure the expected Whop business ID." } }, 503);
 
