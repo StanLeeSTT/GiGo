@@ -1,3 +1,15 @@
+# Authoritative checkpoint — 2026-12-08 (Cloudflare deployment observed; Whop variable persistence regression guard)
+
+- Repository: `StanLeeSTT/GiGo`; baseline `main` HEAD inspected before this change: `766293586509735b9a1ae08b7281b8099a013239`. The prior Whop transport repair PR #28 is merged. Current working branch: `fix/whop-worker-vars-regression-guard`.
+- The owner supplied a Cloudflare build log showing `npx wrangler deploy` completed successfully for Worker `gigo-api`, version ID `2799d072-4cea-445f-be01-ee5c0cd06089`, URL `https://gigo-api.thegreatmind601.workers.dev`, on 2026-12-08 at 16:29 UTC. The log did not include the checked-out Git commit SHA, so do not claim it proves that exact `main` HEAD was deployed.
+- The deployment log showed a local-versus-dashboard diff for `WHOP_ACCOUNT_ID` and `WHOP_OWNER_USER_ID`. Re-inspection confirmed root `wrangler.toml` already contains top-level `keep_vars = true` (added by merged PR #27). Current Cloudflare docs say this preserves dashboard-managed runtime variables on Wrangler deploy. Therefore the diff warning alone does NOT prove the two variables were deleted. Earlier guidance to assume they were removed was too strong; use GiGo's authenticated configuration-status result to determine actual runtime presence.
+- The owner reports re-adding both identifiers in Cloudflare. This is not independently verified. Keep `WHOP_ACCOUNT_ID` and `WHOP_OWNER_USER_ID` as Production Text variables for now; keep `WHOP_API_KEY` and `WHOP_WEBHOOK_SECRET` as Worker Secrets. Making identifiers Secrets is optional privacy hardening, not necessary to fix a Wrangler configuration-source mismatch.
+- Added `tests/wrangler-config.test.mjs` to assert `keep_vars = true` remains at the TOML top level. Updated `docs/WHOP_SETUP.md` to explain that the warning is not proof of deletion, require checking the authenticated runtime status, and diagnose wrong branch/root config/Production-vs-Preview-vs-Build variable placement. No secret values or owner UUIDs were added to Git.
+- No Cloudflare setting or secret was changed by this work; no live Whop API verification was performed; no Supabase SQL/migration or Whop account/payment/refund/payout/transfer/outreach mutation was performed.
+- Next: run exact-head CI for this branch, review the diff, and open a PR if green. After the owner confirms variables are saved, use GiGo Analytics' owner-authenticated read-only status/Verify action. Require `authenticated: true` and `account_id_matches: true`; if status says a variable is missing, collect the deployed commit SHA + Worker version ID and verify the build branch/root config and Production environment. Do not deploy or merge without separate authorization. Preserve approval, audit, and idempotency safeguards.
+
+---
+
 # Authoritative checkpoint — 2026-12-08 (Whop verification repair merged; deployment pending)
 
 - Repository: `StanLeeSTT/GiGo`; PR #28 merged into `main` by squash commit `4268097164ab34983bd2b82a9e4864d50703e85a`.

@@ -19,17 +19,19 @@ Keep the existing `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY` (or
 
 After adding or editing any setting, select **Deploy** in the Cloudflare dashboard. A saved edit is not necessarily active on the production Worker. Confirm you are editing `gigo-api` under its **Production** environment, not Preview or Build variables.
 
-GiGo's `wrangler.toml` now sets `keep_vars = true` so later Wrangler deployments preserve dashboard-managed runtime variables that are not declared in the file. This prevents future code deployments from silently removing `WHOP_ACCOUNT_ID` and `WHOP_OWNER_USER_ID`. Secrets are also runtime bindings; keep the API key as a Secret, not a plaintext Text variable.
+GiGo's root `wrangler.toml` already sets top-level `keep_vars = true`. Cloudflare documents this setting as preserving dashboard-managed runtime variables during Wrangler deploys. Keep it enabled; a Wrangler local-versus-dashboard configuration warning by itself does not prove that the remote variables were deleted. The repository now has a regression test that fails if this setting is removed or moved below a TOML section. Keep `WHOP_API_KEY` and `WHOP_WEBHOOK_SECRET` as Secrets. `WHOP_ACCOUNT_ID` and `WHOP_OWNER_USER_ID` remain Text variables; converting identifiers to Secrets is optional hardening, not a substitute for deploying the correct config.
 
 The Whop API key must be an **Account API key** for the same business ID. Grant at least `access_pass:basic:read` for the verification probe. Grant only the scopes needed for the operations you want to enable. Whop returns 401 for an invalid/expired key and 403 when a key lacks a required permission; GiGo must not try to bypass provider permissions.
 
 ### If Analytics still reports settings missing
 
-1. Open `gigo-api` → **Settings** → **Variables and Secrets** and confirm the four exact names above are listed in the Production environment.
+1. Open `gigo-api` → **Settings** → **Variables and Secrets** and confirm the four exact names above are listed in the **Production** environment.
 2. Confirm `WHOP_API_KEY` is type **Secret**. Cloudflare does not reveal its value after saving; do not try to read or copy it back.
-3. Select **Deploy** to publish the settings.
-4. Wait for the new production version to become active, then refresh Analytics.
-5. If only `WHOP_API_KEY` remains missing, add it again as a Secret and deploy. If the IDs remain missing, check that they are under **Variables and Secrets**, not **Build variables and secrets**.
+3. Confirm the Cloudflare build is deploying the repository's `main` branch from the repository root and is reading the root `wrangler.toml` (the file with top-level `keep_vars = true`). Do not assume the configuration-diff warning means deletion; use Analytics' owner-authenticated status check to determine whether GiGo actually sees the variables.
+4. If Analytics reports either ID missing after a deployment, re-check the Production environment (not Preview and not Build variables), save the variables, and deploy the Worker configuration from the Dashboard. Then refresh Analytics.
+5. If the same IDs disappear again, capture the deployment's source commit and Worker version ID before changing anything else. Compare the deployed commit's root `wrangler.toml` with `main`; the next diagnostic is whether Cloudflare is deploying a different branch/config path or whether the variables were saved in a different environment.
+
+Do not paste any API key, webhook secret, owner UUID or other credential into chat or deployment logs.
 
 The status response reports only missing names and boolean readiness fields. It never returns the configured values.
 
