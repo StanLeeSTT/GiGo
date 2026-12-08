@@ -3,6 +3,9 @@ main = "src/index.ts"
 compatibility_date = "2026-11-17"
 workers_dev = true
 
+# Preserve dashboard-managed runtime variables across Wrangler deployments.
+keep_vars = true
+
 # Preview is intentionally isolated: no production secrets or storage bindings.
 # Research document endpoints already return a controlled error when R2 is absent.
 previews = {}
