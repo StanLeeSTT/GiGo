@@ -63,8 +63,16 @@ async function callWhop(apiKey: string, path: string, method: string, body?: Rec
   if (key) headers.set("idempotency-key", key);
   return fetch(new URL(path, API_BASE + "/"), {
     method, headers, body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(12000), redirect: "error"
+    signal: AbortSignal.timeout(12000), redirect: "follow"
   });
+}
+function transportFailure(error: unknown): { code: string; category: string } {
+  const name = error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  if (name === "TimeoutError" || name === "AbortError" || message.includes("timeout")) return { code: "WHOP_API_TIMEOUT", category: "timeout" };
+  if (message.includes("redirect")) return { code: "WHOP_API_REDIRECT", category: "redirect" };
+  if (message.includes("certificate") || message.includes("tls") || message.includes("ssl")) return { code: "WHOP_API_TLS_ERROR", category: "tls" };
+  return { code: "WHOP_API_NETWORK_ERROR", category: "network" };
 }
 async function respond(response: Response): Promise<Response> {
   let payload: unknown = null;
@@ -74,7 +82,8 @@ async function respond(response: Response): Promise<Response> {
     const record = isRecord(payload) ? payload : {};
     const error = isRecord(record.error) ? record.error : {};
     const message = typeof error.message === "string" ? error.message.slice(0, 240) : "Whop rejected the request. Check the API key permissions and request fields.";
-    return json({ error: { code: "WHOP_API_REQUEST_FAILED", message, provider_status: response.status } }, response.status >= 500 ? 502 : response.status);
+    const providerCode = typeof error.code === "string" ? error.code : typeof error.type === "string" ? error.type : undefined;
+    return json({ error: { code: response.status === 401 ? "WHOP_API_UNAUTHORIZED" : response.status === 403 ? "WHOP_API_FORBIDDEN" : "WHOP_API_REQUEST_FAILED", message, provider_status: response.status, ...(providerCode ? { provider_code: providerCode } : {}) } }, response.status >= 500 ? 502 : response.status);
   }
   return json({ data: scrub(payload) }, response.status);
 }
@@ -222,8 +231,9 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
       const response = await callWhop(apiKey, `products?company_id=${encodeURIComponent(accountId)}&first=1`, "GET");
       if (!response.ok) return respond(response);
       return json({ data: { authenticated: true, account_id_matches: true, api_version_date: API_VERSION_DATE, capabilities: ["products", "plans", "memberships", "payments", "transfers_read", "withdrawals_read"], mutations_enabled: false, financial_actions_require_operations_approval: true } });
-    } catch {
-      return json({ error: { code: "WHOP_API_UNAVAILABLE", message: "Could not reach Whop. Check connectivity and retry." } }, 502);
+    } catch (error) {
+      const failure = transportFailure(error);
+      return json({ error: { code: failure.code, message: failure.category === "timeout" ? "Whop did not respond before the 12-second timeout." : failure.category === "redirect" ? "Whop redirected the API request unexpectedly." : failure.category === "tls" ? "A secure connection to Whop could not be established." : "The Worker could not establish a connection to Whop.", transport_error: failure.category, retryable: true } }, 502);
     }
   }
 
