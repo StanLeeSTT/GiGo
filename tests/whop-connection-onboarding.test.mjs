@@ -11,8 +11,13 @@ test("Whop status endpoint reports configuration without returning secret values
  const start=source.indexOf('if (url.pathname === "/api/v1/integrations/whop/status")');
  const end=source.indexOf('if (url.pathname === "/api/v1/whop/sales")',start);
  const route=source.slice(start,end);
+ const workerConfig=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
  assert.ok(start>=0&&end>start);
  for(const value of ["WHOP_WEBHOOK_SECRET","WHOP_OWNER_USER_ID","WHOP_ACCOUNT_ID","missing_settings","webhook_endpoint","api_key_configured","management_configured","missing_management_settings","payout_access: false"])assert.ok(route.includes(value),value);
+ assert.match(workerConfig,/^keep_vars\\s*=\\s*true\\s*$/m,"Dashboard-managed Worker variables must survive Wrangler deployments.");
+ assert.ok(route.includes('if (!ownerIdValid) missingManagement.push("WHOP_OWNER_USER_ID")'));
+ assert.ok(route.includes('if (!accountIdValid) missingManagement.push("WHOP_ACCOUNT_ID")'));
+ assert.ok(route.includes('if (!(env.WHOP_API_KEY ?? "").trim()) missingManagement.push("WHOP_API_KEY")'));
  assert.doesNotMatch(route,/return json\(\{[^}]*WHOP_WEBHOOK_SECRET:/s);
 });
 
