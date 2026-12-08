@@ -1,3 +1,15 @@
+# Latest authoritative checkpoint — 2026-12-08 (PR #29 merged; awaiting owner-authenticated Whop runtime verification)
+
+- PR #29 (`test(cloudflare): guard Whop runtime variable preservation`) was merged after both exact-head workflows passed: GiGo checks run `48107898815` and TypeScript typecheck run `48107898769`, both conclusion `success`. Merge commit: `cfbd200cab511127a8151a619e8f0e2c8a4748b9`. Main HEAD verified at this merge commit.
+- PR #29 added `tests/wrangler-config.test.mjs`, which guards top-level `keep_vars = true`; clarified `docs/WHOP_SETUP.md`; updated this memory and handoff. This is a regression guard/documentation change, not a change to Cloudflare variables or runtime behavior.
+- Owner's screenshot confirms Production entries visibly exist for `WHOP_ACCOUNT_ID` (Variable, value begins `biz_`), `WHOP_OWNER_USER_ID` (Variable, UUID-shaped value), `WHOP_API_KEY` (Secret), and `WHOP_WEBHOOK_SECRET` (Secret). Do not ask the owner to add them again or convert IDs to Secrets based on the earlier Wrangler diff warning. Screenshot proves dashboard presence, not that the deployed Worker runtime reads them.
+- The Wrangler warning is a local-vs-dashboard config diff; it did not prove deletion. Root `wrangler.toml` already had top-level `keep_vars = true`; PR #29 now protects this invariant with a test.
+- The owner-provided deployment log shows Worker `gigo-api` version `2799d072-4cea-445f-be01-ee5c0cd06089`, deployed 2026-12-08 16:29 UTC. Log did not include source commit SHA; do not claim it deployed this merge commit.
+- No deployment performed as part of PR #29. No Cloudflare variables/secrets changed; no live Whop API verification performed; no Supabase SQL/migration or Whop account/payment/refund/payout/transfer/outreach mutation performed.
+- Next: use the GiGo Analytics owner-authenticated read-only Whop Verify/status flow after confirming the owner is logged into GiGo. Required success evidence: `authenticated: true` and `account_id_matches: true`. If it fails, use the safe diagnostic code (401 unauthorized, 403 forbidden, timeout/network/TLS/redirect) to isolate cause. Never request or expose API keys. Do not deploy or perform account/financial mutations without separate explicit authorization.
+
+---
+
 # Authoritative checkpoint — 2026-12-08 (Cloudflare deployment observed; Whop variable persistence regression guard)
 
 - Repository: `StanLeeSTT/GiGo`; baseline `main` HEAD inspected before this change: `766293586509735b9a1ae08b7281b8099a013239`. The prior Whop transport repair PR #28 is merged. Current working branch: `fix/whop-worker-vars-regression-guard`.
