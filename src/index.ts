@@ -1807,7 +1807,8 @@ export default {
       try {
         const userId = await verifiedUserId(token, env);
         if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
-        if (!env.WHOP_OWNER_USER_ID || userId !== env.WHOP_OWNER_USER_ID) {
+        const configuredOwnerId = (env.WHOP_OWNER_USER_ID ?? "").trim();
+        if (!configuredOwnerId || userId !== configuredOwnerId) {
           return json({ error: { code: "FORBIDDEN", message: "Whop management is restricted to the configured GiGo owner." } }, 403, headers);
         }
         const result = await handleWhopManagementRequest(request, env, url, { userId, accessToken: token });
@@ -1826,29 +1827,33 @@ export default {
       try {
         const userId = await verifiedUserId(token, env);
         if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
-        const ownerIdValid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(env.WHOP_OWNER_USER_ID ?? "");
-        if (ownerIdValid && userId !== env.WHOP_OWNER_USER_ID) return json({ error: { code: "FORBIDDEN", message: "Whop connection status is restricted to the configured GiGo owner." } }, 403, headers);
-        const accountIdValid = /^biz_[A-Za-z0-9_-]{4,120}$/.test(env.WHOP_ACCOUNT_ID ?? "");
+        const configuredOwnerId = (env.WHOP_OWNER_USER_ID ?? "").trim();
+        const configuredAccountId = (env.WHOP_ACCOUNT_ID ?? "").trim();
+        const ownerIdValid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(configuredOwnerId);
+        if (ownerIdValid && userId !== configuredOwnerId) return json({ error: { code: "FORBIDDEN", message: "Whop connection status is restricted to the configured GiGo owner." } }, 403, headers);
+        const accountIdValid = /^biz_[A-Za-z0-9_-]{4,120}$/.test(configuredAccountId);
         const missing: string[] = [];
-        if (!env.WHOP_WEBHOOK_SECRET) missing.push("WHOP_WEBHOOK_SECRET");
-        const missingManagement: string[] = [];
-        if (!env.WHOP_API_KEY) missingManagement.push("WHOP_API_KEY");
+        if (!(env.WHOP_WEBHOOK_SECRET ?? "").trim()) missing.push("WHOP_WEBHOOK_SECRET");
         if (!ownerIdValid) missing.push("WHOP_OWNER_USER_ID");
         if (!accountIdValid) missing.push("WHOP_ACCOUNT_ID");
+        const missingManagement: string[] = [];
+        if (!(env.WHOP_API_KEY ?? "").trim()) missingManagement.push("WHOP_API_KEY");
+        if (!ownerIdValid) missingManagement.push("WHOP_OWNER_USER_ID");
+        if (!accountIdValid) missingManagement.push("WHOP_ACCOUNT_ID");
         if (!(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) missing.push("SUPABASE_SECRET_KEY");
         const origin = (env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).find(value => {
           try { const candidate = new URL(value); return candidate.protocol === "https:" && !candidate.username && !candidate.password; } catch { return false; }
         });
         if (!origin) missing.push("ALLOWED_ORIGINS");
         return json({ data: {
-          configured: missing.length === 0 && userId === env.WHOP_OWNER_USER_ID,
-          api_key_configured: Boolean(env.WHOP_API_KEY),
-          management_configured: missingManagement.length === 0 && userId === env.WHOP_OWNER_USER_ID,
+          configured: missing.length === 0 && userId === configuredOwnerId,
+          api_key_configured: Boolean((env.WHOP_API_KEY ?? "").trim()),
+          management_configured: missingManagement.length === 0 && userId === configuredOwnerId && accountIdValid,
           missing_management_settings: missingManagement,
           webhook_endpoint: origin ? new URL("/api/v1/webhooks/whop", origin).href : null,
           missing_settings: missing,
           required_events: ["payment.succeeded", "payment.failed", "refund.created", "dispute.created"],
-          owner_id_matches: ownerIdValid && userId === env.WHOP_OWNER_USER_ID,
+          owner_id_matches: ownerIdValid && userId === configuredOwnerId,
           account_id_valid: accountIdValid,
           payout_access: false
         } }, 200, headers);
