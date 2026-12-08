@@ -1,3 +1,14 @@
+# Authoritative checkpoint — 2026-12-08 (Whop verification repair merged; deployment pending)
+
+- Repository: `StanLeeSTT/GiGo`; PR #28 merged into `main` by squash commit `4268097164ab34983bd2b82a9e4864d50703e85a`.
+- Merged changes: Whop API fetch now follows standard HTTPS redirects; transport errors are safely classified as timeout, redirect, TLS, or network; HTTP 401 and 403 have distinct stable error codes; regression tests and `docs/WHOP_SETUP.md` were updated.
+- Exact-head CI passed before merge: GiGo checks run `48105893926` and TypeScript typecheck run `48105893714`. The full checks included Worker build, SQL bundle parity, full test suite, and high-severity dependency audit gate; companion checks included typecheck, browser syntax, and collection tests.
+- Root-cause qualification: previous `redirect: "error"` was a concrete failure mode capable of causing the generic connectivity message, but no live Cloudflare/Whop request was available to prove that Whop actually redirected the production request. The merged diagnostics should expose the actual failure category after deployment if another issue remains.
+- **Deployment state: NOT deployed.** The user authorized merging PR #28 only. Do not deploy until separately authorized. No credentials were read/changed, no live Whop verification/API request was made, no Supabase SQL/migration was applied, and no Whop account/payment/refund/payout/transfer/outreach mutation was performed.
+- Next task after explicit deployment authorization: deploy the merged `main` Worker revision using the existing Cloudflare deployment path, then perform the owner-authenticated read-only Analytics verification. Require `authenticated: true` and `account_id_matches: true`; if unsuccessful, inspect the new structured error category. Never use financial/account mutations as tests. Preserve all approval, audit, and idempotency safeguards.
+
+---
+
 # Authoritative checkpoint — 2026-12-08 (Whop verification transport repair in review)
 
 - Current main baseline inspected before changes: `96ca966da98f04e18ee211b8ba6abdba7fce8e5b`. This is later than the older PR #27 merge SHA recorded in previous entries.
