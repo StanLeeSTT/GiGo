@@ -26,6 +26,38 @@ test("Whop verify uses the documented company_id query and never returns credent
   assert.equal(JSON.stringify(payload).includes("whop_test_secret"), false);
 });
 
+test("Whop verification follows provider redirects and reports safe transport diagnostics", async () => {
+  let seen;
+  globalThis.fetch = async (url, init) => {
+    seen = { url: String(url), init };
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/verify");
+  const response = await handleWhopManagementRequest(request, env, new URL(request.url));
+  assert.equal(response.status, 200);
+  assert.equal(seen.init.redirect, "follow");
+
+  globalThis.fetch = async () => { throw new DOMException("The operation timed out", "TimeoutError"); };
+  const timedOut = await handleWhopManagementRequest(request, env, new URL(request.url));
+  const payload = await timedOut.json();
+  assert.equal(timedOut.status, 502);
+  assert.equal(payload.error.code, "WHOP_API_TIMEOUT");
+  assert.equal(payload.error.transport_error, "timeout");
+  assert.equal(JSON.stringify(payload).includes("whop_test_secret"), false);
+});
+
+test("Whop verification distinguishes invalid credentials from missing permissions", async () => {
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/verify");
+  for (const [status, expected] of [[401, "WHOP_API_UNAUTHORIZED"], [403, "WHOP_API_FORBIDDEN"]]) {
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "Provider rejected access", type: status === 401 ? "unauthorized" : "forbidden" } }), { status });
+    const response = await handleWhopManagementRequest(request, env, new URL(request.url));
+    const payload = await response.json();
+    assert.equal(response.status, status);
+    assert.equal(payload.error.code, expected);
+    assert.equal(payload.error.provider_status, status);
+  }
+});
+
 test("Whop product mutations remain disabled until durable approval and audit are implemented", async () => {
   let called = false;
   globalThis.fetch = async () => { called = true; return new Response("{}", { status: 200 }); };
