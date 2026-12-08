@@ -1902,9 +1902,9 @@ export default {
 
     if (url.pathname === "/api/v1/webhooks/whop") {
       if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is supported." } }, 405, headers);
-      const webhookSecret = env.WHOP_WEBHOOK_SECRET ?? "";
-      const ownerId = env.WHOP_OWNER_USER_ID ?? "";
-      const expectedAccountId = env.WHOP_ACCOUNT_ID ?? "";
+      const webhookSecret = (env.WHOP_WEBHOOK_SECRET ?? "").trim();
+      const ownerId = (env.WHOP_OWNER_USER_ID ?? "").trim();
+      const expectedAccountId = (env.WHOP_ACCOUNT_ID ?? "").trim();
       if (!webhookSecret || !/^biz_[A-Za-z0-9_-]{4,120}$/.test(expectedAccountId) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
         return json({ error: { code: "WHOP_WEBHOOK_NOT_CONFIGURED", message: "Configure the Whop webhook secret, GiGo owner user ID and expected Whop account ID as Worker settings." } }, 503, headers);
       }
