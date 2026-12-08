@@ -39,7 +39,7 @@ Save the Worker settings and deploy the `gigo-api` Worker. Sign in to GiGo as th
 
 `GET /api/v1/integrations/whop/verify`
 
-This performs a real, minimal products read against the configured Whop account. A successful result confirms that the API key is accepted and the account scope is reachable. The status endpoint reports configuration presence; it does not prove the key works. Analytics now exposes a **Verify Whop API connection** button. It calls the owner-authenticated verification route, which performs a minimal products read and reports whether Whop accepted the key and the configured business account is reachable. This verification is read-only and does not grant additional scopes.
+This performs a real, minimal products read against the configured Whop account. A successful result confirms that the API key is accepted and the account scope is reachable. The status endpoint reports configuration presence; it does not prove the key works. The verification request follows normal HTTPS redirects from Whop's API host (the API's documented endpoint may redirect at the edge), and transport failures are reported separately as timeout, redirect, TLS, or network errors. HTTP 401 is reported as an invalid/expired API key; HTTP 403 is reported as an insufficient-scope/permission response. These diagnostics never include the API key or raw transport exception. Analytics now exposes a **Verify Whop API connection** button. It calls the owner-authenticated verification route, which performs a minimal products read and reports whether Whop accepted the key and the configured business account is reachable. This verification is read-only and does not grant additional scopes.
 
 ## 3. Owner-authenticated management routes
 
