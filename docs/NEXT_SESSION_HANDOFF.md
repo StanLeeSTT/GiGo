@@ -1,3 +1,26 @@
+# Latest authoritative checkpoint — 2026-12-09 (PR #32 CI correction pending)
+
+- PR #32 `fix(whop): resolve account IDs across webhook envelopes` is open on `fix/whop-webhook-account-id-envelope`. Current source/test correction commit: `cda44b15ca7e2f202aced558fff7285dadf95f1a` (re-check branch head; the documentation update itself creates a later commit).
+- Initial PR CI failed because `tests/whop-sales-report.test.mjs` still expected the old inline account-ID extraction (`eventData.company`, `company.id`). Typecheck, Worker build and SQL bundle parity passed; 307/308 tests passed, including the new resolver cases.
+- The stale source-inspection assertion was updated to verify the resolver call and the five supported payload locations. Wait for fresh CI on the latest branch head; do not merge until both workflows pass.
+- Cloudflare PR Preview for the original PR head deployed successfully. This is not a Production deployment.
+- Owner confirmed `WHOP_ACCOUNT_ID` is correct. No variable/secret edits, SQL, Whop account mutations, real payments, or Production deployment occurred.
+- After CI passes: inspect the final PR diff and merge only if green. Production release is a separate action; then test Whop delivery and verify 2xx, exactly-once persistence in `whop_payment_events`, and Analytics visibility. Never create a real charge solely for testing.
+
+---
+
+# Latest authoritative checkpoint — 2026-12-09 (Whop webhook account-ID envelope compatibility fix in review)
+
+- Current baseline inspected: `main` HEAD `f946a5696351911fd40b0fc3f0018e5af1749311`. Work is isolated on `fix/whop-webhook-account-id-envelope`; no production branch changes made.
+- Owner confirmed the Cloudflare Production `WHOP_ACCOUNT_ID` value is correct. Do not ask to re-add or change Cloudflare variables.
+- Prior signed Whop test deliveries for `payment.pending` and `payment.created` reached `/api/v1/webhooks/whop` but received HTTP 403 `WHOP_ACCOUNT_MISMATCH`. The current handler previously read envelope `account_id`, envelope `company_id`, `data.company_id`, and `data.company.id`, but omitted `data.account_id`. The exact provider test payload is not visible in the dashboard response, so this omission is a plausible compatibility gap, not a proven root cause.
+- Proposed repair exports a resolver supporting all five locations. Every non-empty supplied identifier must agree; missing or conflicting IDs fail closed. The handler still compares the resolved ID exactly with configured `WHOP_ACCOUNT_ID`. No signature checks, account binding, or approval safeguards are weakened.
+- Regression tests cover current and legacy locations, duplicate consistent IDs, missing IDs and conflicting IDs. `docs/WHOP_SETUP.md` documents the accepted fields and fail-closed behavior.
+- No secrets/variables were read or changed, no Supabase SQL/migration or Whop account mutation was performed, and no real payment/refund/payout/transfer was created. No merge or production deployment has occurred.
+- Next: run full npm test, typecheck, build and SQL bundle parity locally/CI as configured; inspect exact diff and workflow results. Open PR when checks pass. Production deployment remains a separate release action; after deployment, repeat a Whop test delivery and verify 2xx plus exactly-once Supabase persistence and Analytics visibility.
+
+---
+
 # Latest authoritative checkpoint — 2026-12-09 (PR #31 merged; verify production deployment and Whop webhook delivery)
 
 - Owner authorized merge and production deployment. PR #31 `fix(whop): normalize current webhook money payloads` is merged into `main`; squash merge commit `09464bb4392bed24011c633d8f144cb1d0b42f6f`. PR: https://github.com/StanLeeSTT/GiGo/pull/31.
