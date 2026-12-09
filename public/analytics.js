@@ -25,7 +25,7 @@ async function verifyWhopConnection(){
     if(whopVerifyButton){whopVerifyButton.disabled=false;whopVerifyButton.textContent="Verify Whop API connection";}
   }
 }
-if(whopVerifyButton)whopVerifyButton.addEventListener("click",()=>{void verifyWhopConnection();});
+if(whopVerifyButton)whopVerifyButton.addEventListener("click",async()=>{const verified=await verifyWhopConnection();if(verified)await loadWhopWebhookDiagnostics();});
 const whopWebhookRefresh=document.querySelector("#whop-webhook-refresh");
 const whopWebhookStatus=document.querySelector("#whop-webhook-status");
 const whopWebhookList=document.querySelector("#whop-webhook-list");
