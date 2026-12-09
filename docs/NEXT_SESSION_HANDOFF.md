@@ -1,3 +1,15 @@
+# Latest authoritative checkpoint — 2026-12-09 (Whop verification fix CI passed; PR #30 awaiting release authorization)
+
+- Exact production error from Analytics → Verify: “Use account_id instead of company_id.” This identifies the wrong query parameter; it does not indicate missing Cloudflare variables or invalid credentials.
+- PR #30: https://github.com/StanLeeSTT/GiGo/pull/30 — branch `fix/whop-verify-account-id-param`, head `3b44e5acb172ef633cf7706c8a113d21939de81f`, based on main `730dc6af0558920d4e86be9774bedd960fb3b380`.
+- Code sends the read-only Products verification request with `account_id` (not `company_id`). Regression tests assert the required parameter and absence of the old one. `docs/WHOP_SETUP.md` corrected. Root `memory.md` and this handoff record the diagnosis and release gate.
+- Exact-head CI passed: GiGo checks run `48115118999` and TypeScript typecheck run `48115119008`; both conclusion `success`. GiGo checks covered typecheck, build, DB bundle check, full npm test, and high-severity dependency audit gate. TypeScript workflow covered typecheck, browser JS syntax, and collection engine tests.
+- PR remains open and mergeable, not merged. Do not merge or deploy without explicit owner authorization. Cloudflare `WHOP_ACCOUNT_ID` remains the existing `biz_...` value; do not ask owner to re-add or rename variables.
+- No Cloudflare variables/secrets, Supabase SQL/migrations, Whop account state, payments/refunds/payouts/transfers, or production deployment were changed/performed.
+- Next: after explicit release authorization, merge PR #30 and deploy the resulting main commit. Then owner repeats the read-only Analytics Verify flow and shares only redacted output. Treat webhook readiness / zero received payment events as a separate state from API verification.
+
+---
+
 # Latest authoritative checkpoint — 2026-12-08 (PR #29 merged; awaiting owner-authenticated Whop runtime verification)
 
 - PR #29 (`test(cloudflare): guard Whop runtime variable preservation`) was merged after both exact-head workflows passed: GiGo checks run `48107898815` and TypeScript typecheck run `48107898769`, both conclusion `success`. Merge commit: `cfbd200cab511127a8151a619e8f0e2c8a4748b9`. Main HEAD verified at this merge commit.

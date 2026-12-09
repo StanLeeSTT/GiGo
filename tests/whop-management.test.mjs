@@ -7,7 +7,7 @@ const originalFetch = globalThis.fetch;
 
 test.afterEach(() => { globalThis.fetch = originalFetch; });
 
-test("Whop verify uses the documented company_id query and never returns credentials", async () => {
+test("Whop verify uses the account_id query required by the live Whop API and never returns credentials", async () => {
   let seen;
   globalThis.fetch = async (url, init) => {
     seen = { url: String(url), init };
@@ -19,8 +19,8 @@ test("Whop verify uses the documented company_id query and never returns credent
   assert.equal(payload.data.authenticated, true);
   assert.equal(payload.data.account_id_matches, true);
   const verifyUrl = new URL(seen.url);
-  assert.equal(verifyUrl.searchParams.get("company_id"), env.WHOP_ACCOUNT_ID);
-  assert.equal(verifyUrl.searchParams.get("account_id"), null);
+  assert.equal(verifyUrl.searchParams.get("account_id"), env.WHOP_ACCOUNT_ID);
+  assert.equal(verifyUrl.searchParams.get("company_id"), null);
   assert.equal(verifyUrl.searchParams.get("first"), "1");
   assert.equal(new Headers(seen.init.headers).get("authorization"), "Bearer whop_test_secret");
   assert.equal(JSON.stringify(payload).includes("whop_test_secret"), false);

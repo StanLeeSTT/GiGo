@@ -1,3 +1,14 @@
+# Latest authoritative checkpoint — 2026-12-09 (Whop verification fix CI passed; PR #30 awaiting release authorization)
+
+- Owner ran Analytics → Verify Whop API connection against production and supplied the exact provider error: “Use account_id instead of company_id.” This directly identified the wrong verification query parameter; it did not indicate missing Cloudflare variables or invalid credentials.
+- Inspected source at main `730dc6af0558920d4e86be9774bedd960fb3b380`: `src/integrations/whop-management.ts` sent `products?company_id=...&first=1`, while the shared Products resource configuration already uses `account_id`.
+- PR #30: https://github.com/StanLeeSTT/GiGo/pull/30 — branch `fix/whop-verify-account-id-param`, head `3b44e5acb172ef633cf7706c8a113d21939de81f`, base main. It changes the read-only verification query to `account_id`, updates regression assertions to require `account_id` and reject `company_id`, corrects `docs/WHOP_SETUP.md`, and records this checkpoint in memory/handoff.
+- Exact-head CI passed: GiGo checks run `48115118999` (typecheck, build, DB bundle check, full npm test, high-severity dependency audit gate) and TypeScript typecheck run `48115119008` (typecheck, browser JS syntax, collection engine tests). Both completed with conclusion `success`. PR metadata reports open and mergeable; it is not merged.
+- Cloudflare `WHOP_ACCOUNT_ID` remains the existing `biz_...` value. Do not ask the owner to re-add or rename variables. No Cloudflare secrets/variables changed, no Supabase SQL/migrations, no Whop account mutations or financial actions, and no production deployment were performed.
+- Next release gate: obtain explicit owner authorization before merging PR #30 and deploying. After authorized deployment, owner should repeat the read-only Analytics verification and share only redacted output. Webhook readiness and zero payment events remain separate from API verification; no payment event should be expected until a real webhook event arrives.
+
+---
+
 # Latest authoritative checkpoint — 2026-12-08 (PR #29 merged; awaiting owner-authenticated Whop runtime verification)
 
 - PR #29 (`test(cloudflare): guard Whop runtime variable preservation`) was merged after both exact-head workflows passed: GiGo checks run `48107898815` and TypeScript typecheck run `48107898769`, both conclusion `success`. Merge commit: `cfbd200cab511127a8151a619e8f0e2c8a4748b9`. Main HEAD verified at this merge commit.
