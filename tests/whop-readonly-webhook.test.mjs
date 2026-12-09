@@ -69,6 +69,7 @@ test("Whop normalizer reads the current nested money objects and variant_id", ()
     timestamp: "2026-12-09T02:00:00.000Z",
     data: {
       id: "pay_nested",
+      currency: "invalid currency",
       total: { amount: "49.99", currency: "usd", decimals: 2 },
       amount_charged: { amount: "49.99", currency: "usd", decimals: 2 },
       product: { id: "prod_nested" },
