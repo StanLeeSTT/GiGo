@@ -132,3 +132,11 @@ Do not invent endpoint paths, permission names or request bodies. Confirm the cu
 - Keep autonomous financial actions disabled until Operations Centre approvals, durable audit logging, policy limits and sandbox/end-to-end tests are connected.
 - GiGo's signed webhook remains independent of the API key. The API connection is not live until the Worker is deployed and the authenticated verification request succeeds.
 - The adapter does not create any paid Whop or Cloudflare service. Whop's fees, eligibility checks and account permissions remain controlled by Whop.
+
+## Webhook payload compatibility and verification
+
+GiGo verifies the exact raw request body against Whop's Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, and `webhook-signature`). Keep the complete `ws_...` signing secret exactly as shown in Whop. Do not strip the prefix or substitute a decoded suffix. Requests outside the five-minute timestamp window are rejected.
+
+The receiver accepts the account identifier from the current envelope-level `account_id` field and the legacy `company_id` field. Current v1 payment payloads can express money as nested objects such as `data.total.amount` and `data.amount_charged.amount`, with currency inside the same object. GiGo normalizes those fields while storing only the allow-listed event facts; it does not store customer contact details or infer net proceeds.
+
+Subscribe the production webhook to the required reporting events: `payment.succeeded`, `payment.failed`, `refund.created`, and `dispute.created`. A successful API connection check does not prove that a Whop webhook is registered or that delivery works. Use Whop's webhook delivery/test facility where the selected event is testable, then confirm the endpoint returns 2xx and the owner-only Analytics ledger records the event. Do not create a real charge solely to test delivery. Unknown event types are acknowledged without being added to the sales ledger.
