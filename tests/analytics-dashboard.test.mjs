@@ -30,3 +30,13 @@ test("Analytics exposes an explicit owner-authenticated Whop API verification ac
   assert.ok(script.includes("does not enable unsupported or financial actions"));
   assert.ok(script.includes("whop.com/blog/how-to-use-the-whop-api"));
 });
+
+test("Analytics exposes authenticated Whop webhook registration and delivery diagnostics", () => {
+  assert.ok(page.includes('id="whop-webhook-refresh"'));
+  assert.ok(page.includes('id="whop-webhook-list"'));
+  assert.ok(page.includes('id="whop-webhook-deliveries"'));
+  assert.ok(script.includes('/api/v1/integrations/whop/manage/webhooks'));
+  assert.ok(script.includes('account_id_matches_configured_account'));
+  assert.ok(script.includes('data-whop-deliveries'));
+  assert.ok(script.includes('No payment.succeeded delivery records returned'));
+});
