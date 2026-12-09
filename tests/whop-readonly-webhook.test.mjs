@@ -60,3 +60,41 @@ test("Whop normalizer accepts scalar resource and affiliate identifiers", () => 
   assert.equal(event?.planId, "plan_1");
   assert.equal(event?.partnerId, "aff_1");
 });
+
+test("Whop normalizer reads the current nested money objects and variant_id", () => {
+  const event = normalizeWhopSalesEvent("msg_nested_money", {
+    account_id: "biz_example123",
+    api_version: "v1",
+    type: "payment.succeeded",
+    timestamp: "2026-12-09T02:00:00.000Z",
+    data: {
+      id: "pay_nested",
+      total: { amount: "49.99", currency: "usd", decimals: 2 },
+      amount_charged: { amount: "49.99", currency: "usd", decimals: 2 },
+      product: { id: "prod_nested" },
+      variant_id: "plan_variant"
+    }
+  });
+  assert.ok(event);
+  assert.equal(event.paymentId, "pay_nested");
+  assert.equal(event.productId, "prod_nested");
+  assert.equal(event.planId, "plan_variant");
+  assert.equal(event.amount, 49.99);
+  assert.equal(event.currency, "USD");
+});
+
+test("Whop normalizer falls back to nested amount_charged and rejects negative money values", () => {
+  const fallback = normalizeWhopSalesEvent("msg_amount_charged", {
+    type: "payment.failed",
+    data: { id: "pay_failed", amount_charged: { amount: "12.50", currency: "ngn" } }
+  });
+  assert.equal(fallback?.amount, 12.5);
+  assert.equal(fallback?.currency, "NGN");
+
+  const invalid = normalizeWhopSalesEvent("msg_negative", {
+    type: "payment.succeeded",
+    data: { id: "pay_negative", total: { amount: "-12.50", currency: "usd" } }
+  });
+  assert.equal(invalid?.amount, null);
+  assert.equal(invalid?.currency, "USD");
+});
