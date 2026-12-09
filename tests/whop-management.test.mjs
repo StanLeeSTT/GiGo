@@ -261,7 +261,7 @@ test("Whop webhook diagnostics list account webhooks without exposing secrets", 
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(new URL(seenUrl).searchParams.get("account_id"), env.WHOP_ACCOUNT_ID);
-  assert.equal(payload.data[0].resource_matches_configured_account, true);
+  assert.equal(payload.data.webhooks[0].resource_matches_configured_account, true);
   assert.equal(JSON.stringify(payload).includes("must_not_escape"), false);
 });
 
