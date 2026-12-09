@@ -1,3 +1,14 @@
+# Latest authoritative checkpoint — 2026-12-10 (Whop webhook diagnostics UI in progress)
+
+- Production already has the read-only owner-authenticated diagnostics API from PR #33 (main merge `776bea1ab9b54bd6becfc2217e60da5fa428b621`; user-confirmed Cloudflare Production deployment version `1462e5c0`, 100% traffic, 0% errors).
+- New branch: `feat/whop-webhook-diagnostics-ui`, based on current `main`. Adds an Analytics panel that uses the existing GiGo session automatically; it does not ask the owner to copy tokens or use browser developer tools.
+- Planned panel: list webhook registrations, enabled/event/resource/account-match fields, then inspect recent `payment.succeeded` delivery metadata and response codes. No full payload, customer data, secrets, replay, or mutation.
+- This UI change is not merged or deployed. Do not treat it as live until PR checks pass, merge is explicitly authorized, and Cloudflare Production source/version is confirmed.
+- No secrets, Whop settings, database rows/schema, payments, refunds, payouts, or transfers changed.
+- Next: run tests/typecheck/build/SQL bundle parity, inspect diff and exact-head CI; open a PR. Then wait for owner authorization before merge/deployment. Once deployed, owner can refresh Analytics → Whop Webhook Diagnostics and share the redacted result if the account mismatch persists.
+
+---
+
 # Latest authoritative checkpoint — 2026-12-09 (PR #32 merged; production release pending)
 
 - PR #32 `fix(whop): resolve account IDs across webhook envelopes` is squash-merged to `main` at `26aedb85d396eb5ff190bcb6781227b5297352e4`. PR: https://github.com/StanLeeSTT/GiGo/pull/32.
