@@ -73,6 +73,27 @@ export async function verifyWhopWebhook(request: Request, rawBody: string, secre
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
+
+/**
+ * Resolve the Whop business account from current and legacy webhook envelopes.
+ * All supplied identifiers must agree; missing or conflicting identity fails closed.
+ */
+export function resolveWhopEventAccountId(payload: unknown): string | null {
+  const envelope = record(payload);
+  const data = record(envelope.data);
+  const company = record(data.company);
+  const candidates = [
+    envelope.account_id,
+    envelope.company_id,
+    data.account_id,
+    data.company_id,
+    company.id
+  ].filter((value): value is string => typeof value === "string" && value.length > 0 && value.length <= 200);
+  if (candidates.length === 0) return null;
+  const unique = new Set(candidates);
+  return unique.size === 1 ? candidates[0] : null;
+}
+
 function scalarId(value: unknown): string | null {
   if (typeof value === "string" && value.length > 0 && value.length <= 200) return value;
   if (typeof value === "number" && Number.isSafeInteger(value)) return String(value);
