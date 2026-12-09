@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeWhopSalesEvent, verifyWhopWebhook } from "../src/integrations/whop.ts";
+import { normalizeWhopSalesEvent, resolveWhopEventAccountId, verifyWhopWebhook } from "../src/integrations/whop.ts";
 
 async function signedRequest(body, secret, now = Math.floor(Date.now() / 1000), signingKey = secret) {
   const id = "msg_test_123";
@@ -107,4 +107,24 @@ test("Whop ws_ secrets are verified only as the exact literal dashboard value", 
   const decodedSuffix = await signedRequest(body, secret, Math.floor(Date.now() / 1000), "test");
   assert.equal(await verifyWhopWebhook(exact, body, secret), true);
   assert.equal(await verifyWhopWebhook(decodedSuffix, body, secret), false);
+});
+
+
+test("Whop account resolver accepts current and legacy account identifier locations", () => {
+  const expected = "biz_example123";
+  assert.equal(resolveWhopEventAccountId({ account_id: expected, data: {} }), expected);
+  assert.equal(resolveWhopEventAccountId({ data: { account_id: expected } }), expected);
+  assert.equal(resolveWhopEventAccountId({ company_id: expected, data: {} }), expected);
+  assert.equal(resolveWhopEventAccountId({ data: { company_id: expected } }), expected);
+  assert.equal(resolveWhopEventAccountId({ data: { company: { id: expected } } }), expected);
+  assert.equal(resolveWhopEventAccountId({ account_id: expected, data: { account_id: expected } }), expected);
+});
+
+test("Whop account resolver rejects missing, wrong-shape, and conflicting account identifiers", () => {
+  const expected = "biz_example123";
+  assert.equal(resolveWhopEventAccountId({ type: "payment.created", data: { id: "pay_1" } }), null);
+  assert.equal(resolveWhopEventAccountId({ account_id: "", data: {} }), null);
+  assert.equal(resolveWhopEventAccountId({ account_id: expected, data: { account_id: "biz_other999" } }), null);
+  assert.equal(resolveWhopEventAccountId({ account_id: expected, company_id: "biz_other999" }), null);
+  assert.equal(resolveWhopEventAccountId({ company_id: expected, data: { company: { id: "biz_other999" } } }), null);
 });
