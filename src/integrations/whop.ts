@@ -40,11 +40,9 @@ function secretKeyCandidates(secret: string): Uint8Array[] {
     const decoded = decodeBase64(secret.slice(6));
     if (decoded?.length) candidates.push(decoded);
   } else if (secret.startsWith("ws_")) {
-    // Whop has used a distinct ws_ webhook-secret prefix. Accept its exact
-    // bytes and a base64 payload form without ever logging or exposing it.
+    // Whop's ws_ secret is the literal HMAC key. Do not accept a decoded
+    // suffix as an alternate key: only the exact dashboard value is valid.
     candidates.push(new TextEncoder().encode(secret));
-    const decoded = decodeBase64(secret.slice(3));
-    if (decoded?.length) candidates.push(decoded);
   }
   return candidates;
 }
