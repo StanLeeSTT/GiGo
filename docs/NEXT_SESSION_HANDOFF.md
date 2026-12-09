@@ -1,9 +1,12 @@
-# Latest authoritative checkpoint — 2026-12-08 (Whop verification parameter correction in progress)
+# Latest authoritative checkpoint — 2026-12-09 (Whop verification fix CI passed; PR #30 awaiting release authorization)
 
-- Owner ran Analytics → Verify Whop API connection against production and supplied the exact provider error: “Use account_id instead of company_id.” This is direct live evidence that the previous verification request parameter was wrong; it is not evidence of missing Cloudflare variables or invalid credentials.
-- Inspected current main source: `src/integrations/whop-management.ts` verification route sent `products?company_id=...&first=1`, while the shared resource configuration already declares Products list filtering as `account_id`. The existing regression test incorrectly locked in `company_id`.
-- Correction branch: `fix/whop-verify-account-id-param`, based on main commit `730dc6af0558920d4e86be9774bedd960fb3b380`. Changed only the read-only Products verification query to `account_id`, updated the exact query regression assertions and Whop setup docs. Cloudflare `WHOP_ACCOUNT_ID` remains the same `biz_...` value; no secrets or dashboard variables need changing.
-- Pending: run exact-head GitHub Actions, inspect full diff, open PR. Do not merge/deploy without explicit release authorization. After deployment, owner repeats the read-only Analytics verification and shares only redacted result. No Whop mutations, financial actions, Supabase SQL or secret changes were performed.
+- Exact production error from Analytics → Verify: “Use account_id instead of company_id.” This identifies the wrong query parameter; it does not indicate missing Cloudflare variables or invalid credentials.
+- PR #30: https://github.com/StanLeeSTT/GiGo/pull/30 — branch `fix/whop-verify-account-id-param`, head `3b44e5acb172ef633cf7706c8a113d21939de81f`, based on main `730dc6af0558920d4e86be9774bedd960fb3b380`.
+- Code sends the read-only Products verification request with `account_id` (not `company_id`). Regression tests assert the required parameter and absence of the old one. `docs/WHOP_SETUP.md` corrected. Root `memory.md` and this handoff record the diagnosis and release gate.
+- Exact-head CI passed: GiGo checks run `48115118999` and TypeScript typecheck run `48115119008`; both conclusion `success`. GiGo checks covered typecheck, build, DB bundle check, full npm test, and high-severity dependency audit gate. TypeScript workflow covered typecheck, browser JS syntax, and collection engine tests.
+- PR remains open and mergeable, not merged. Do not merge or deploy without explicit owner authorization. Cloudflare `WHOP_ACCOUNT_ID` remains the existing `biz_...` value; do not ask owner to re-add or rename variables.
+- No Cloudflare variables/secrets, Supabase SQL/migrations, Whop account state, payments/refunds/payouts/transfers, or production deployment were changed/performed.
+- Next: after explicit release authorization, merge PR #30 and deploy the resulting main commit. Then owner repeats the read-only Analytics Verify flow and shares only redacted output. Treat webhook readiness / zero received payment events as a separate state from API verification.
 
 ---
 
