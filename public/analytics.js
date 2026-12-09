@@ -134,7 +134,8 @@ async function loadAnalytics(){
   try{
     const setup=await api.request("/api/v1/integrations/whop/status");
     whopSetupState=setup;
-    const managementVerified=setup.management_configured?await verifyWhopConnection():false;\n    if(managementVerified)await loadWhopWebhookDiagnostics();
+    const managementVerified=setup.management_configured?await verifyWhopConnection():false;
+    if(managementVerified)await loadWhopWebhookDiagnostics();
     if(!setup.management_configured&&whopVerifyStatus){
       const missing=(setup.missing_management_settings||[]).join(", ")||"WHOP_API_KEY";
       whopVerifyStatus.textContent="Not yet configured. Add the missing Worker setting(s): "+missing+"; then use Verify Whop API connection.";
