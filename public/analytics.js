@@ -25,7 +25,58 @@ async function verifyWhopConnection(){
     if(whopVerifyButton){whopVerifyButton.disabled=false;whopVerifyButton.textContent="Verify Whop API connection";}
   }
 }
-if(whopVerifyButton)whopVerifyButton.addEventListener("click",()=>{void verifyWhopConnection();});
+if(whopVerifyButton)whopVerifyButton.addEventListener("click",async()=>{const verified=await verifyWhopConnection();if(verified)await loadWhopWebhookDiagnostics();});
+const whopWebhookRefresh=document.querySelector("#whop-webhook-refresh");
+const whopWebhookStatus=document.querySelector("#whop-webhook-status");
+const whopWebhookList=document.querySelector("#whop-webhook-list");
+const whopWebhookDeliveries=document.querySelector("#whop-webhook-deliveries");
+async function loadWhopWebhookDiagnostics(){
+  if(!whopWebhookStatus||!whopSetupState?.management_configured){
+    if(whopWebhookStatus)whopWebhookStatus.textContent="Configure and verify the Whop Account API connection before loading webhook diagnostics.";
+    return;
+  }
+  if(whopWebhookRefresh){whopWebhookRefresh.disabled=true;whopWebhookRefresh.textContent="Loading…";}
+  whopWebhookStatus.textContent="Reading registered Whop webhooks and recent payment delivery attempts…";
+  whopWebhookList.innerHTML="";whopWebhookDeliveries.innerHTML="";
+  try{
+    const result=await api.request("/api/v1/integrations/whop/manage/webhooks");
+    const webhooks=Array.isArray(result?.webhooks)?result.webhooks:[];
+    if(!webhooks.length){
+      whopWebhookList.innerHTML='<article class="module-card"><h3>No webhooks returned</h3><p>Whop returned no webhook registrations for the configured business account. Confirm the webhook is attached to this same account in Whop.</p></article>';
+      whopWebhookStatus.textContent="The Whop API responded, but no webhook registrations were returned. This is different from a delivery being rejected by GiGo.";
+    }else{
+      whopWebhookList.innerHTML=webhooks.map(h=>{
+        const events=Array.isArray(h.events)?h.events:[];
+        const matches=h.resource_matches_configured_account===true;
+        return '<article class="module-card"><h3>Webhook '+api.esc(h.id||"ID unavailable")+'</h3><p>Enabled: '+(h.enabled===true?"Yes":h.enabled===false?"No":"Unknown")+' · Account resource: '+(matches?"matches configured business":"does not match / unknown")+'</p><p>Resource ID: '+api.esc(h.resource_id||"Not supplied")+'</p><p>Events: '+api.esc(events.join(", ")||"None listed")+'</p><p>Last failure: '+api.esc(h.last_failure_at||h.failing_since||"Not reported")+'</p><button class="secondary-button" type="button" data-whop-deliveries="'+api.esc(h.id||"")+'" '+(h.id?"":"disabled")+'>Inspect payment.succeeded deliveries</button></article>';
+      }).join("");
+      whopWebhookStatus.textContent="Loaded "+webhooks.length+" webhook registration(s). Select a webhook to inspect its latest payment.succeeded delivery attempts.";
+    }
+  }catch(error){
+    whopWebhookStatus.textContent="Could not list Whop webhooks: "+String(error?.message||"Unknown error")+". This is an API diagnostic failure, not proof that Whop sent a delivery.";
+  }finally{
+    if(whopWebhookRefresh){whopWebhookRefresh.disabled=false;whopWebhookRefresh.textContent="Refresh diagnostics";}
+  }
+}
+async function loadWhopWebhookDeliveries(webhookId){
+  if(!webhookId||!whopWebhookDeliveries)return;
+  whopWebhookDeliveries.innerHTML='<article class="module-card"><p>Loading delivery metadata…</p></article>';
+  try{
+    const result=await api.request("/api/v1/integrations/whop/manage/webhooks/"+encodeURIComponent(webhookId)+"/deliveries");
+    const rows=Array.isArray(result?.deliveries)?result.deliveries:[];
+    whopWebhookDeliveries.innerHTML=rows.length?rows.map(d=>{
+      const ids=Array.isArray(d.account_id_candidates)?d.account_id_candidates:[];
+      return '<article class="module-card"><h3>'+api.esc(d.event||"Webhook delivery")+'</h3><p>Sent: '+api.esc(d.sent_at||"Not reported")+'</p><p>Whop status: '+api.esc(d.status||"Unknown")+' · HTTP response: '+api.esc(d.response_code??"Not reported")+'</p><p>Webhook resource: '+api.esc(d.resource_id||"Not reported")+'</p><p>Account ID candidates: '+api.esc(ids.join(", ")||"None found in inspected fields")+'</p><p>Account match: '+(d.account_id_matches_configured_account===true?"Yes": "No / insufficient identifiers")+'</p><p>Payload keys: '+api.esc((d.payload_top_level_keys||[]).join(", ")||"None")+'; data keys: '+api.esc((d.data_top_level_keys||[]).join(", ")||"None")+'</p></article>';
+    }).join(""):'<article class="module-card"><h3>No payment.succeeded delivery records returned</h3><p>Whop did not return delivery attempts for this webhook in the queried page. This does not establish that GiGo received a request.</p></article>';
+  }catch(error){
+    whopWebhookDeliveries.innerHTML='<article class="module-card"><h3>Delivery lookup failed</h3><p>'+api.esc(error?.message||"Unknown error")+'</p></article>';
+  }
+}
+if(whopWebhookRefresh)whopWebhookRefresh.addEventListener("click",()=>{void loadWhopWebhookDiagnostics();});
+if(whopWebhookList)whopWebhookList.addEventListener("click",event=>{
+  const button=event.target.closest("[data-whop-deliveries]");
+  if(button)void loadWhopWebhookDeliveries(button.dataset.whopDeliveries);
+});
 const modules=[
   ["projects","/api/v1/projects"],
   ["tasks","/api/v1/tasks"],
@@ -84,6 +135,7 @@ async function loadAnalytics(){
     const setup=await api.request("/api/v1/integrations/whop/status");
     whopSetupState=setup;
     const managementVerified=setup.management_configured?await verifyWhopConnection():false;
+    if(managementVerified)await loadWhopWebhookDiagnostics();
     if(!setup.management_configured&&whopVerifyStatus){
       const missing=(setup.missing_management_settings||[]).join(", ")||"WHOP_API_KEY";
       whopVerifyStatus.textContent="Not yet configured. Add the missing Worker setting(s): "+missing+"; then use Verify Whop API connection.";
