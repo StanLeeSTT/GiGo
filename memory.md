@@ -1,3 +1,14 @@
+# Latest authoritative checkpoint — 2026-12-09 (PR #32 merged; production release pending)
+
+- PR #32 `fix(whop): resolve account IDs across webhook envelopes` is squash-merged to `main` at `26aedb85d396eb5ff190bcb6781227b5297352e4`. PR: https://github.com/StanLeeSTT/GiGo/pull/32.
+- Latest PR-head CI passed on `a4ff2db3d0d3105ea421643a6127cc0dc70f66f9`: GiGo checks run `48225777470` (npm test, build, SQL bundle check and audit gate all passed) and TypeScript typecheck run `48225777276` (typecheck and browser syntax checks passed).
+- Resolver supports envelope `account_id` / `company_id`, nested `data.account_id` / `data.company_id`, and legacy `data.company.id`. All supplied non-empty identifiers must agree; missing or conflicting identifiers fail closed. Owner confirmed Cloudflare Production `WHOP_ACCOUNT_ID` is correct.
+- PR changed webhook handler/adapter, resolver tests, legacy source-inspection test, `docs/WHOP_SETUP.md`, `memory.md`, and `docs/NEXT_SESSION_HANDOFF.md`.
+- No Cloudflare variables/secrets, Supabase schema/data, Whop account settings, or financial operations were changed. PR preview was building at last captured status; no Production deployment was performed in this task.
+- Next: verify main's merged commit and Cloudflare Production deployment. Do not claim the fix is live until deployment is confirmed. Then run Whop's test delivery and verify 2xx plus exactly-once persistence and Analytics visibility; no real charge.
+
+---
+
 # Latest authoritative checkpoint — 2026-12-09 (PR #32 CI correction pending)
 
 - PR #32 `fix(whop): resolve account IDs across webhook envelopes` is open on `fix/whop-webhook-account-id-envelope`; head initially `8be0ffc674e8170f9c4539c4514f0a7e79a31190`, Cloudflare PR Preview deployed successfully (preview only, not Production).
