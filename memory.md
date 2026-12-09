@@ -1,3 +1,16 @@
+# Merge confirmation — 2026-12-10
+
+- PR #34 `feat(analytics): expose Whop webhook delivery diagnostics` was squash-merged after the corrected exact-head CI checks passed.
+- Merge commit on `main`: `0fe05df289d92eae97ed39a7ef57be7a4133bbfe`.
+- Exact PR-head checks passed on `660c674f43dc7937a11bb892d10c404259596bc5`: GiGo checks run `48433623059` and TypeScript typecheck run `48433623028`.
+- The first CI attempt had failed the browser JavaScript syntax check due to a malformed newline; this was corrected and both checks passed on the final PR head.
+- UI changes: Analytics now lists Whop webhook registrations and provides read-only inspection of recent `payment.succeeded` delivery metadata through the authenticated owner session. Manual Whop verification now triggers diagnostics loading after success.
+- Scope remains read-only: no replay, webhook mutation, full event payload, customer data, secrets, financial action, database migration, or Whop setting change.
+- **Deployment status: not deployed by this task.** User authorized merge, not production deployment. Cloudflare Production remains on its previously confirmed version until separately authorized and deployed.
+- Next: user should authorize production deployment; after deploy, open GiGo Analytics, run Whop API verification, refresh Webhook Diagnostics, inspect the webhook registration, then inspect its delivery records to establish whether Whop attempted delivery and why GiGo rejected it.
+
+---
+
 # Latest authoritative checkpoint — 2026-12-10 (Whop webhook diagnostics UI in progress)
 
 - Production already has the read-only owner-authenticated diagnostics API from PR #33 (main merge `776bea1ab9b54bd6becfc2217e60da5fa428b621`; user-confirmed Cloudflare Production deployment version `1462e5c0`, 100% traffic, 0% errors).
