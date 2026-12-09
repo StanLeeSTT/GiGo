@@ -249,6 +249,63 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
     if (!owner) return json({error:{code:"WHOP_OWNER_CONTEXT_REQUIRED",message:"A verified owner session is required."}},401);
     return executeApprovedWhopAction(request,env,accountId,owner);
   }
+  // Read-only webhook diagnostics. Never return full event payloads or customer data.
+  if (segments[0] === "webhooks" && request.method === "GET") {
+    try {
+      if (segments.length === 1) {
+        const provider = await callWhop(apiKey, `webhooks?account_id=${encodeURIComponent(accountId)}&first=25`, "GET");
+        if (!provider.ok) return respond(provider);
+        const body: unknown = await provider.json();
+        const rows = isRecord(body) && Array.isArray(body.data) ? body.data : [];
+        const webhooks = rows.filter(isRecord).map((item) => ({
+          id: typeof item.id === "string" ? item.id : null,
+          resource_id: typeof item.resource_id === "string" ? item.resource_id : null,
+          resource_matches_configured_account: item.resource_id === accountId,
+          url: typeof item.url === "string" ? item.url : null,
+          enabled: typeof item.enabled === "boolean" ? item.enabled : null,
+          events: Array.isArray(item.events) ? item.events.filter((v): v is string => typeof v === "string") : [],
+          api_version: typeof item.api_version === "string" ? item.api_version : null,
+          api_version_date: typeof item.api_version_date === "string" ? item.api_version_date : null,
+          failing_since: typeof item.failing_since === "string" ? item.failing_since : null,
+          last_failure_at: typeof item.last_failure_at === "string" ? item.last_failure_at : null
+        }));
+        const pageInfo = isRecord(body) && isRecord(body.page_info) ? body.page_info : null;
+        return json({ data: { webhooks, page_info: pageInfo } });
+      }
+      if (segments.length === 3 && segments[2] === "deliveries" && safeId(segments[1])) {
+        const query = new URLSearchParams({ first: "25", events: "payment.succeeded" });
+        const provider = await callWhop(apiKey, `webhooks/${encodeURIComponent(segments[1])}/deliveries?${query.toString()}`, "GET");
+        if (!provider.ok) return respond(provider);
+        const body: unknown = await provider.json();
+        const rows = isRecord(body) && Array.isArray(body.data) ? body.data : [];
+        const deliveries = rows.filter(isRecord).map((item) => {
+          const payload = isRecord(item.request_body) ? item.request_body : {};
+          const data = isRecord(payload.data) ? payload.data : {};
+          const company = isRecord(data.company) ? data.company : {};
+          const ids = [
+            payload.account_id, payload.company_id, data.account_id, data.company_id, company.id
+          ].filter((v): v is string => typeof v === "string" && v.length <= 200);
+          const uniqueIds = Array.from(new Set(ids));
+          return {
+            event: typeof item.event === "string" ? item.event : null,
+            sent_at: typeof item.sent_at === "string" ? item.sent_at : null,
+            status: typeof item.status === "string" ? item.status : null,
+            response_code: typeof item.response_code === "number" ? item.response_code : null,
+            resource_id: typeof item.resource_id === "string" ? item.resource_id : null,
+            payload_top_level_keys: Object.keys(payload).sort(),
+            data_top_level_keys: Object.keys(data).sort(),
+            account_id_candidates: uniqueIds,
+            account_id_matches_configured_account: uniqueIds.length === 1 && uniqueIds[0] === accountId
+          };
+        });
+        return json({ data: { webhook_id: segments[1], deliveries, page_info: isRecord(body) && isRecord(body.page_info) ? body.page_info : null } });
+      }
+      return json({ error: { code: "INVALID_WHOP_WEBHOOK_DIAGNOSTIC_ROUTE", message: "Use /webhooks or /webhooks/{id}/deliveries." } }, 404);
+    } catch {
+      return json({ error: { code: "WHOP_WEBHOOK_DIAGNOSTICS_FAILED", message: "Could not retrieve Whop webhook diagnostics." } }, 502);
+    }
+  }
+
   const resource = segments[0];
   const config = RESOURCES[resource];
   if (!config) return json({ error: { code: "WHOP_RESOURCE_NOT_SUPPORTED", message: "This resource is not enabled in GiGo's Whop connector." } }, 404);

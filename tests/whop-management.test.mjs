@@ -241,3 +241,54 @@ test("Whop provider timeout is marked unknown and never blindly retried", async 
   assert.equal(seen.length, 3);
   assert.match(seen[2], /gigo_finish_whop_action_execution$/);
 });
+
+
+test("Whop webhook diagnostics list account webhooks without exposing secrets", async () => {
+  let seenUrl = "";
+  globalThis.fetch = async (url) => {
+    seenUrl = String(url);
+    return new Response(JSON.stringify({ data: [{
+      id: "hook_test123",
+      resource_id: "biz_test1234",
+      url: "https://gigo.test/api/v1/webhooks/whop",
+      enabled: true,
+      events: ["payment.succeeded"],
+      webhook_secret: "must_not_escape"
+    }] }), { status: 200 });
+  };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/manage/webhooks");
+  const response = await handleWhopManagementRequest(request, env, new URL(request.url));
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(new URL(seenUrl).searchParams.get("account_id"), env.WHOP_ACCOUNT_ID);
+  assert.equal(payload.data.webhooks[0].resource_matches_configured_account, true);
+  assert.equal(JSON.stringify(payload).includes("must_not_escape"), false);
+});
+
+test("Whop webhook delivery diagnostics expose only account identity fields and response metadata", async () => {
+  let seenUrl = "";
+  globalThis.fetch = async (url) => {
+    seenUrl = String(url);
+    return new Response(JSON.stringify({ data: [{
+      event: "payment.succeeded",
+      sent_at: "2026-12-10T10:00:00.000Z",
+      response_code: 403,
+      status: "error",
+      resource_id: "pay_123",
+      request_body: {
+        id: "msg_123",
+        type: "payment.succeeded",
+        account_id: "biz_test1234",
+        data: { id: "pay_123", customer: { email: "private@example.com" } }
+      }
+    }] }), { status: 200 });
+  };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/manage/webhooks/hook_test123/deliveries");
+  const response = await handleWhopManagementRequest(request, env, new URL(request.url));
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(new URL(seenUrl).pathname.endsWith("/webhooks/hook_test123/deliveries"), true);
+  assert.equal(new URL(seenUrl).searchParams.get("events"), "payment.succeeded");
+  assert.equal(payload.data.deliveries[0].account_id_matches_configured_account, true);
+  assert.equal(JSON.stringify(payload).includes("private@example.com"), false);
+});
