@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeWhopSalesEvent, verifyWhopWebhook } from "../src/integrations/whop.ts";
 
-async function signedRequest(body, secret, now = Math.floor(Date.now() / 1000)) {
+async function signedRequest(body, secret, now = Math.floor(Date.now() / 1000), signingKey = secret) {
   const id = "msg_test_123";
   const timestamp = String(now);
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(signingKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const message = new TextEncoder().encode(id + "." + timestamp + "." + body);
   const signature = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", key, message))));
   return new Request("https://gigo.example/api/v1/webhooks/whop", {
@@ -97,4 +97,13 @@ test("Whop normalizer falls back to nested amount_charged and rejects negative m
   });
   assert.equal(invalid?.amount, null);
   assert.equal(invalid?.currency, "USD");
+});
+
+test("Whop ws_ secrets are verified only as the exact literal dashboard value", async () => {
+  const secret = "ws_dGVzdA==";
+  const body = JSON.stringify({ type: "payment.succeeded", data: { id: "pay_exact" } });
+  const exact = await signedRequest(body, secret);
+  const decodedSuffix = await signedRequest(body, secret, Math.floor(Date.now() / 1000), "test");
+  assert.equal(await verifyWhopWebhook(exact, body, secret), true);
+  assert.equal(await verifyWhopWebhook(decodedSuffix, body, secret), false);
 });
