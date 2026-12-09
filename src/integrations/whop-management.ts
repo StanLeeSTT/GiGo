@@ -257,7 +257,7 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
         if (!provider.ok) return respond(provider);
         const body: unknown = await provider.json();
         const rows = isRecord(body) && Array.isArray(body.data) ? body.data : [];
-        return json({ data: rows.filter(isRecord).map((item) => ({
+        const webhooks = rows.filter(isRecord).map((item) => ({
           id: typeof item.id === "string" ? item.id : null,
           resource_id: typeof item.resource_id === "string" ? item.resource_id : null,
           resource_matches_configured_account: item.resource_id === accountId,
@@ -267,9 +267,10 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
           api_version: typeof item.api_version === "string" ? item.api_version : null,
           api_version_date: typeof item.api_version_date === "string" ? item.api_version_date : null,
           failing_since: typeof item.failing_since === "string" ? item.failing_since : null,
-          last_failure_at: typeof item.last_failure_at === "string" ? item.last_failure_at : null,
-          consecutive_failures: typeof item.consecutive_failures === "number" ? item.consecutive_failures : null
-        })), page_info: isRecord(body) && isRecord(body.page_info) ? body.page_info : null } });
+          last_failure_at: typeof item.last_failure_at === "string" ? item.last_failure_at : null
+        }));
+        const pageInfo = isRecord(body) && isRecord(body.page_info) ? body.page_info : null;
+        return json({ data: { webhooks, page_info: pageInfo } });
       }
       if (segments.length === 3 && segments[2] === "deliveries" && safeId(segments[1])) {
         const query = new URLSearchParams({ first: "25", events: "payment.succeeded" });
