@@ -1,12 +1,12 @@
-# Latest authoritative checkpoint — 2026-12-09 (Whop verification fix CI passed; PR #30 awaiting release authorization)
+# Latest authoritative checkpoint — 2026-12-09 (Whop verification fix PR #30 merged; production deployment not yet authorized)
 
-- Owner ran Analytics → Verify Whop API connection against production and supplied the exact provider error: “Use account_id instead of company_id.” This directly identified the wrong verification query parameter; it did not indicate missing Cloudflare variables or invalid credentials.
-- Inspected source at main `730dc6af0558920d4e86be9774bedd960fb3b380`: `src/integrations/whop-management.ts` sent `products?company_id=...&first=1`, while the shared Products resource configuration already uses `account_id`.
-- PR #30: https://github.com/StanLeeSTT/GiGo/pull/30 — branch `fix/whop-verify-account-id-param`, head `3b44e5acb172ef633cf7706c8a113d21939de81f`, base main. It changes the read-only verification query to `account_id`, updates regression assertions to require `account_id` and reject `company_id`, corrects `docs/WHOP_SETUP.md`, and records this checkpoint in memory/handoff.
-- Exact-head CI passed: GiGo checks run `48115118999` (typecheck, build, DB bundle check, full npm test, high-severity dependency audit gate) and TypeScript typecheck run `48115119008` (typecheck, browser JS syntax, collection engine tests). Both completed with conclusion `success`. PR metadata reports open and mergeable; it is not merged.
-- Cloudflare `WHOP_ACCOUNT_ID` remains the existing `biz_...` value. Do not ask the owner to re-add or rename variables. No Cloudflare secrets/variables changed, no Supabase SQL/migrations, no Whop account mutations or financial actions, and no production deployment were performed.
-- Next release gate: obtain explicit owner authorization before merging PR #30 and deploying. After authorized deployment, owner should repeat the read-only Analytics verification and share only redacted output. Webhook readiness and zero payment events remain separate from API verification; no payment event should be expected until a real webhook event arrives.
-
+- Owner explicitly authorized merging PR #30. PR #30 (`fix(whop): use account_id for API verification`) was squash-merged successfully at 2026-12-09T02:54:04Z.
+- Merge commit and current main HEAD: `d08077cf78e9f869172b69a4c5f7d48f3c049dd4`. PR: https://github.com/StanLeeSTT/GiGo/pull/30.
+- Exact final PR head `ec0dee30a35fc0b3838225d2c808a9fabc90e9ff` passed all checks: GiGo checks run `48216484852`, TypeScript checks run `48216484616`, plus Cloudflare Workers preview build `df719e15-c8cf-4ae2-89aa-af6a110d11f7`; all concluded success. Typecheck, build, DB bundle validation, full npm test, dependency audit gate, browser JS syntax, and collection-engine tests passed.
+- Fix changes the read-only Whop Products verification request to use `account_id` rather than `company_id`; regression assertions and `docs/WHOP_SETUP.md` were updated. The user's existing Cloudflare `WHOP_ACCOUNT_ID` value (`biz_...`) remains unchanged; no variables/secrets need to be re-added or renamed.
+- Merge is complete, but production deployment has NOT been performed. User authorized “merge it” only; do not infer deployment authorization from that. The Cloudflare check was a preview build, not production deployment.
+- No Supabase SQL/migrations, Whop account mutations, payments/refunds/payouts/transfers, or Cloudflare secret/variable changes were performed.
+- Next: obtain explicit authorization to deploy the merged main commit `d08077cf78e9f869172b69a4c5f7d48f3c049dd4` to the production Worker. After deployment, have the owner repeat the read-only Analytics → Verify Whop API connection action and share only redacted output. Keep webhook readiness / zero payment events separate from API verification.
 ---
 
 # Latest authoritative checkpoint — 2026-12-08 (PR #29 merged; awaiting owner-authenticated Whop runtime verification)
