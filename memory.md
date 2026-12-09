@@ -1,3 +1,14 @@
+# Latest authoritative checkpoint — 2026-12-09 (PR #32 CI correction pending)
+
+- PR #32 `fix(whop): resolve account IDs across webhook envelopes` is open on `fix/whop-webhook-account-id-envelope`; head initially `8be0ffc674e8170f9c4539c4514f0a7e79a31190`, Cloudflare PR Preview deployed successfully (preview only, not Production).
+- Exact-head CI initially failed both workflows because one existing source-inspection test still asserted the old inline `eventData.company` / `company.id` implementation. The new resolver tests passed; typecheck, Worker build and SQL bundle parity passed; 307/308 tests passed.
+- Corrected `tests/whop-sales-report.test.mjs` to assert the resolver call in the route and all supported ID paths in the adapter. Commit: `cda44b15ca7e2f202aced558fff7285dadf95f1a`.
+- New-head GitHub Actions had not appeared at the time of this checkpoint. Do not merge until both PR workflows pass on the latest head. Re-check PR head and CI before acting.
+- The resolver supports envelope `account_id` / `company_id`, nested `data.account_id` / `data.company_id`, and `data.company.id`; all supplied non-empty identifiers must agree. Missing/conflicting IDs remain rejected. The configured `WHOP_ACCOUNT_ID` is owner-confirmed correct.
+- No Cloudflare variables/secrets, Supabase schema/data, Whop account settings, or financial operations were changed. No production deployment or real payment was performed.
+
+---
+
 # Latest authoritative checkpoint — 2026-12-09 (Whop webhook account-ID envelope compatibility fix in review)
 
 - Current baseline inspected: `main` HEAD `f946a5696351911fd40b0fc3f0018e5af1749311`. Work is isolated on `fix/whop-webhook-account-id-envelope`; no production branch changes made.
