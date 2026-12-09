@@ -43,6 +43,17 @@ Save the Worker settings and deploy the `gigo-api` Worker. Sign in to GiGo as th
 
 This performs a real, minimal products read against the configured Whop account. A successful result confirms that the API key is accepted and the account scope is reachable. The status endpoint reports configuration presence; it does not prove the key works. The verification request follows normal HTTPS redirects from Whop's API host (the API's documented endpoint may redirect at the edge), and transport failures are reported separately as timeout, redirect, TLS, or network errors. HTTP 401 is reported as an invalid/expired API key; HTTP 403 is reported as an insufficient-scope/permission response. These diagnostics never include the API key or raw transport exception. Analytics now exposes a **Verify Whop API connection** button. It calls the owner-authenticated verification route, which performs a minimal products read and reports whether Whop accepted the key and the configured business account is reachable. This verification is read-only and does not grant additional scopes.
 
+## Webhook delivery diagnostics
+
+The owner-authenticated read-only routes below use the server-side Account API key. They are intended to compare the webhook's attached resource with the configured business account and inspect failed payment delivery metadata without exposing full customer payloads:
+
+| GiGo route | Capability |
+|---|---|
+| `GET /api/v1/integrations/whop/manage/webhooks` | List configured account webhooks and compare each `resource_id` with `WHOP_ACCOUNT_ID` |
+| `GET /api/v1/integrations/whop/manage/webhooks/{webhook_id}/deliveries` | Inspect recent `payment.succeeded` deliveries, response codes, payload key names, and account-ID candidates |
+
+The delivery diagnostic intentionally omits full request/response bodies, customer information, and secrets. Whop retains delivery attempts for 30 days; its delivery-list endpoint may return a partial or empty page under its bounded read budget. Use this data to distinguish a missing delivery from a delivery rejected by GiGo. These routes are read-only and do not replay events or change webhook configuration.
+
 ## 3. Owner-authenticated management routes
 
 All routes require the signed-in GiGo owner session. The Account API key is used only server-side. The current merged implementation supports the read routes below plus a deliberately limited set of approval-bound product and membership changes described later in this document.
