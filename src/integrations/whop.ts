@@ -107,10 +107,9 @@ function amountValue(data: Record<string, unknown>): number | null {
 }
 
 function currencyValue(data: Record<string, unknown>): string | null {
-  const topLevel = data.currency;
-  const nested = moneyField(data)?.currency;
-  const value = typeof topLevel === "string" ? topLevel : nested;
-  return typeof value === "string" && /^[A-Za-z]{3,12}$/.test(value) ? value.toUpperCase() : null;
+  const valid = (value: unknown): string | null =>
+    typeof value === "string" && /^[A-Za-z]{3,12}$/.test(value) ? value.toUpperCase() : null;
+  return valid(data.currency) ?? valid(moneyField(data)?.currency);
 }
 
 export function normalizeWhopSalesEvent(eventId: string, payload: unknown): WhopSalesEvent | null {
