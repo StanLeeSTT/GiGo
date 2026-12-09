@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeWhopSalesEvent, verifyWhopWebhook } from "../src/integrations/whop.ts";
 
-async function signedRequest(body, secret, now = Math.floor(Date.now() / 1000)) {
+async function signedRequest(body, secret, now = Math.floor(Date.now() / 1000), signingKey = secret) {
   const id = "msg_test_123";
   const timestamp = String(now);
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(signingKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const message = new TextEncoder().encode(id + "." + timestamp + "." + body);
   const signature = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", key, message))));
   return new Request("https://gigo.example/api/v1/webhooks/whop", {
@@ -59,4 +59,52 @@ test("Whop normalizer accepts scalar resource and affiliate identifiers", () => 
   assert.equal(event?.productId, "prod_1");
   assert.equal(event?.planId, "plan_1");
   assert.equal(event?.partnerId, "aff_1");
+});
+
+test("Whop normalizer reads the current nested money objects and variant_id", () => {
+  const event = normalizeWhopSalesEvent("msg_nested_money", {
+    account_id: "biz_example123",
+    api_version: "v1",
+    type: "payment.succeeded",
+    timestamp: "2026-12-09T02:00:00.000Z",
+    data: {
+      id: "pay_nested",
+      currency: "invalid currency",
+      total: { amount: "49.99", currency: "usd", decimals: 2 },
+      amount_charged: { amount: "49.99", currency: "usd", decimals: 2 },
+      product: { id: "prod_nested" },
+      variant_id: "plan_variant"
+    }
+  });
+  assert.ok(event);
+  assert.equal(event.paymentId, "pay_nested");
+  assert.equal(event.productId, "prod_nested");
+  assert.equal(event.planId, "plan_variant");
+  assert.equal(event.amount, 49.99);
+  assert.equal(event.currency, "USD");
+});
+
+test("Whop normalizer falls back to nested amount_charged and rejects negative money values", () => {
+  const fallback = normalizeWhopSalesEvent("msg_amount_charged", {
+    type: "payment.failed",
+    data: { id: "pay_failed", amount_charged: { amount: "12.50", currency: "ngn" } }
+  });
+  assert.equal(fallback?.amount, 12.5);
+  assert.equal(fallback?.currency, "NGN");
+
+  const invalid = normalizeWhopSalesEvent("msg_negative", {
+    type: "payment.succeeded",
+    data: { id: "pay_negative", total: { amount: "-12.50", currency: "usd" } }
+  });
+  assert.equal(invalid?.amount, null);
+  assert.equal(invalid?.currency, "USD");
+});
+
+test("Whop ws_ secrets are verified only as the exact literal dashboard value", async () => {
+  const secret = "ws_dGVzdA==";
+  const body = JSON.stringify({ type: "payment.succeeded", data: { id: "pay_exact" } });
+  const exact = await signedRequest(body, secret);
+  const decodedSuffix = await signedRequest(body, secret, Math.floor(Date.now() / 1000), "test");
+  assert.equal(await verifyWhopWebhook(exact, body, secret), true);
+  assert.equal(await verifyWhopWebhook(decodedSuffix, body, secret), false);
 });

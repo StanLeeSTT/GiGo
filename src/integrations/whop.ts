@@ -40,11 +40,9 @@ function secretKeyCandidates(secret: string): Uint8Array[] {
     const decoded = decodeBase64(secret.slice(6));
     if (decoded?.length) candidates.push(decoded);
   } else if (secret.startsWith("ws_")) {
-    // Whop has used a distinct ws_ webhook-secret prefix. Accept its exact
-    // bytes and a base64 payload form without ever logging or exposing it.
+    // Whop's ws_ secret is the literal HMAC key. Do not accept a decoded
+    // suffix as an alternate key: only the exact dashboard value is valid.
     candidates.push(new TextEncoder().encode(secret));
-    const decoded = decodeBase64(secret.slice(3));
-    if (decoded?.length) candidates.push(decoded);
   }
   return candidates;
 }
@@ -84,13 +82,34 @@ function nestedId(value: unknown): string | null {
   const item = record(value);
   return scalarId(item.id);
 }
+const MONEY_FIELDS = ["total", "amount_charged", "amount", "final_amount", "price"] as const;
+
+function moneyField(data: Record<string, unknown>): Record<string, unknown> | null {
+  for (const key of MONEY_FIELDS) {
+    const candidate = data[key];
+    if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+      const money = candidate as Record<string, unknown>;
+      if (typeof money.amount === "number" || typeof money.amount === "string") return money;
+    }
+  }
+  return null;
+}
+
 function amountValue(data: Record<string, unknown>): number | null {
-  for (const key of ["amount", "final_amount", "total", "price"]) {
-    const value = data[key];
+  for (const key of MONEY_FIELDS) {
+    const candidate = data[key];
+    const value = candidate && typeof candidate === "object" && !Array.isArray(candidate)
+      ? (candidate as Record<string, unknown>).amount : candidate;
     const text = typeof value === "number" && Number.isFinite(value) ? String(value) : typeof value === "string" ? value : "";
     if (text.length <= 20 && /^(?:0|[1-9]\d{0,13})(?:\.\d{1,6})?$/.test(text)) return Number(text);
   }
   return null;
+}
+
+function currencyValue(data: Record<string, unknown>): string | null {
+  const valid = (value: unknown): string | null =>
+    typeof value === "string" && /^[A-Za-z]{3,12}$/.test(value) ? value.toUpperCase() : null;
+  return valid(data.currency) ?? valid(moneyField(data)?.currency);
 }
 
 export function normalizeWhopSalesEvent(eventId: string, payload: unknown): WhopSalesEvent | null {
@@ -102,7 +121,6 @@ export function normalizeWhopSalesEvent(eventId: string, payload: unknown): Whop
   const affiliate = record(data.affiliate);
   const occurredRaw = root.timestamp ?? data.created_at ?? data.updated_at;
   const occurredAt = typeof occurredRaw === "string" && Number.isFinite(Date.parse(occurredRaw)) ? new Date(occurredRaw).toISOString() : null;
-  const currencyRaw = data.currency;
   const statusRaw = data.status;
   const partnerId = scalarId(data.affiliate) ?? nestedId(data.affiliate) ?? scalarId(data.affiliate_id) ?? scalarId(data.partner_id);
   const safeMetadata: WhopSalesEvent["safeMetadata"] = {};
@@ -118,10 +136,10 @@ export function normalizeWhopSalesEvent(eventId: string, payload: unknown): Whop
     eventType: eventType as WhopSalesEvent["eventType"],
     paymentId: scalarId(data.payment_id) ?? scalarId(data.payment) ?? nestedId(data.payment) ?? (eventType.startsWith("payment.") ? scalarId(data.id) : null),
     productId: scalarId(data.product_id) ?? scalarId(data.product) ?? nestedId(data.product),
-    planId: scalarId(data.plan_id) ?? scalarId(data.plan) ?? nestedId(data.plan),
+    planId: scalarId(data.plan_id) ?? scalarId(data.plan) ?? nestedId(data.plan) ?? scalarId(data.variant_id),
     partnerId,
     amount: amountValue(data),
-    currency: typeof currencyRaw === "string" && /^[A-Za-z]{3,12}$/.test(currencyRaw) ? currencyRaw.toUpperCase() : null,
+    currency: currencyValue(data),
     paymentStatus: typeof statusRaw === "string" && statusRaw.length <= 40 ? statusRaw : null,
     occurredAt,
     safeMetadata
