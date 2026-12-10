@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { diagnoseWhopEventAccount, normalizeWhopSalesEvent, resolveWhopEventAccountId, verifyWhopWebhook } from "../src/integrations/whop.ts";
+import whopWorker from "../src/index.ts";
 import { projectWhopWebhookDetails } from "../src/integrations/whop-management.ts";
 
-async function signedRequest(body, secret, now = Math.floor(Date.now() / 1000), signingKey = secret) {
-  const id = "msg_test_123";
+async function signedRequest(body, secret, now = Math.floor(Date.now() / 1000), signingKey = secret, id = "msg_test_123") {
   const timestamp = String(now);
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(signingKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const message = new TextEncoder().encode(id + "." + timestamp + "." + body);
@@ -189,4 +189,121 @@ test("Whop webhook detail projection exposes configuration and health but never 
   assert.equal("webhook_secret" in projected, false);
   assert.equal(JSON.stringify(projected).includes("ws_do_not_return"), false);
   assert.equal(projectWhopWebhookDetails({ id: "biz_example123" }, "biz_example123"), null);
+});
+
+
+const ROUTE_WEBHOOK_SECRET = "ws_route_test_secret";
+const ROUTE_ACCOUNT_ID = "biz_example123";
+const ROUTE_OWNER_ID = "11111111-1111-4111-8111-111111111111";
+const ROUTE_ENV = {
+  WHOP_WEBHOOK_SECRET: ROUTE_WEBHOOK_SECRET,
+  WHOP_ACCOUNT_ID: ROUTE_ACCOUNT_ID,
+  WHOP_OWNER_USER_ID: ROUTE_OWNER_ID,
+  SUPABASE_URL: "https://gigo-test.supabase.co",
+  SUPABASE_SECRET_KEY: "sb_secret_test_only"
+};
+
+async function callWhopRoute(payload, options = {}) {
+  const body = JSON.stringify(payload);
+  const request = await signedRequest(
+    body,
+    ROUTE_WEBHOOK_SECRET,
+    Math.floor(Date.now() / 1000),
+    options.signingKey ?? ROUTE_WEBHOOK_SECRET,
+    options.eventId ?? "msg_route_test"
+  );
+  const writes = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    writes.push({ url: String(input), method: init.method ?? "GET", headers: init.headers ?? {}, body: init.body ?? null });
+    if (options.databaseFailure) return new Response(JSON.stringify({ message: "database unavailable" }), { status: 503 });
+    return new Response(null, { status: 201 });
+  };
+  try {
+    const response = await whopWorker.fetch(request, ROUTE_ENV);
+    const responseText = await response.text();
+    return { status: response.status, body: responseText ? JSON.parse(responseText) : null, writes };
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+test("Whop route acknowledges signed unsupported events before account binding", async () => {
+  const missing = await callWhopRoute({ type: "account.updated", data: { id: "acct_update_1" } });
+  const mismatched = await callWhopRoute({ type: "account.updated", account_id: "biz_another999", data: {} });
+  const future = await callWhopRoute({ type: "future.event", account_id: "biz_another999", data: {} });
+  assert.equal(missing.status, 204);
+  assert.equal(mismatched.status, 204);
+  assert.equal(future.status, 204);
+  assert.deepEqual(missing.writes, []);
+  assert.deepEqual(mismatched.writes, []);
+  assert.deepEqual(future.writes, []);
+});
+
+test("Whop route verifies signatures before acknowledging unsupported events", async () => {
+  const result = await callWhopRoute(
+    { type: "account.updated", data: {} },
+    { signingKey: "wrong-signing-key" }
+  );
+  assert.equal(result.status, 401);
+  assert.equal(result.body.error.code, "INVALID_WEBHOOK_SIGNATURE");
+  assert.deepEqual(result.writes, []);
+});
+
+test("Whop route keeps strict account binding for supported sales events", async () => {
+  const missing = await callWhopRoute({ type: "payment.succeeded", data: { id: "pay_missing" } });
+  const mismatch = await callWhopRoute({ type: "payment.succeeded", data: { id: "pay_wrong", account_id: "biz_another999" } });
+  const conflict = await callWhopRoute({ type: "payment.succeeded", account_id: ROUTE_ACCOUNT_ID, data: { id: "pay_conflict", account_id: "biz_another999" } });
+  assert.equal(missing.status, 403);
+  assert.equal(missing.body.error.code, "WHOP_ACCOUNT_ID_MISSING");
+  assert.equal(mismatch.status, 403);
+  assert.equal(mismatch.body.error.code, "WHOP_ACCOUNT_ID_MISMATCH");
+  assert.equal(conflict.status, 403);
+  assert.equal(conflict.body.error.code, "WHOP_ACCOUNT_ID_CONFLICT");
+  for (const result of [missing, mismatch, conflict]) assert.deepEqual(result.writes, []);
+  assert.equal(JSON.stringify([missing.body, mismatch.body, conflict.body]).includes(ROUTE_ACCOUNT_ID), false);
+  assert.equal(JSON.stringify([missing.body, mismatch.body, conflict.body]).includes("biz_another999"), false);
+});
+
+test("Whop route stores a matched sales event with idempotent upsert and allowlisted fields only", async () => {
+  const payload = {
+    type: "payment.succeeded",
+    account_id: ROUTE_ACCOUNT_ID,
+    timestamp: "2026-12-10T12:00:00.000Z",
+    data: {
+      id: "pay_route_1",
+      total: { amount: "25.00", currency: "usd" },
+      customer: { email: "private@example.com" },
+      metadata: { campaign_id: "campaign_safe", private_note: "never store" }
+    }
+  };
+  const first = await callWhopRoute(payload, { eventId: "msg_idempotent_1" });
+  const replay = await callWhopRoute(payload, { eventId: "msg_idempotent_1" });
+  assert.equal(first.status, 204);
+  assert.equal(replay.status, 204);
+  assert.equal(first.writes.length, 1);
+  assert.equal(replay.writes.length, 1);
+  for (const result of [first, replay]) {
+    assert.match(result.writes[0].url, /whop_payment_events\?on_conflict=user_id%2Cwhop_event_id/);
+    assert.equal(result.writes[0].method, "POST");
+    assert.match(result.writes[0].headers.prefer, /resolution=ignore-duplicates/);
+    const stored = JSON.parse(result.writes[0].body);
+    assert.equal(stored.whop_event_id, "msg_idempotent_1");
+    assert.equal(stored.event_type, "payment.succeeded");
+    assert.equal(stored.amount, 25);
+    assert.equal(stored.currency, "USD");
+    assert.deepEqual(stored.safe_metadata, { campaign_id: "campaign_safe" });
+    assert.equal(JSON.stringify(stored).includes("private@example.com"), false);
+    assert.equal(JSON.stringify(stored).includes("private_note"), false);
+  }
+});
+
+test("Whop route returns retryable 503 when the verified event cannot be persisted", async () => {
+  const result = await callWhopRoute(
+    { type: "payment.succeeded", account_id: ROUTE_ACCOUNT_ID, data: { id: "pay_db_failure", amount: 10, currency: "usd" } },
+    { databaseFailure: true }
+  );
+  assert.equal(result.status, 503);
+  assert.equal(result.body.error.code, "WHOP_EVENT_STORE_FAILED");
+  assert.equal(result.writes.length, 1);
 });
