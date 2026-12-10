@@ -61,7 +61,7 @@ if(autonomyStatus&&initializeAutonomy&&toggleAutonomyPause&&autonomyPolicies){
   toggleAutonomyPause.addEventListener("click",async()=>{
     if(!autonomyState)return;
     toggleAutonomyPause.disabled=true;
-    try{await api.request("/api/v1/autonomy/pause",{method:"POST",body:JSON.stringify({is_paused:!autonomyState.is_paused,reason:!autonomyState.is_paused?"Paused by owner from settings":null})});await loadAutonomy();}
+    try{const isPaused=!autonomyState.is_paused;const payload=isPaused?{is_paused:true,reason:"Paused by owner from settings"}:{is_paused:false};await api.request("/api/v1/autonomy/pause",{method:"POST",body:JSON.stringify(payload)});await loadAutonomy();}
     catch(error){autonomyStatus.textContent=error.message;}
     finally{toggleAutonomyPause.disabled=false;}
   });
