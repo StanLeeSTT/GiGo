@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeWhopSalesEvent, resolveWhopEventAccountId, verifyWhopWebhook } from "../src/integrations/whop.ts";
+import { diagnoseWhopEventAccount, normalizeWhopSalesEvent, resolveWhopEventAccountId, verifyWhopWebhook } from "../src/integrations/whop.ts";
 
 async function signedRequest(body, secret, now = Math.floor(Date.now() / 1000), signingKey = secret) {
   const id = "msg_test_123";
@@ -127,4 +127,34 @@ test("Whop account resolver rejects missing, wrong-shape, and conflicting accoun
   assert.equal(resolveWhopEventAccountId({ account_id: expected, data: { account_id: "biz_other999" } }), null);
   assert.equal(resolveWhopEventAccountId({ account_id: expected, company_id: "biz_other999" }), null);
   assert.equal(resolveWhopEventAccountId({ company_id: expected, data: { company: { id: "biz_other999" } } }), null);
+});
+
+
+test("Whop account diagnostics distinguish missing, conflicting, mismatched and matching IDs without returning values", () => {
+  const expected = "biz_example123";
+  const missing = diagnoseWhopEventAccount({ type: "payment.succeeded", data: { id: "pay_1" } }, expected);
+  assert.equal(missing.reason, "missing_or_invalid");
+  assert.deepEqual(missing.accountFieldsPresent, []);
+  assert.equal(missing.validAccountIdCount, 0);
+  assert.equal(missing.matchesConfiguredAccount, false);
+  const invalid = diagnoseWhopEventAccount({ account_id: "", data: { account_id: 42 } }, expected);
+  assert.equal(invalid.reason, "missing_or_invalid");
+  assert.deepEqual(invalid.accountFieldsPresent, ["account_id", "data.account_id"]);
+  const conflict = diagnoseWhopEventAccount({ account_id: expected, data: { account_id: "biz_other999" } }, expected);
+  assert.equal(conflict.reason, "conflicting");
+  assert.equal(conflict.validAccountIdCount, 2);
+  assert.equal(conflict.conflictingAccountIds, true);
+  assert.equal(conflict.matchesConfiguredAccount, false);
+  const mismatch = diagnoseWhopEventAccount({ data: { account_id: "biz_other999" } }, expected);
+  assert.equal(mismatch.reason, "mismatch");
+  assert.equal(mismatch.validAccountIdCount, 1);
+  const match = diagnoseWhopEventAccount({ account_id: expected, data: { account_id: expected } }, expected);
+  assert.equal(match.reason, "matched");
+  assert.equal(match.matchesConfiguredAccount, true);
+  assert.equal(match.validAccountIdCount, 2);
+  for (const result of [missing, invalid, conflict, mismatch, match]) {
+    const publicSafe = { reason: result.reason, account_fields_present: result.accountFieldsPresent, valid_account_id_count: result.validAccountIdCount, conflicting_account_ids: result.conflictingAccountIds, matches_configured_account: result.matchesConfiguredAccount };
+    assert.equal(JSON.stringify(publicSafe).includes(expected), false);
+    assert.equal(JSON.stringify(publicSafe).includes("biz_other999"), false);
+  }
 });
