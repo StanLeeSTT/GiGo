@@ -2900,3 +2900,16 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - This is a diagnostic enhancement, **not yet a proven fix for the 403 account mismatch**. It does not alter account binding, signature verification, Whop settings, Cloudflare variables/secrets, Supabase data/schema or financial actions.
 - No PR checks have yet been run on the new branch; no merge or Cloudflare deployment has occurred. No new Cloudflare setting is currently justified. Keep all four existing Whop Worker settings unchanged.
 - Next: run full npm tests, TypeScript typecheck, Worker dry-run build, SQL bundle parity and browser JS syntax; inspect exact-head CI. After merge and separately authorized Production deployment, inspect webhook `hook_AkAtSmtFZnoxn` in GiGo Analytics. Compare actual webhook resource, API version/date, child-resource flag and health fields against the signed test response before deciding whether account-validation behavior needs a documented change.
+
+---
+
+# Merge confirmation — 2026-12-10 (Whop webhook registration inspection)
+
+- PR #37 `fix(whop): inspect registered webhook configuration` was squash-merged to `main`.
+- Merge commit: `514046aeed49367a48d2b3ee77f2c9b0802294c7`; exact PR head: `465b1db9eb41cbfade0cecb86b679d2d0447dd20`.
+- Both exact-head required CI workflows passed: GiGo checks run `48594853590` and TypeScript typecheck run `48594853604`. The successful checks included `npm test`, TypeScript typecheck, Worker dry-run build, SQL bundle parity, browser JavaScript syntax, collection-engine tests and the high-severity dependency audit gate.
+- New Analytics action and owner-authenticated read-only route retrieve individual Whop webhook details. Explicit allowlist includes resource binding, enabled state, events, webhook payload API version/date, child-resource flag, testable events and delivery-health fields. The signing secret and arbitrary provider response fields are never returned.
+- The detail lookup pins its own API request header to `2026-12-08-3`; this is separate from the webhook's payload API version/date shown by Whop (owner previously reported `2026-12-04-2`). Null child-resource metadata is displayed as unknown, not false.
+- The account mismatch remains unresolved by design: this PR does not change strict account binding or signature verification. It is a diagnostic increment, not proof the 403 is fixed.
+- No Cloudflare variables/secrets, Whop webhook settings, Supabase schema/data, payment/refund/payout/transfer, webhook replay or financial operation changed. No Production Cloudflare deployment or live Whop delivery test has been verified in this task. Main push CI status was not returned at checkpoint.
+- Next: verify the Production Worker has deployed merge `514046ae...`; then in GiGo Analytics select **Inspect registration details** for webhook `hook_AkAtSmtFZnoxn`. Compare the returned resource, payload version/date, child-resource flag and failure counters with the test response. Only after that evidence should account-validation semantics or credentials be changed.
