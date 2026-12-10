@@ -1918,6 +1918,8 @@ export default {
       try { payload = JSON.parse(rawBody); } catch { return json({ error: { code: "INVALID_WEBHOOK_BODY", message: "Webhook payload must be valid JSON." } }, 400, headers); }
       const eventId = request.headers.get("webhook-id") ?? "";
       if (!payload || typeof payload !== "object" || Array.isArray(payload)) return json({ error: { code: "INVALID_WEBHOOK_BODY", message: "Whop event envelope is invalid." } }, 400, headers);
+      const event = normalizeWhopSalesEvent(eventId, payload);
+      if (!event) return new Response(null, { status: 204, headers });
       const accountDiagnostic = diagnoseWhopEventAccount(payload, expectedAccountId);
       if (!accountDiagnostic.matchesConfiguredAccount) {
         const code = accountDiagnostic.reason === "missing_or_invalid" ? "WHOP_ACCOUNT_ID_MISSING" : accountDiagnostic.reason === "conflicting" ? "WHOP_ACCOUNT_ID_CONFLICT" : "WHOP_ACCOUNT_ID_MISMATCH";
@@ -1935,8 +1937,6 @@ export default {
           }
         }, 403, headers);
       }
-      const event = normalizeWhopSalesEvent(eventId, payload);
-      if (!event) return new Response(null, { status: 204, headers });
       try {
         await serviceRest(env,
           "/rest/v1/whop_payment_events?on_conflict=user_id%2Cwhop_event_id",
