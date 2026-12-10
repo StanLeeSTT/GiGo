@@ -10,7 +10,7 @@ import { listRegisteredCollectionAdapters } from "./collection/adapters";
 import { buildSafeHttpProviderRegistration, buildExternalCollectionProviderRegistration, isCollectionProviderRegistrationRequest } from "./collection/onboarding";
 import { buildResearchDocumentIngestionPlan } from "./research/ingest";
 import { creativeImageObjectKey, decodeGeneratedJpeg, FREE_IMAGE_MODEL, FREE_IMAGE_STEPS, IMAGE_GENERATION_DAILY_BUDGET_NEURONS, IMAGE_GENERATION_RESERVATION_NEURONS, parseCreativeGenerationInput } from "./creative/generation";
-import { normalizeWhopSalesEvent, resolveWhopEventAccountId, verifyWhopWebhook } from "./integrations/whop";
+import { diagnoseWhopEventAccount, normalizeWhopSalesEvent, verifyWhopWebhook } from "./integrations/whop";
 import { handleWhopManagementRequest } from "./integrations/whop-management";
 import { dispatchCollectionBatch } from "./collection/dispatch";
 import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
@@ -1918,8 +1918,23 @@ export default {
       try { payload = JSON.parse(rawBody); } catch { return json({ error: { code: "INVALID_WEBHOOK_BODY", message: "Webhook payload must be valid JSON." } }, 400, headers); }
       const eventId = request.headers.get("webhook-id") ?? "";
       if (!payload || typeof payload !== "object" || Array.isArray(payload)) return json({ error: { code: "INVALID_WEBHOOK_BODY", message: "Whop event envelope is invalid." } }, 400, headers);
-      const eventAccountId = resolveWhopEventAccountId(payload);
-      if (!eventAccountId || eventAccountId !== expectedAccountId) return json({ error: { code: "WHOP_ACCOUNT_MISMATCH", message: "This event does not belong to the configured Whop account." } }, 403, headers);
+      const accountDiagnostic = diagnoseWhopEventAccount(payload, expectedAccountId);
+      if (!accountDiagnostic.matchesConfiguredAccount) {
+        const code = accountDiagnostic.reason === "missing_or_invalid" ? "WHOP_ACCOUNT_ID_MISSING" : accountDiagnostic.reason === "conflicting" ? "WHOP_ACCOUNT_ID_CONFLICT" : "WHOP_ACCOUNT_ID_MISMATCH";
+        return json({
+          error: {
+            code,
+            message: "The signed event could not be bound to the configured Whop account.",
+            account_diagnostics: {
+              reason: accountDiagnostic.reason,
+              account_fields_present: accountDiagnostic.accountFieldsPresent,
+              valid_account_id_count: accountDiagnostic.validAccountIdCount,
+              conflicting_account_ids: accountDiagnostic.conflictingAccountIds,
+              matches_configured_account: accountDiagnostic.matchesConfiguredAccount
+            }
+          }
+        }, 403, headers);
+      }
       const event = normalizeWhopSalesEvent(eventId, payload);
       if (!event) return new Response(null, { status: 204, headers });
       try {
