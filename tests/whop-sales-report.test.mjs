@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
 const adapter = readFileSync(new URL("../src/integrations/whop.ts", import.meta.url), "utf8");
+const whopManagement = readFileSync(new URL("../src/integrations/whop-management.ts", import.meta.url), "utf8");
+const analytics = readFileSync(new URL("../public/analytics.js", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/0047_whop_readonly_sales_ledger.sql", import.meta.url), "utf8");
 const docs = readFileSync(new URL("../docs/WHOP_APIFY_INTEGRATION.md", import.meta.url), "utf8");
 
@@ -45,4 +47,16 @@ test("Whop sales report is restricted to the configured owner and does not claim
   assert.match(route, /limited_to_latest: 500/);
   assert.match(docs, /monthly quota policy/);
   assert.match(docs, /registered by the trusted GitHub Actions batch worker/);
+});
+
+
+test("Whop webhook registration inspection is read-only and returns only an explicit safe projection", () => {
+  assert.match(whopManagement, /projectWhopWebhookDetails/);
+  assert.match(whopManagement, /webhooks\/\$\{encodeURIComponent\(segments\[1\]\)\}/);
+  assert.match(whopManagement, /2026-12-08-3/);
+  assert.match(whopManagement, /child_resource_events/);
+  assert.match(whopManagement, /testable_events/);
+  assert.match(whopManagement, /webhook_secret/);
+  assert.match(analytics, /data-whop-details/);
+  assert.match(analytics, /loadWhopWebhookDetails/);
 });
