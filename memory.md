@@ -2944,3 +2944,10 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Extracted the handler into `src/integrations/whop-webhook.ts` specifically for direct route-level testing; updated `tests/whop-sales-report.test.mjs` to inspect the extracted handler and verify its actual order. This is a test assertion correction, not a runtime behavior change.
 - Corrected PR head: `7ee1ff204dae3497fbcc20e7eb81a3f8804d9926`. Both required PR workflows must complete successfully on this exact head; earlier CI is not sufficient.
 - No merge/deployment, secrets, Whop registration, Supabase changes, or external financial actions performed.
+
+
+## PR #39 exact-head test assertion refinement — 2026-12-10
+
+- The second CI attempt exposed a second source-inspection assertion issue: the ordering check matched imported symbol names before their actual call sites. Runtime handler code and TypeScript build passed; the failing assertion was in the source-inspection test only.
+- Updated the assertion to compare the actual call-site strings (`if (!await verifyWhopWebhook`, `const event = normalizeWhopSalesEvent`, and `const accountDiagnostic = diagnoseWhopEventAccount`).
+- Current corrected branch head: `cb99e8d84fbedcbfdca96630e40a703d416c97f2`. CI must be rechecked on this exact head; earlier failed runs are not the final verification.
