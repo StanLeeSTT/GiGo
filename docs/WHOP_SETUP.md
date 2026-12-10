@@ -151,3 +151,15 @@ GiGo verifies the exact raw request body against Whop's Standard Webhooks header
 The receiver resolves the account identifier from the envelope-level `account_id` or legacy `company_id`, and also supports `data.account_id`, `data.company_id`, and the legacy nested `data.company.id` location. If multiple non-empty account identifiers are present, they must all match; missing or conflicting identifiers are rejected (fail closed). This prevents a payload field from overriding a different account identity. Current v1 payment payloads can express money as nested objects such as `data.total.amount` and `data.amount_charged.amount`, with currency inside the same object. GiGo normalizes those fields while storing only the allow-listed event facts; it does not store customer contact details or infer net proceeds.
 
 Subscribe the production webhook to the required reporting events: `payment.succeeded`, `payment.failed`, `refund.created`, and `dispute.created`. A successful API connection check does not prove that a Whop webhook is registered or that delivery works. Use Whop's webhook delivery/test facility where the selected event is testable, then confirm the endpoint returns 2xx and the owner-only Analytics ledger records the event. Do not create a real charge solely to test delivery. Unknown event types are acknowledged without being added to the sales ledger.
+
+## Webhook account-mismatch diagnostics
+
+When a signed Whop request fails account binding, GiGo still rejects it with HTTP 403. The response now differentiates:
+
+- `WHOP_ACCOUNT_ID_MISSING`: no usable account identifier was present in the supported envelope fields.
+- `WHOP_ACCOUNT_ID_CONFLICT`: two or more supported fields supplied different account identifiers.
+- `WHOP_ACCOUNT_ID_MISMATCH`: one consistent identifier was supplied, but it did not match the configured `WHOP_ACCOUNT_ID`.
+
+The response includes only safe diagnostic metadata: the field paths present, the count of valid identifiers, whether those identifiers conflicted, and whether the configured account matched. It never returns the actual configured or candidate account IDs, customer information, payment details, or secrets. Signature verification and strict account matching remain mandatory; diagnostics do not create a bypass or accept an unbound event.
+
+After deploying a build containing this diagnostic change, send one Whop test event and inspect the returned `error.account_diagnostics` object. Use its `reason` and `account_fields_present` values to determine which payload field Whop supplied. Do not change the Cloudflare business ID or weaken account binding based on a generic mismatch alone.

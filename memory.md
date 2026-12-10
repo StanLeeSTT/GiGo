@@ -1,3 +1,21 @@
+
+## CI correction — 2026-12-10
+
+- First PR #36 CI attempt: typecheck, Worker build, SQL bundle parity, browser JavaScript syntax and the new account-diagnostics tests passed. The full test suite had 311/312 passing because `tests/whop-sales-report.test.mjs` still asserted the superseded `WHOP_ACCOUNT_MISMATCH` code and resolver call.
+- Updated that source-inspection test to require the new missing/conflict/mismatch codes and redacted diagnostics object. Re-run both exact-head workflows; do not merge unless both pass.
+
+---
+# Whop webhook account-binding diagnostics — 2026-12-10
+
+- Current main baseline: `0d9cb79cf5f62193ce47ef58b9d87fef8607d59a` (PR #34 merge plus latest handoff-only commits); project memory, handoff, blueprint, README and Whop setup guide reviewed before this change.
+- Investigating Whop's signed test webhook returning HTTP 403 despite the management API confirming the configured business account. The previous resolver rejected missing, conflicting or mismatched identifiers with one generic code, so the test response could not identify which case occurred.
+- Working branch `fix/whop-account-mismatch-safe-diagnostics-v2`. The change classifies `missing_or_invalid`, `conflicting`, `mismatch`, or `matched`; public response exposes only field paths, valid identifier count, conflict boolean and configured-account match boolean. It never returns candidate IDs, configured IDs, customer/payment data or secrets.
+- Signature verification and strict account binding remain unchanged: missing/invalid, conflicting and nonmatching identity remain HTTP 403. No fail-open fallback.
+- Added unit coverage for missing, malformed, conflicting, wrong-account and matching identifiers, including assertions that public-safe diagnostics contain no account ID values.
+- No Cloudflare variables/secrets, Whop registrations/settings, Supabase schema/data, payments/refunds/payouts/transfers, or production deployment changed. No live webhook replay/test was run by this code change.
+- Next: run full tests, typecheck, build, SQL bundle parity and browser syntax checks; inspect exact diff and CI on the final PR head. Merge/deploy only with explicit authorization. After deployment, send one Whop test event and share its redacted JSON response to isolate the precise rejection reason.
+
+---
 # Merge confirmation — 2026-12-10
 
 - PR #34 `feat(analytics): expose Whop webhook delivery diagnostics` was squash-merged after the corrected exact-head CI checks passed.
