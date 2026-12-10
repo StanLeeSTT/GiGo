@@ -1259,3 +1259,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - The second CI attempt exposed a second source-inspection assertion issue: the ordering check matched imported symbol names before their actual call sites. Runtime handler code and TypeScript build passed; the failing assertion was in the source-inspection test only.
 - Updated the assertion to compare the actual call-site strings (`if (!await verifyWhopWebhook`, `const event = normalizeWhopSalesEvent`, and `const accountDiagnostic = diagnoseWhopEventAccount`).
 - Current corrected branch head: `cb99e8d84fbedcbfdca96630e40a703d416c97f2`. CI must be rechecked on this exact head; earlier failed runs are not the final verification.
+
+
+## PR #39 verification checkpoint — 2026-12-10
+
+- At PR head `17745064fd1ed8fe4fa9289611b791d283911e59`, both required GitHub Actions workflows passed: GiGo checks run `48631307591` and TypeScript typecheck run `48631307706`.
+- Exact-head verification: `npm test` passed 319/319 (0 failures); `npm run typecheck`, `npm run build`, `npm run db:bundle:check`, browser JavaScript syntax checks, collection-engine tests and the high-severity dependency audit gate all passed.
+- PR #39 remained open and mergeable; `main` remained at `c8ddc95d022da5a2d9b1e077d650c51e5c8c8407`. No merge or production deployment was performed. Re-check CI if any later commit is added to this PR.
+- Next: obtain explicit owner approval before merging; production deployment is a separate action and also requires explicit authorization. After authorized deployment, verify the `account.updated` test returns 204 and separately obtain genuine sandbox payment evidence before calling payment ingestion end-to-end verified.
