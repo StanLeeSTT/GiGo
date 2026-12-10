@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
+const webhookRoute = readFileSync(new URL("../src/integrations/whop-webhook.ts", import.meta.url), "utf8");
 const adapter = readFileSync(new URL("../src/integrations/whop.ts", import.meta.url), "utf8");
 const whopManagement = readFileSync(new URL("../src/integrations/whop-management.ts", import.meta.url), "utf8");
 const analytics = readFileSync(new URL("../public/analytics.js", import.meta.url), "utf8");
@@ -14,8 +15,9 @@ test("Whop webhook is signature-verified, idempotent and stores only allow-liste
   const end = source.indexOf('if (url.pathname === "/api/v1/collection/providers/register")', start);
   const route = source.slice(start, end);
   assert.ok(start >= 0 && end > start);
+  assert.ok(route.includes("handleWhopWebhookRoute"));
   for (const required of ["WHOP_WEBHOOK_SECRET", "WHOP_OWNER_USER_ID", "WHOP_ACCOUNT_ID", "WHOP_ACCOUNT_ID_MISSING", "WHOP_ACCOUNT_ID_CONFLICT", "WHOP_ACCOUNT_ID_MISMATCH", "diagnoseWhopEventAccount", "verifyWhopWebhook", "normalizeWhopSalesEvent", "whop_payment_events", "resolution=ignore-duplicates"]) {
-    assert.ok(route.includes(required), required);
+    assert.ok(webhookRoute.includes(required), required);
   }
   assert.match(adapter, /envelope\.account_id/);
   assert.match(adapter, /envelope\.company_id/);
@@ -26,8 +28,8 @@ test("Whop webhook is signature-verified, idempotent and stores only allow-liste
   assert.match(adapter, /webhook-signature/);
   assert.match(adapter, /Math\.abs\(nowMs \/ 1000 - timestamp\) > 300/);
   assert.match(adapter, /SUPPORTED_EVENTS/);
-  assert.ok(route.indexOf("verifyWhopWebhook") < route.indexOf("normalizeWhopSalesEvent"), "signature verification must precede event classification");
-  assert.ok(route.indexOf("normalizeWhopSalesEvent") < route.indexOf("diagnoseWhopEventAccount"), "unsupported signed events must be acknowledged before account binding");
+  assert.ok(webhookRoute.indexOf("verifyWhopWebhook") < webhookRoute.indexOf("normalizeWhopSalesEvent"), "signature verification must precede event classification");
+  assert.ok(webhookRoute.indexOf("normalizeWhopSalesEvent") < webhookRoute.indexOf("diagnoseWhopEventAccount"), "unsupported signed events must be acknowledged before account binding");
   assert.doesNotMatch(route + adapter, /payout:transfer_funds|payout:withdraw_funds|withdraw_funds|transfer_funds/);
 });
 
