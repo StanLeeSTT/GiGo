@@ -75,23 +75,49 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /**
+ * Collect current and legacy Whop account identifiers without exposing their values.
+ * Field paths are safe to report; raw IDs must never be returned by the public webhook.
+ */
+function inspectWhopAccountIdentifiers(payload: unknown): { fieldsPresent: string[]; candidates: string[]; conflicting: boolean } {
+  const envelope = record(payload);
+  const data = record(envelope.data);
+  const company = record(data.company);
+  const fields = [
+    ["account_id", envelope.account_id],
+    ["company_id", envelope.company_id],
+    ["data.account_id", data.account_id],
+    ["data.company_id", data.company_id],
+    ["data.company.id", company.id]
+  ] as const;
+  const fieldsPresent = fields.filter(([, value]) => value !== undefined && value !== null).map(([path]) => path);
+  const candidates = fields.map(([, value]) => value).filter((value): value is string => typeof value === "string" && value.length > 0 && value.length <= 200);
+  return { fieldsPresent, candidates, conflicting: new Set(candidates).size > 1 };
+}
+
+/**
  * Resolve the Whop business account from current and legacy webhook envelopes.
  * All supplied identifiers must agree; missing or conflicting identity fails closed.
  */
 export function resolveWhopEventAccountId(payload: unknown): string | null {
-  const envelope = record(payload);
-  const data = record(envelope.data);
-  const company = record(data.company);
-  const candidates = [
-    envelope.account_id,
-    envelope.company_id,
-    data.account_id,
-    data.company_id,
-    company.id
-  ].filter((value): value is string => typeof value === "string" && value.length > 0 && value.length <= 200);
-  if (candidates.length === 0) return null;
-  const unique = new Set(candidates);
-  return unique.size === 1 ? candidates[0] : null;
+  const inspected = inspectWhopAccountIdentifiers(payload);
+  if (inspected.candidates.length === 0 || inspected.conflicting) return null;
+  return inspected.candidates[0];
+}
+
+/** Produce redacted diagnostics; never return candidate or configured account IDs. */
+export function diagnoseWhopEventAccount(payload: unknown, expectedAccountId: string): {
+  reason: "matched" | "missing_or_invalid" | "conflicting" | "mismatch";
+  accountFieldsPresent: string[];
+  validAccountIdCount: number;
+  conflictingAccountIds: boolean;
+  matchesConfiguredAccount: boolean;
+  resolvedAccountId: string | null;
+} {
+  const inspected = inspectWhopAccountIdentifiers(payload);
+  const unique = new Set(inspected.candidates);
+  const resolvedAccountId = unique.size === 1 ? inspected.candidates[0] : null;
+  const reason = inspected.candidates.length === 0 ? "missing_or_invalid" : inspected.conflicting ? "conflicting" : resolvedAccountId !== expectedAccountId ? "mismatch" : "matched";
+  return { reason, accountFieldsPresent: inspected.fieldsPresent, validAccountIdCount: inspected.candidates.length, conflictingAccountIds: inspected.conflicting, matchesConfiguredAccount: reason === "matched", resolvedAccountId };
 }
 
 function scalarId(value: unknown): string | null {
