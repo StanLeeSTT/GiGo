@@ -1,3 +1,10 @@
+
+## CI correction — 2026-12-10
+
+- First PR #36 CI attempt: typecheck, Worker build, SQL bundle parity, browser JavaScript syntax and the new account-diagnostics tests passed. The full test suite had 311/312 passing because `tests/whop-sales-report.test.mjs` still asserted the superseded `WHOP_ACCOUNT_MISMATCH` code and resolver call.
+- Updated that source-inspection test to require the new missing/conflict/mismatch codes and redacted diagnostics object. Re-run both exact-head workflows; do not merge unless both pass.
+
+---
 # Whop webhook account-binding diagnostics — 2026-12-10
 
 - Current main baseline: `0d9cb79cf5f62193ce47ef58b9d87fef8607d59a` (PR #34 merge plus latest handoff-only commits); project memory, handoff, blueprint, README and Whop setup guide reviewed before this change.
