@@ -2959,3 +2959,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Exact-head verification: `npm test` passed 319/319 (0 failures); `npm run typecheck`, `npm run build`, `npm run db:bundle:check`, browser JavaScript syntax checks, collection-engine tests and the high-severity dependency audit gate all passed.
 - PR #39 remained open and mergeable; `main` remained at `c8ddc95d022da5a2d9b1e077d650c51e5c8c8407`. No merge or production deployment was performed. Re-check CI if any later commit is added to this PR.
 - Next: obtain explicit owner approval before merging; production deployment is a separate action and also requires explicit authorization. After authorized deployment, verify the `account.updated` test returns 204 and separately obtain genuine sandbox payment evidence before calling payment ingestion end-to-end verified.
+
+
+## PR #39 merged — 2026-12-10
+
+- Owner authorized merge. PR #39 (`fix(whop): acknowledge unsupported signed webhook events`) was squash-merged successfully into `main`.
+- Merge commit: `e9afc432af37d0102d8d78f51f4c262eb555f0d5`. PR head before merge: `5d99c6d0c35b2fde6ee40ae2aa852e33c77b517d`.
+- Exact PR-head CI had passed both workflows: GiGo checks and TypeScript typecheck; 319/319 tests passed, with build, SQL bundle parity and syntax/security gates passing.
+- Production deployment has NOT been performed. This merge authorization did not authorize deployment. Cloudflare Worker production remains to be deployed only after separate explicit owner approval.
+- Next production validation after deployment: signed `account.updated` should return 204 without a ledger write; supported payment events retain strict account binding. Do not regard the `payment.succeeded` test-button mismatch as solved. Genuine sandbox payment evidence is still required to verify end-to-end payment ingestion.
+- No secrets, webhook registration, Supabase schema/data, or financial operations were changed by the merge.
