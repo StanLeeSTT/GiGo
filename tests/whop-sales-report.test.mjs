@@ -28,8 +28,11 @@ test("Whop webhook is signature-verified, idempotent and stores only allow-liste
   assert.match(adapter, /webhook-signature/);
   assert.match(adapter, /Math\.abs\(nowMs \/ 1000 - timestamp\) > 300/);
   assert.match(adapter, /SUPPORTED_EVENTS/);
-  assert.ok(webhookRoute.indexOf("verifyWhopWebhook") < webhookRoute.indexOf("normalizeWhopSalesEvent"), "signature verification must precede event classification");
-  assert.ok(webhookRoute.indexOf("normalizeWhopSalesEvent") < webhookRoute.indexOf("diagnoseWhopEventAccount"), "unsupported signed events must be acknowledged before account binding");
+  const signatureCheck = webhookRoute.indexOf("if (!await verifyWhopWebhook");
+  const eventClassification = webhookRoute.indexOf("const event = normalizeWhopSalesEvent");
+  const accountBinding = webhookRoute.indexOf("const accountDiagnostic = diagnoseWhopEventAccount");
+  assert.ok(signatureCheck >= 0 && signatureCheck < eventClassification, "signature verification must precede event classification");
+  assert.ok(eventClassification >= 0 && eventClassification < accountBinding, "unsupported signed events must be acknowledged before account binding");
   assert.doesNotMatch(route + adapter, /payout:transfer_funds|payout:withdraw_funds|withdraw_funds|transfer_funds/);
 });
 
