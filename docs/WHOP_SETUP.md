@@ -55,6 +55,16 @@ The owner-authenticated read-only routes below use the server-side Account API k
 
 The individual-registration diagnostic uses Whop's read-only webhook-detail endpoint and an API response version that includes the current delivery-health and child-resource metadata. It projects an explicit allowlist; the signing secret and full provider response are never returned. A null or absent `child_resource_events` value means Whop did not return that setting, not that it is disabled. The displayed `api_version_date` is the webhook's pinned **event payload version**, not the API version used for the detail lookup. The delivery diagnostic intentionally omits full request/response bodies, customer information, and secrets. Whop retains delivery attempts for 30 days; its delivery-list endpoint may return a partial or empty page under its bounded read budget. Use these data to distinguish registration configuration, missing delivery attempts, and a delivery rejected by GiGo. All diagnostics are read-only and do not replay events or change webhook configuration.
 
+## Webhook event handling and account binding
+
+The receiver verifies the Standard Webhooks signature and parses the JSON envelope before classifying the event. GiGo stores only four allow-listed sales events: `payment.succeeded`, `payment.failed`, `refund.created`, and `dispute.created`.
+
+A validly signed event outside that allow-list (including `account.updated`) is acknowledged with HTTP `204` and ignored. It is not account-bound, written to the sales ledger, or acted upon. Signature verification still happens first: an invalid signature receives `401`.
+
+For each supported sales event, GiGo still requires a valid account identifier and an exact match with the configured `WHOP_ACCOUNT_ID`. Missing, conflicting, or mismatched identifiers receive `403`; GiGo does not accept a payment from an unknown account. A database persistence failure receives retryable HTTP `503`. Successful writes use the unique owner/event key and `resolution=ignore-duplicates` so delivery retries do not create duplicate ledger rows.
+
+A Whop dashboard test-button response showing a payment account mismatch is not, by itself, proof that a genuine payment event has the same payload shape or identity. Do not label the test fixture synthetic unless its payload or a provider-confirmed sandbox delivery establishes that. Use a signed, docs-shaped route test and then a genuine Whop sandbox event (where available) to verify end-to-end payment binding. Never weaken account binding, expose candidate IDs in public diagnostics, or create a real charge just to test the webhook.
+
 ## 3. Owner-authenticated management routes
 
 All routes require the signed-in GiGo owner session. The Account API key is used only server-side. The current merged implementation supports the read routes below plus a deliberately limited set of approval-bound product and membership changes described later in this document.
