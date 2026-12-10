@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { diagnoseWhopEventAccount, normalizeWhopSalesEvent, resolveWhopEventAccountId, verifyWhopWebhook } from "../src/integrations/whop.ts";
-import whopWorker from "../src/index.ts";
+import { handleWhopWebhookRoute } from "../src/integrations/whop-webhook.ts";
 import { projectWhopWebhookDetails } from "../src/integrations/whop-management.ts";
 
 async function signedRequest(body, secret, now = Math.floor(Date.now() / 1000), signingKey = secret, id = "msg_test_123") {
@@ -213,19 +213,20 @@ async function callWhopRoute(payload, options = {}) {
     options.eventId ?? "msg_route_test"
   );
   const writes = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input, init = {}) => {
-    writes.push({ url: String(input), method: init.method ?? "GET", headers: init.headers ?? {}, body: init.body ?? null });
-    if (options.databaseFailure) return new Response(JSON.stringify({ message: "database unavailable" }), { status: 503 });
-    return new Response(null, { status: 201 });
+  const jsonResponse = (data, status = 200, responseHeaders = {}) => {
+    const headers = new Headers(responseHeaders);
+    headers.set("content-type", "application/json; charset=utf-8");
+    headers.set("cache-control", "no-store");
+    headers.set("x-content-type-options", "nosniff");
+    return new Response(JSON.stringify(data), { status, headers });
   };
-  try {
-    const response = await whopWorker.fetch(request, ROUTE_ENV);
-    const responseText = await response.text();
-    return { status: response.status, body: responseText ? JSON.parse(responseText) : null, writes };
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  const persist = async (path, method, storedBody, prefer) => {
+    writes.push({ url: path, method, headers: { prefer }, body: JSON.stringify(storedBody) });
+    if (options.databaseFailure) throw new Error("database unavailable");
+  };
+  const response = await handleWhopWebhookRoute(request, ROUTE_ENV, new Headers(), persist, jsonResponse);
+  const responseText = await response.text();
+  return { status: response.status, body: responseText ? JSON.parse(responseText) : null, writes };
 }
 
 test("Whop route acknowledges signed unsupported events before account binding", async () => {
