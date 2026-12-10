@@ -1,3 +1,14 @@
+# Merge confirmation — 2026-12-10 (Whop account-binding diagnostics)
+
+- PR #36 `fix(whop): expose redacted account-binding diagnostics` was squash-merged to `main` at `ba4304e95b35ad0de1434e0751bbdc764a5488d9`.
+- Exact final PR head `b73732d8c81cf57e2f886bae828bd6e725a11ed0` passed both required workflows: GiGo checks run `48440020505` and TypeScript typecheck run `48440020506`. The checks include npm tests, typecheck, Worker dry-run build, SQL bundle parity, browser JavaScript syntax and collection-engine tests.
+- The first CI attempt found one stale source-inspection assertion expecting the previous generic `WHOP_ACCOUNT_MISMATCH` code. That test was updated to assert the three new explicit rejection codes and the final PR-head CI passed.
+- Webhook signature verification and strict account binding remain fail-closed. HTTP 403 now differentiates `WHOP_ACCOUNT_ID_MISSING`, `WHOP_ACCOUNT_ID_CONFLICT`, and `WHOP_ACCOUNT_ID_MISMATCH`; response metadata contains only supported field paths, valid ID count, conflict flag and match boolean. No candidate/configured account IDs, secrets, customer data or payment data are returned.
+- Main push workflow run `48440152147` also completed successfully after merge.
+- No Cloudflare Worker variables/secrets, Whop webhook registration/settings, Supabase schema/data, or financial actions changed. No production deployment or live Whop test delivery was performed by this change. Cloudflare Production deployment of merge `ba4304e...` is not independently verified in this session.
+- Next: verify Cloudflare Production source/version points to this merge, then send one Whop test event. Use the returned redacted `error.account_diagnostics.reason` and `account_fields_present` to isolate the remaining provider payload mismatch. Do not weaken signature or account-binding checks.
+
+---
 
 ## CI correction — 2026-12-10
 
