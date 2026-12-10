@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { diagnoseWhopEventAccount, normalizeWhopSalesEvent, resolveWhopEventAccountId, verifyWhopWebhook } from "../src/integrations/whop.ts";
+import { projectWhopWebhookDetails } from "../src/integrations/whop-management.ts";
 
 async function signedRequest(body, secret, now = Math.floor(Date.now() / 1000), signingKey = secret) {
   const id = "msg_test_123";
@@ -158,4 +159,34 @@ test("Whop account diagnostics distinguish missing, conflicting, mismatched and 
     assert.equal(JSON.stringify(publicSafe).includes(expected), false);
     assert.equal(JSON.stringify(publicSafe).includes("biz_other999"), false);
   }
+});
+
+
+test("Whop webhook detail projection exposes configuration and health but never secrets", () => {
+  const projected = projectWhopWebhookDetails({
+    id: "hook_AkAtSmtFZnoxn",
+    resource_id: "biz_example123",
+    url: "https://gigo.example/api/v1/webhooks/whop",
+    title: "GiGo production",
+    enabled: true,
+    events: ["payment.succeeded", "refund.created"],
+    api_version: "v1",
+    api_version_date: "2026-12-04-2",
+    child_resource_events: false,
+    testable_events: ["payment.succeeded"],
+    consecutive_failures: 2,
+    disabled_at: null,
+    disabled_reason: null,
+    failing_since: "2026-12-10T00:00:00.000Z",
+    last_failure_at: "2026-12-10T00:00:00.000Z",
+    webhook_secret: "ws_do_not_return"
+  }, "biz_example123");
+  assert.ok(projected);
+  assert.equal(projected.resource_matches_configured_account, true);
+  assert.equal(projected.child_resource_events, false);
+  assert.equal(projected.api_version_date, "2026-12-04-2");
+  assert.equal(projected.consecutive_failures, 2);
+  assert.equal("webhook_secret" in projected, false);
+  assert.equal(JSON.stringify(projected).includes("ws_do_not_return"), false);
+  assert.equal(projectWhopWebhookDetails({ id: "biz_example123" }, "biz_example123"), null);
 });
