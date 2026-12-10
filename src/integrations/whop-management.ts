@@ -53,11 +53,36 @@ function scrub(value: unknown): unknown {
   for (const [key, child] of Object.entries(value)) if (!blocked.has(key.toLowerCase())) clean[key] = scrub(child);
   return clean;
 }
-async function callWhop(apiKey: string, path: string, method: string, body?: Record<string, unknown>, key?: string): Promise<Response> {
+
+/** Project only non-secret webhook registration fields from Whop's detail response. */
+export function projectWhopWebhookDetails(payload: unknown, expectedAccountId: string): Record<string, unknown> | null {
+  const item = isRecord(payload) && isRecord(payload.data) ? payload.data : payload;
+  if (!isRecord(item) || typeof item.id !== "string" || !/^hook_[A-Za-z0-9_-]{6,120}$/.test(item.id)) return null;
+  const stringArray = (value: unknown) => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string" && entry.length <= 160) : [];
+  return {
+    id: item.id,
+    resource_id: typeof item.resource_id === "string" ? item.resource_id : null,
+    resource_matches_configured_account: item.resource_id === expectedAccountId,
+    url: typeof item.url === "string" ? item.url : null,
+    title: typeof item.title === "string" ? item.title : null,
+    enabled: typeof item.enabled === "boolean" ? item.enabled : null,
+    events: stringArray(item.events),
+    api_version: typeof item.api_version === "string" ? item.api_version : null,
+    api_version_date: typeof item.api_version_date === "string" ? item.api_version_date : null,
+    child_resource_events: typeof item.child_resource_events === "boolean" ? item.child_resource_events : null,
+    testable_events: stringArray(item.testable_events),
+    consecutive_failures: Number.isSafeInteger(item.consecutive_failures) ? item.consecutive_failures : null,
+    disabled_at: typeof item.disabled_at === "string" ? item.disabled_at : null,
+    disabled_reason: typeof item.disabled_reason === "string" ? item.disabled_reason : null,
+    failing_since: typeof item.failing_since === "string" ? item.failing_since : null,
+    last_failure_at: typeof item.last_failure_at === "string" ? item.last_failure_at : null
+  };
+}
+async function callWhop(apiKey: string, path: string, method: string, body?: Record<string, unknown>, key?: string, apiVersionDate = API_VERSION_DATE): Promise<Response> {
   const headers = new Headers({
     authorization: `Bearer ${apiKey}`,
     accept: "application/json",
-    "api-version-date": API_VERSION_DATE
+    "api-version-date": apiVersionDate
   });
   if (body) headers.set("content-type", "application/json");
   if (key) headers.set("idempotency-key", key);
@@ -272,7 +297,15 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
         const pageInfo = isRecord(body) && isRecord(body.page_info) ? body.page_info : null;
         return json({ data: { webhooks, page_info: pageInfo } });
       }
-      if (segments.length === 3 && segments[2] === "deliveries" && safeId(segments[1])) {
+      if (segments.length === 2 && /^hook_[A-Za-z0-9_-]{6,120}$/.test(segments[1])) {
+        // The newer read version exposes webhook delivery-health and child-resource metadata.
+        const provider = await callWhop(apiKey, `webhooks/${encodeURIComponent(segments[1])}`, "GET", undefined, undefined, "2026-12-08-3");
+        if (!provider.ok) return respond(provider);
+        const details = projectWhopWebhookDetails(await provider.json(), accountId);
+        if (!details) return json({ error: { code: "WHOP_WEBHOOK_DETAILS_INVALID", message: "Whop returned an unexpected webhook detail response." } }, 502);
+        return json({ data: { webhook: details } });
+      }
+      if (segments.length === 3 && segments[2] === "deliveries" && /^hook_[A-Za-z0-9_-]{6,120}$/.test(segments[1])) {
         const query = new URLSearchParams({ first: "25", events: "payment.succeeded" });
         const provider = await callWhop(apiKey, `webhooks/${encodeURIComponent(segments[1])}/deliveries?${query.toString()}`, "GET");
         if (!provider.ok) return respond(provider);
@@ -300,7 +333,7 @@ export async function handleWhopManagementRequest(request: Request, env: WhopMan
         });
         return json({ data: { webhook_id: segments[1], deliveries, page_info: isRecord(body) && isRecord(body.page_info) ? body.page_info : null } });
       }
-      return json({ error: { code: "INVALID_WHOP_WEBHOOK_DIAGNOSTIC_ROUTE", message: "Use /webhooks or /webhooks/{id}/deliveries." } }, 404);
+      return json({ error: { code: "INVALID_WHOP_WEBHOOK_DIAGNOSTIC_ROUTE", message: "Use /webhooks, /webhooks/{id}, or /webhooks/{id}/deliveries." } }, 404);
     } catch {
       return json({ error: { code: "WHOP_WEBHOOK_DIAGNOSTICS_FAILED", message: "Could not retrieve Whop webhook diagnostics." } }, 502);
     }

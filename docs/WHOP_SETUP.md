@@ -50,9 +50,10 @@ The owner-authenticated read-only routes below use the server-side Account API k
 | GiGo route | Capability |
 |---|---|
 | `GET /api/v1/integrations/whop/manage/webhooks` | List configured account webhooks and compare each `resource_id` with `WHOP_ACCOUNT_ID` |
+| `GET /api/v1/integrations/whop/manage/webhooks/{webhook_id}` | Retrieve one webhook's API version/date, attached resource, enabled state, subscribed/testable events, child-resource setting and delivery-health fields |
 | `GET /api/v1/integrations/whop/manage/webhooks/{webhook_id}/deliveries` | Inspect recent `payment.succeeded` deliveries, response codes, payload key names, and account-ID candidates |
 
-The delivery diagnostic intentionally omits full request/response bodies, customer information, and secrets. Whop retains delivery attempts for 30 days; its delivery-list endpoint may return a partial or empty page under its bounded read budget. Use this data to distinguish a missing delivery from a delivery rejected by GiGo. These routes are read-only and do not replay events or change webhook configuration.
+The individual-registration diagnostic uses Whop's read-only webhook-detail endpoint and an API response version that includes the current delivery-health and child-resource metadata. It projects an explicit allowlist; the signing secret and full provider response are never returned. A null or absent `child_resource_events` value means Whop did not return that setting, not that it is disabled. The displayed `api_version_date` is the webhook's pinned **event payload version**, not the API version used for the detail lookup. The delivery diagnostic intentionally omits full request/response bodies, customer information, and secrets. Whop retains delivery attempts for 30 days; its delivery-list endpoint may return a partial or empty page under its bounded read budget. Use these data to distinguish registration configuration, missing delivery attempts, and a delivery rejected by GiGo. All diagnostics are read-only and do not replay events or change webhook configuration.
 
 ## 3. Owner-authenticated management routes
 
