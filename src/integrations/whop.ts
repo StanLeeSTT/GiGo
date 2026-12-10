@@ -111,13 +111,12 @@ export function diagnoseWhopEventAccount(payload: unknown, expectedAccountId: st
   validAccountIdCount: number;
   conflictingAccountIds: boolean;
   matchesConfiguredAccount: boolean;
-  resolvedAccountId: string | null;
 } {
   const inspected = inspectWhopAccountIdentifiers(payload);
   const unique = new Set(inspected.candidates);
   const resolvedAccountId = unique.size === 1 ? inspected.candidates[0] : null;
   const reason = inspected.candidates.length === 0 ? "missing_or_invalid" : inspected.conflicting ? "conflicting" : resolvedAccountId !== expectedAccountId ? "mismatch" : "matched";
-  return { reason, accountFieldsPresent: inspected.fieldsPresent, validAccountIdCount: inspected.candidates.length, conflictingAccountIds: inspected.conflicting, matchesConfiguredAccount: reason === "matched", resolvedAccountId };
+  return { reason, accountFieldsPresent: inspected.fieldsPresent, validAccountIdCount: inspected.candidates.length, conflictingAccountIds: inspected.conflicting, matchesConfiguredAccount: reason === "matched" };
 }
 
 function scalarId(value: unknown): string | null {
