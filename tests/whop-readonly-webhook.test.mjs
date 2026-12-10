@@ -153,6 +153,7 @@ test("Whop account diagnostics distinguish missing, conflicting, mismatched and 
   assert.equal(match.matchesConfiguredAccount, true);
   assert.equal(match.validAccountIdCount, 2);
   for (const result of [missing, invalid, conflict, mismatch, match]) {
+    assert.deepEqual(Object.keys(result).sort(), ["accountFieldsPresent", "conflictingAccountIds", "matchesConfiguredAccount", "reason", "validAccountIdCount"].sort());
     const publicSafe = { reason: result.reason, account_fields_present: result.accountFieldsPresent, valid_account_id_count: result.validAccountIdCount, conflicting_account_ids: result.conflictingAccountIds, matches_configured_account: result.matchesConfiguredAccount };
     assert.equal(JSON.stringify(publicSafe).includes(expected), false);
     assert.equal(JSON.stringify(publicSafe).includes("biz_other999"), false);
