@@ -1244,3 +1244,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Initial code changes are on the feature branch only; PR and exact-head CI pending at the time of this checkpoint. No merge or production deployment performed. No Cloudflare variables/secrets, Whop registration/settings, Supabase schema/data, customer records, or financial actions changed.
 - Product safeguards preserved: no refunds, payouts, withdrawals, transfers, balance mutations, or other financial operations enabled. The sales ledger remains server-only and idempotent.
 - Next: open PR against `main`; require both CI workflows to pass on the exact final PR head; inspect the complete diff. Merge/deploy remain separate release actions requiring explicit owner authorization. After authorized deployment, test `account.updated` (expect 204), then verify a genuine sandbox payment event is bound and persisted exactly once. Do not declare payment integration end-to-end verified from the dashboard test button alone.
+
+
+## PR #39 CI correction — 2026-12-10
+
+- PR #39 is open: https://github.com/StanLeeSTT/GiGo/pull/39. First exact-head CI attempt passed TypeScript typecheck, Worker dry-run build and SQL bundle parity, but the full test suite exposed one stale source-inspection test that still expected the webhook implementation inline in `src/index.ts`.
+- Extracted the handler into `src/integrations/whop-webhook.ts` specifically for direct route-level testing; updated `tests/whop-sales-report.test.mjs` to inspect the extracted handler and verify its actual order. This is a test assertion correction, not a runtime behavior change.
+- Corrected PR head: `7ee1ff204dae3497fbcc20e7eb81a3f8804d9926`. Both required PR workflows must complete successfully on this exact head; earlier CI is not sufficient.
+- No merge/deployment, secrets, Whop registration, Supabase changes, or external financial actions performed.
