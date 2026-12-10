@@ -1221,3 +1221,13 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - The account mismatch remains unresolved by design: this PR does not change strict account binding or signature verification. It is a diagnostic increment, not proof the 403 is fixed.
 - No Cloudflare variables/secrets, Whop webhook settings, Supabase schema/data, payment/refund/payout/transfer, webhook replay or financial operation changed. No Production Cloudflare deployment or live Whop delivery test has been verified in this task. Main push CI status was not returned at checkpoint.
 - Next: verify the Production Worker has deployed merge `514046ae...`; then in GiGo Analytics select **Inspect registration details** for webhook `hook_AkAtSmtFZnoxn`. Compare the returned resource, payload version/date, child-resource flag and failure counters with the test response. Only after that evidence should account-validation semantics or credentials be changed.
+
+
+# Autonomy resume request fix — 2026-12-10
+
+- Root cause: Settings sent `reason: null` when resuming autonomy. The Worker pause endpoint correctly accepts `reason` only when it is a string, so it rejected the request with `INVALID_PAUSE_REQUEST` despite a valid `is_paused: false` boolean.
+- Fixed `public/settings.js`: pause sends `{ is_paused: true, reason: "Paused by owner from settings" }`; resume sends `{ is_paused: false }` and omits the optional reason.
+- PR #38 `fix(settings): resume autonomy without null reason` merged to main as `f744bba233e72792963038f56be9199bf8bc1f19`; source head `71e1415b51d0cda0d017e6ff4a1d196b444d8b46`.
+- Exact-head CI passed: GiGo checks run `48617465569`; TypeScript typecheck run `48617465471`. Tests include npm test, typecheck, Worker dry-run build, SQL bundle parity, browser JS syntax, collection engine tests and dependency audit gate.
+- No autonomy state/policies were changed by the code fix. No Whop credentials, account IDs, webhook registration, signature/account validation, Supabase schema/data, or financial permissions were changed. The user still needs to initialize/review the approved read-only governance scopes and explicitly resume after the updated frontend is live.
+- Production deployment is not yet verified. Next: verify Cloudflare Production serves merge `f744bba...`; then have owner initialize if needed, enable only observe/analyse, disable draft/internal_execute, leave external execution blocked, and resume. Then expose owner-authenticated Whop read-only diagnostics to AI Assistant and inspect webhook registration/deliveries; do not alter account matching until a genuine account-bound event is compared with Whop's sample test payload.
