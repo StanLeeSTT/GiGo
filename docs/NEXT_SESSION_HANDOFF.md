@@ -1231,3 +1231,39 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Exact-head CI passed: GiGo checks run `48617465569`; TypeScript typecheck run `48617465471`. Tests include npm test, typecheck, Worker dry-run build, SQL bundle parity, browser JS syntax, collection engine tests and dependency audit gate.
 - No autonomy state/policies were changed by the code fix. No Whop credentials, account IDs, webhook registration, signature/account validation, Supabase schema/data, or financial permissions were changed. The user still needs to initialize/review the approved read-only governance scopes and explicitly resume after the updated frontend is live.
 - Production deployment is not yet verified. Next: verify Cloudflare Production serves merge `f744bba...`; then have owner initialize if needed, enable only observe/analyse, disable draft/internal_execute, leave external execution blocked, and resume. Then expose owner-authenticated Whop read-only diagnostics to AI Assistant and inspect webhook registration/deliveries; do not alter account matching until a genuine account-bound event is compared with Whop's sample test payload.
+
+
+# Whop unsupported-event acknowledgement — 2026-12-10
+
+- Baseline: latest `main` HEAD `c8ddc95d022da5a2d9b1e077d650c51e5c8c8407` (after PR #38 and handoff-only commits). Reviewed `memory.md`, this handoff, the master product blueprint, README, Whop setup guide, webhook route/adapter, existing Whop tests, package scripts and CI workflow before editing.
+- External review consensus: the route checked account binding before checking the sales-event allow-list. Confirmed in the source. `account.updated` is unsupported and was rejected with 403 despite being a signed event GiGo should ignore.
+- Working branch: `fix/whop-acknowledge-unsupported-events`. Added `src/integrations/whop-webhook.ts` to isolate the complete signed route for direct route-level testing. `src/index.ts` delegates the existing endpoint to this handler.
+- New order: method/config/body checks → signature verification → JSON/envelope validation → supported-event normalization → account binding for supported sales events only → idempotent ledger upsert. Signed unsupported events (including `account.updated`) return 204 without account diagnostics or a database write. Invalid signatures still return 401. Supported sales events still fail closed with 403 for missing/conflicting/mismatched account identity. Persistence failures remain retryable 503.
+- Added route-level tests for unsupported events with missing/mismatched identity, signature verification before acknowledgement, supported-event missing/mismatch/conflict rejection, matching payment persistence, allowlisted field privacy, duplicate delivery idempotency headers/key, and retryable database failure. Updated the source-order assertion and `docs/WHOP_SETUP.md`.
+- The payment.succeeded dashboard test mismatch remains unresolved. Neither Claude nor DeepSeek proved the fixture is synthetic. Do not change account resolver precedence, accept unknown IDs, hardcode fixture IDs, or weaken account binding. Next evidence: Whop-provided raw/structure-only payload diagnostics or a genuine sandbox payment event. No real charge.
+- Initial code changes are on the feature branch only; PR and exact-head CI pending at the time of this checkpoint. No merge or production deployment performed. No Cloudflare variables/secrets, Whop registration/settings, Supabase schema/data, customer records, or financial actions changed.
+- Product safeguards preserved: no refunds, payouts, withdrawals, transfers, balance mutations, or other financial operations enabled. The sales ledger remains server-only and idempotent.
+- Next: open PR against `main`; require both CI workflows to pass on the exact final PR head; inspect the complete diff. Merge/deploy remain separate release actions requiring explicit owner authorization. After authorized deployment, test `account.updated` (expect 204), then verify a genuine sandbox payment event is bound and persisted exactly once. Do not declare payment integration end-to-end verified from the dashboard test button alone.
+
+
+## PR #39 CI correction — 2026-12-10
+
+- PR #39 is open: https://github.com/StanLeeSTT/GiGo/pull/39. First exact-head CI attempt passed TypeScript typecheck, Worker dry-run build and SQL bundle parity, but the full test suite exposed one stale source-inspection test that still expected the webhook implementation inline in `src/index.ts`.
+- Extracted the handler into `src/integrations/whop-webhook.ts` specifically for direct route-level testing; updated `tests/whop-sales-report.test.mjs` to inspect the extracted handler and verify its actual order. This is a test assertion correction, not a runtime behavior change.
+- Corrected PR head: `7ee1ff204dae3497fbcc20e7eb81a3f8804d9926`. Both required PR workflows must complete successfully on this exact head; earlier CI is not sufficient.
+- No merge/deployment, secrets, Whop registration, Supabase changes, or external financial actions performed.
+
+
+## PR #39 exact-head test assertion refinement — 2026-12-10
+
+- The second CI attempt exposed a second source-inspection assertion issue: the ordering check matched imported symbol names before their actual call sites. Runtime handler code and TypeScript build passed; the failing assertion was in the source-inspection test only.
+- Updated the assertion to compare the actual call-site strings (`if (!await verifyWhopWebhook`, `const event = normalizeWhopSalesEvent`, and `const accountDiagnostic = diagnoseWhopEventAccount`).
+- Current corrected branch head: `cb99e8d84fbedcbfdca96630e40a703d416c97f2`. CI must be rechecked on this exact head; earlier failed runs are not the final verification.
+
+
+## PR #39 verification checkpoint — 2026-12-10
+
+- At PR head `17745064fd1ed8fe4fa9289611b791d283911e59`, both required GitHub Actions workflows passed: GiGo checks run `48631307591` and TypeScript typecheck run `48631307706`.
+- Exact-head verification: `npm test` passed 319/319 (0 failures); `npm run typecheck`, `npm run build`, `npm run db:bundle:check`, browser JavaScript syntax checks, collection-engine tests and the high-severity dependency audit gate all passed.
+- PR #39 remained open and mergeable; `main` remained at `c8ddc95d022da5a2d9b1e077d650c51e5c8c8407`. No merge or production deployment was performed. Re-check CI if any later commit is added to this PR.
+- Next: obtain explicit owner approval before merging; production deployment is a separate action and also requires explicit authorization. After authorized deployment, verify the `account.updated` test returns 204 and separately obtain genuine sandbox payment evidence before calling payment ingestion end-to-end verified.
