@@ -48,7 +48,7 @@ async function loadWhopWebhookDiagnostics(){
       whopWebhookList.innerHTML=webhooks.map(h=>{
         const events=Array.isArray(h.events)?h.events:[];
         const matches=h.resource_matches_configured_account===true;
-        return '<article class="module-card"><h3>Webhook '+api.esc(h.id||"ID unavailable")+'</h3><p>Enabled: '+(h.enabled===true?"Yes":h.enabled===false?"No":"Unknown")+' · Account resource: '+(matches?"matches configured business":"does not match / unknown")+'</p><p>Resource ID: '+api.esc(h.resource_id||"Not supplied")+'</p><p>Events: '+api.esc(events.join(", ")||"None listed")+'</p><p>Last failure: '+api.esc(h.last_failure_at||h.failing_since||"Not reported")+'</p><button class="secondary-button" type="button" data-whop-deliveries="'+api.esc(h.id||"")+'" '+(h.id?"":"disabled")+'>Inspect payment.succeeded deliveries</button></article>';
+        return '<article class="module-card"><h3>Webhook '+api.esc(h.id||"ID unavailable")+'</h3><p>Enabled: '+(h.enabled===true?"Yes":h.enabled===false?"No":"Unknown")+' · Account resource: '+(matches?"matches configured business":"does not match / unknown")+'</p><p>Resource ID: '+api.esc(h.resource_id||"Not supplied")+'</p><p>Events: '+api.esc(events.join(", ")||"None listed")+'</p><p>Last failure: '+api.esc(h.last_failure_at||h.failing_since||"Not reported")+'</p><button class="secondary-button" type="button" data-whop-details="'+api.esc(h.id||"")+'" '+(h.id?"":"disabled")+'>Inspect registration details</button> <button class="secondary-button" type="button" data-whop-deliveries="'+api.esc(h.id||"")+'" '+(h.id?"":"disabled")+'>Inspect payment.succeeded deliveries</button></article>';
       }).join("");
       whopWebhookStatus.textContent="Loaded "+webhooks.length+" webhook registration(s). Select a webhook to inspect its latest payment.succeeded delivery attempts.";
     }
@@ -56,6 +56,20 @@ async function loadWhopWebhookDiagnostics(){
     whopWebhookStatus.textContent="Could not list Whop webhooks: "+String(error?.message||"Unknown error")+". This is an API diagnostic failure, not proof that Whop sent a delivery.";
   }finally{
     if(whopWebhookRefresh){whopWebhookRefresh.disabled=false;whopWebhookRefresh.textContent="Refresh diagnostics";}
+  }
+}
+async function loadWhopWebhookDetails(webhookId){
+  if(!webhookId||!whopWebhookDeliveries)return;
+  whopWebhookDeliveries.innerHTML='<article class="module-card"><p>Loading registered webhook configuration…</p></article>';
+  try{
+    const result=await api.request("/api/v1/integrations/whop/manage/webhooks/"+encodeURIComponent(webhookId));
+    const h=result?.webhook||{};
+    const show=value=>value===true?"Yes":value===false?"No":"Not returned";
+    const events=Array.isArray(h.events)?h.events:[];
+    const testable=Array.isArray(h.testable_events)?h.testable_events:[];
+    whopWebhookDeliveries.innerHTML='<article class="module-card"><h3>Registered webhook configuration</h3><p>Webhook: '+api.esc(h.id||webhookId)+'</p><p>Resource ID: '+api.esc(h.resource_id||"Not returned")+' · Matches configured account: '+show(h.resource_matches_configured_account)+'</p><p>Enabled: '+show(h.enabled)+' · Child-resource events: '+show(h.child_resource_events)+'</p><p>Payload API version: '+api.esc(h.api_version||"Not returned")+' · Pinned payload date: '+api.esc(h.api_version_date||"Unpinned / not returned")+'</p><p>Subscribed events: '+api.esc(events.join(", ")||"None returned")+'</p><p>Testable events: '+api.esc(testable.join(", ")||"None returned")+'</p><p>Consecutive failures: '+api.esc(h.consecutive_failures??"Not returned")+' · Disabled reason: '+api.esc(h.disabled_reason||"None reported")+'</p><p>Failing since: '+api.esc(h.failing_since||"Not reported")+' · Last failure: '+api.esc(h.last_failure_at||"Not reported")+'</p><p>Destination: '+api.esc(h.url||"Not returned")+'</p></article>';
+  }catch(error){
+    whopWebhookDeliveries.innerHTML='<article class="module-card"><h3>Registration detail lookup failed</h3><p>'+api.esc(error?.message||"Unknown error")+'</p></article>';
   }
 }
 async function loadWhopWebhookDeliveries(webhookId){
@@ -74,8 +88,10 @@ async function loadWhopWebhookDeliveries(webhookId){
 }
 if(whopWebhookRefresh)whopWebhookRefresh.addEventListener("click",()=>{void loadWhopWebhookDiagnostics();});
 if(whopWebhookList)whopWebhookList.addEventListener("click",event=>{
-  const button=event.target.closest("[data-whop-deliveries]");
-  if(button)void loadWhopWebhookDeliveries(button.dataset.whopDeliveries);
+  const detailsButton=event.target.closest("[data-whop-details]");
+  const deliveriesButton=event.target.closest("[data-whop-deliveries]");
+  if(detailsButton)void loadWhopWebhookDetails(detailsButton.dataset.whopDetails);
+  else if(deliveriesButton)void loadWhopWebhookDeliveries(deliveriesButton.dataset.whopDeliveries);
 });
 const modules=[
   ["projects","/api/v1/projects"],
