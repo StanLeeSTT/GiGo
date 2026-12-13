@@ -114,13 +114,15 @@ async function loadRelevantMemories(env: AssistantRuntimeEnv, token: string, que
     // Compatibility fallback while a staged deployment is waiting for migration 0057.
     const rows = await db(env, token, "/rest/v1/memory_items?select=id,category,content,source,confidence,updated_at&is_active=eq.true&order=updated_at.desc&limit=100") as Row[];
     const terms = query.toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length > 2);
-    return (Array.isArray(rows) ? rows : []).map(row => {
+    const candidates: Row[] = Array.isArray(rows) ? rows : [];
+    const ranked: Row[] = candidates.map((row: Row): Row => {
       const content = String(row.content ?? "").toLowerCase();
       const category = String(row.category ?? "").toLowerCase();
       const relevance = terms.reduce((score, term) => score + (content.includes(term) ? 2 : category.includes(term) ? 1 : 0), 0);
       return { ...row, relevance };
-    }).filter(row => Number(row.relevance) > 0)
-      .sort((a,b) => Number(b.relevance)-Number(a.relevance) || String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")))
+    });
+    return ranked.filter((row: Row) => Number(row.relevance) > 0)
+      .sort((a: Row,b: Row) => Number(b.relevance)-Number(a.relevance) || String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")))
       .slice(0,10);
   }
 }
