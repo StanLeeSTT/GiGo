@@ -30,7 +30,10 @@ async function load(){
    unknown:"The database is reachable, but GiGo has no persisted scheduler heartbeat yet. A Cron declaration alone does not prove the Worker is running."
   };
   $("#scheduler-status-title").textContent=titles[health.status]||titles.unknown;
-  $("#scheduler-status-detail").textContent=details[health.status]||details.unknown;
+  const outcome=health.last_outcome?" Last outcome: "+health.last_outcome+".":"";
+  const code=health.error_code?" Diagnostic: "+health.error_code+".":"";
+  const age=Number.isFinite(Number(health.heartbeat_age_ms))?" Heartbeat age: "+Math.max(0,Math.round(Number(health.heartbeat_age_ms)/1000))+" seconds.":"";
+  $("#scheduler-status-detail").textContent=(details[health.status]||details.unknown)+outcome+age+code;
  }catch(e){
   $("#scheduler-status-title").textContent="Scheduler health unavailable";
   $("#scheduler-status-detail").textContent="GiGo could not retrieve its runtime health record. Existing jobs and schedules remain saved; this page will not assume the background runner is healthy.";
