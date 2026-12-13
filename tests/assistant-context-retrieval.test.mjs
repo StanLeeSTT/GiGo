@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { contextTerms, rankConversationContext, rankMemoryContext } from "../src/assistant/context-retrieval.ts";
+import { contextTerms, rankConversationContext, rankMemoryContext, shouldLoadWorkspaceContext } from "../src/assistant/context-retrieval.ts";
 
 test("context terms remove generic words, duplicates and unsafe punctuation", () => {
   assert.deepEqual(contextTerms("Please continue GiGo scheduler, scheduler!"), ["gigo","scheduler"]);
@@ -40,4 +40,10 @@ test("conversation retrieval bounds excerpts and result count", () => {
   const ranked = rankConversationContext("GiGo scheduler", rows, 99);
   assert.equal(ranked.length, 8);
   assert.equal(ranked[0].content.length, 1200);
+});
+
+test("workspace snapshot is loaded for resume and planning requests, not ordinary chat", () => {
+  assert.equal(shouldLoadWorkspaceContext("Please continue the GiGo project"), true);
+  assert.equal(shouldLoadWorkspaceContext("What are my next steps?"), true);
+  assert.equal(shouldLoadWorkspaceContext("Tell me a joke"), false);
 });
