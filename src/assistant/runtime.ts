@@ -113,7 +113,7 @@ async function loadRelevantMemories(env: AssistantRuntimeEnv, token: string, que
   } catch {
     // Compatibility fallback while a staged deployment is waiting for migration 0057.
     const rows = await db(env, token, "/rest/v1/memory_items?select=id,category,content,source,confidence,updated_at&is_active=eq.true&order=updated_at.desc&limit=100") as Row[];
-    const terms = query.toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length > 2);
+    const terms = buildContextSearchQuery(query).split(" ").filter(Boolean);
     const candidates: Row[] = Array.isArray(rows) ? rows : [];
     const ranked: Row[] = candidates.map((row: Row): Row => {
       const content = String(row.content ?? "").toLowerCase();
@@ -680,8 +680,7 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
     } catch {
       // Fall through to the bounded compatibility search below.
     }
-    const stopWords = new Set(["the","and","for","with","from","that","this","about","what","when","where","were","have","has","had","our","your","their","into","onto","then","than","them","they","you","are","was","how","why","who","which","previous","conversation","conversations","discussion","discussions","please","tell","show","find","search"]);
-    const terms = [...new Set(query.toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 3 && !stopWords.has(term)))].slice(0, 10);
+    const terms = buildContextSearchQuery(query).split(" ").filter(Boolean).slice(0, 10);
     if (!terms.length) return { error: "Please provide at least one specific search term." };
     const params = new URLSearchParams({
       select: "id,conversation_id,role,content,metadata,created_at",
