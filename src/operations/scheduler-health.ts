@@ -41,7 +41,11 @@ export function deriveSchedulerHealth(input: SchedulerHealthInput): SchedulerHea
   if (!Number.isFinite(heartbeatMs)) {
     return { status: "unknown", reason: "INVALID_HEARTBEAT_TIMESTAMP", last_heartbeat_at: input.lastHeartbeatAt, heartbeat_age_ms: null };
   }
-  const age = input.now.getTime() - heartbeatMs;
+  const nowMs = input.now.getTime();
+  if (!Number.isFinite(nowMs)) {
+    return { status: "unknown", reason: "INVALID_CURRENT_TIMESTAMP", last_heartbeat_at: input.lastHeartbeatAt, heartbeat_age_ms: null };
+  }
+  const age = nowMs - heartbeatMs;
   if (age < 0) {
     return { status: "unknown", reason: "HEARTBEAT_FROM_FUTURE", last_heartbeat_at: input.lastHeartbeatAt, heartbeat_age_ms: age };
   }
