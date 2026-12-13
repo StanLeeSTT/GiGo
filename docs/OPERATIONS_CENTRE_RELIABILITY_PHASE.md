@@ -1,6 +1,6 @@
 # Operations Centre Reliability Phase
 
-Status: engineering specification; no production behavior changes in this document.
+Status: implementation in progress on feature branch; no production behavior changes or migration application.
 
 Baseline reviewed: `main` at `d754a8a6f5812ae01dac2afb526152ede18ffd08` (2026-12-13).
 
@@ -79,3 +79,13 @@ Do not add external dispatch or financial execution as part of scheduler reliabi
 - Failed/quota-limited jobs retry only within the bounded policy.
 - All operations remain owner-scoped, auditable, cancellable, and fail-closed.
 - No external outreach, publishing, or financial side effect is enabled by this phase.
+
+
+## Implementation checkpoint — 2026-12-13
+
+- Added pure health derivation and six deterministic unit tests.
+- Added standalone migration `0056_scheduler_runtime_heartbeat.sql`: singleton heartbeat row, non-negative counters, bounded error-code format, RLS enabled, and table privileges restricted to `service_role`.
+- Added Worker heartbeat persistence after configured scheduler ticks and owner-authenticated `GET /api/v1/operations/health`; response contains only safe status/counters/timestamps.
+- Replaced the fixed “Background runner active” banner with live health states. The UI no longer treats a configured Cron trigger or a completed historical test job as proof of current health.
+- Added structural regression tests for the endpoint, table privileges, heartbeat metadata and UI.
+- The migration is not applied to production. The feature branch is not merged or deployed. Continue with exact-head CI, integration and concurrency/retry/schedule coverage before release.
