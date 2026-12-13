@@ -1312,3 +1312,12 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Live Supabase read-only check against project `evluebrvgleewebddhjl`: `scheduler_heartbeat` table does not exist yet; enabled schedules = 0; processing jobs = 0. This confirms migration 0056 remains unapplied. No SQL mutation was run.
 - PR #40 remains open, draft, and mergeable. Nothing has been merged or deployed. Cloudflare production remains unchanged.
 - Next safe step: review migration 0056 and the complete PR diff; then obtain explicit approval before applying the standalone migration or deploying the Worker. The historical setup bundle must not be run against the existing project.
+
+
+## Post-hardening exact-head verification — 2026-12-13
+
+- Added an additional defensive case: an invalid injected current clock now yields `unknown` rather than accidentally passing the heartbeat age comparison and reporting `ready`. Added a seventh scheduler-health unit test.
+- Exact implementation head: `f9b5768d2280d26ae924148de49c25abfc32a660`.
+- Exact-head GiGo checks run `49142119038` passed; duplicate push/PR run `49142120813` also passed. The run completed TypeScript, Worker dry-run build, migration bundle parity, 335/335 tests, and dependency audit (0 vulnerabilities).
+- Exact-head TypeScript typecheck run `49142120833` passed.
+- This remains source/PR-only. PR #40 is still draft and unmerged; migration 0056 remains unapplied; Worker is not deployed. Live read-only state still showed no heartbeat table, no enabled schedules and no processing jobs.
