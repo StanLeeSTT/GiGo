@@ -18,7 +18,7 @@ function normalized(value: unknown): string {
   return String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-function phraseMatch(query: string, content: string): boolean {
+function phraseMatch(query: string, content: unknown): boolean {
   const phrase = normalized(query);
   return phrase.length >= 8 && normalized(content).includes(phrase);
 }
