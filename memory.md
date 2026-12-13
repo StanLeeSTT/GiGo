@@ -3013,3 +3013,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Exact-head GiGo checks run `49142119038` passed; duplicate push/PR run `49142120813` also passed. The run completed TypeScript, Worker dry-run build, migration bundle parity, 335/335 tests, and dependency audit (0 vulnerabilities).
 - Exact-head TypeScript typecheck run `49142120833` passed.
 - This remains source/PR-only. PR #40 is still draft and unmerged; migration 0056 remains unapplied; Worker is not deployed. Live read-only state still showed no heartbeat table, no enabled schedules and no processing jobs.
+
+
+## Scheduler heartbeat regression-test correction — 2026-12-13
+
+- A CI run on intermediate commit `54ee1316cc395e5673ae2e2ed064f266dd2249b6` exposed escaped-newline syntax errors in the new `tests/scheduler-heartbeat.test.mjs`. Corrected the test file; no production source change was required for that failure.
+- Current branch HEAD: `45960e613bf2351a9434ae1c44b3950b011e9cc6`.
+- Exact-head GiGo checks run `49142920005`: success — 335/335 tests, TypeScript, Wrangler Worker dry-run build, canonical Supabase bundle parity (migrations 0010–0056 plus timestamped migrations), and high-severity dependency audit gate (0 vulnerabilities).
+- Exact-head TypeScript typecheck run `49142919986`: success.
+- PR #40 remains open and draft; no merge, deploy, or live migration. Migration 0056 is source-only and unapplied.
+- Continue by reviewing full diff, then next operations lifecycle and UI improvements. Preserve no external execution and no production changes absent explicit approval.
