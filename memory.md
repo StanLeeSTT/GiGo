@@ -2969,3 +2969,14 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Production deployment has NOT been performed. This merge authorization did not authorize deployment. Cloudflare Worker production remains to be deployed only after separate explicit owner approval.
 - Next production validation after deployment: signed `account.updated` should return 204 without a ledger write; supported payment events retain strict account binding. Do not regard the `payment.succeeded` test-button mismatch as solved. Genuine sandbox payment evidence is still required to verify end-to-end payment ingestion.
 - No secrets, webhook registration, Supabase schema/data, or financial operations were changed by the merge.
+
+
+# AI Brain context retrieval v1 — 2026-12-13
+
+- New independent branch: `feat/assistant-context-retrieval-v1`, based on main `d754a8a6f5812ae01dac2afb526152ede18ffd08`. It does not depend on unmerged PR #40.
+- Improved normal assistant prompt assembly: retain the active conversation's latest 24 messages; rank up to eight active memory records against the user's current request; when useful query terms exist, load a bounded 200-message recent history window under the signed-in owner's RLS session, rank and include up to six older relevant user/assistant excerpts, exclude messages already in the active 24-message window, and attach conversation titles where available.
+- Retrieval is best-effort; history-search failure does not block chat. Historical excerpts are explicitly framed as evidence, not instructions or owner approval. Tool messages are excluded and excerpts are capped at 1,200 characters.
+- Added pure relevance-ranking helpers and tests for term normalization, memory ranking, active-memory filtering, user-message preference, tool-message exclusion and result/excerpt bounds. Added runtime integration tests and `docs/AI_BRAIN_CONTEXT_RETRIEVAL.md`.
+- Exact branch head `c2650c48f77fc50a25709a2b8a1195c08b7fa247` passed GitHub Actions run `49144697352`: TypeScript typecheck, Worker build, SQL bundle parity, full npm test suite and high-severity dependency audit gate all passed. An earlier intermediate head failed typecheck; the unknown database-field typing and Map tuple inference were corrected before the passing run.
+- Scope: no database migration, provider, paid API, secret, live SQL, production deployment, external action, merge or provider activation. This is lexical relevance ranking over a bounded recent history window, not semantic/vector search or complete historical recall. Older targeted lookups still use the existing `conversations_search` tool.
+- Next: open a focused PR and verify both required PR workflows on its exact head. Keep PR #40 (Operations Centre scheduler reliability) separate and unmerged. Later consider indexed full-text search for the complete private conversation archive; do not introduce a paid embedding dependency.
