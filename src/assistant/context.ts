@@ -1,5 +1,5 @@
 const STOP_WORDS = new Set([
-  "the","and","for","with","from","that","this","about","what","when","where","were",
+  "the","and","for","did","with","from","that","this","about","what","when","where","were",
   "have","has","had","our","your","their","into","onto","then","than","them","they",
   "you","are","was","how","why","who","which","previous","conversation","conversations",
   "discussion","discussions","please","tell","show","find","search","continue","okay",
