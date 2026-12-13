@@ -828,6 +828,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
       "Do not create extra conversations or add duplicate messages unless the user explicitly requests that action. Normal chat turns are already saved automatically.",
       "Only confirm a memory, conversation, or message was saved after the matching tool returns a successful created/archived result. If the tool returns an error, report the failure plainly.",
       "Never invent tool results. Ask a concise clarifying question when required arguments are missing. Never attempt external actions such as sending email, publishing, spending money or signing agreements; those capabilities are not executable.",
+      "Tool orchestration is bounded to four model rounds and at most five executable calls per round. For multi-step work, use small batches, inspect each result and then decide the next action.",
       "GiGo can create and list durable internal jobs and cancel eligible pending jobs. A deployed background runner claims due jobs on scheduler cycles, executes supported internal work and stores completed reports. A newly queued job is not completed until its status and saved report confirm completion. Job queue tools do not authorize external actions. Schedules are dispatched only when enabled and due.",
       "GiGo Research Engine currently creates and saves research briefs, discovers scholarly metadata through Crossref and OpenAlex, and stores source URLs, publishers, abstracts and DOI metadata as unreviewed evidence. It records business opportunities, customer problems, proposed solutions, revenue models and validation steps. Background research_scan jobs can discover scholarly metadata through Crossref and OpenAlex plus recent news article metadata through the GDELT DOC API, then save resulting source records as unreviewed evidence. The interactive research_discover_sources assistant tool currently searches Crossref and OpenAlex only. Private research documents support uploads and text extraction for supported plain-text, HTML and CSV files into owner-scoped evidence passages. PDFs may be stored privately, but binary PDF text extraction and OCR are not implemented. GiGo does not currently build a vector or semantic index, extract citations from full text, provide automated line-level citation verification, or export research in multiple formats. Never claim those unsupported capabilities exist. Product Studio can save product briefs. Partner Finder can save candidates and calculate the documented 100-point score only when all eight score components are supplied; incomplete evidence stays unscored. Lead CRM can save prospects and preserve do-not-contact flags but does not send messages. Offer Builder can save offer drafts and estimate net-before-tax economics from supplied assumptions; it must label estimates and exclude unprovided costs. Metadata discovery is not full-text verification or claim-level fact checking. Internal creative briefs, customer support cases, analytics snapshots and learning plans/milestones are executable through tools. Media generation, customer messaging, outbound outreach delivery and public launch publishing are not enabled. Commerce/payment execution is not available and all financial actions are permanently denied.",
       "Currently executable capability registry: " + JSON.stringify(available),
@@ -865,8 +866,9 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
         finalAnswer = typeof modelMessage.content === "string" ? modelMessage.content.trim() : "";
         break;
       }
-      messages.push({ role: "assistant", content: modelMessage.content ?? null, tool_calls: toolCalls });
-      for (const call of toolCalls.slice(0, 5)) {
+      const boundedToolCalls = toolCalls.slice(0, 5);
+      messages.push({ role: "assistant", content: modelMessage.content ?? null, tool_calls: boundedToolCalls });
+      for (const call of boundedToolCalls) {
         const callId = typeof call.id === "string" ? call.id : `call_${round}_${messages.length}`;
         const name = call.function?.name ?? "";
         let args: Row = {};
@@ -911,6 +913,17 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
         const toolContent = JSON.stringify(result);
         messages.push({ role: "tool", tool_call_id: callId, content: toolContent });
         // Tool results stay in the model's transient tool-call history; they are not chat messages.
+      }
+      // Every declared tool call must receive a result message. Calls beyond the
+      // per-round execution budget are explicitly deferred, never left dangling.
+      for (const call of toolCalls.slice(boundedToolCalls.length)) {
+        const callId = typeof call.id === "string" ? call.id : `call_${round}_${messages.length}`;
+        messages.push({
+          role: "tool",
+          tool_call_id: callId,
+          content: JSON.stringify({ error: "TOOL_BATCH_LIMIT_REACHED: this call was not executed. Retry it in a later batch after reviewing completed results." })
+        });
+        toolActivity.push({ name: call.function?.name || "unknown_tool", status: "failed" });
       }
     }
     if (!finalAnswer) {
