@@ -1538,6 +1538,7 @@ async function deliverDueTelegramNotifications(env: Env): Promise<void> {
 async function persistSchedulerHeartbeat(env: Env, values: JsonRecord): Promise<void> {
   await serviceRest(env, "/rest/v1/scheduler_heartbeat?singleton=eq.true", "PATCH", {
     last_heartbeat_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
     ...values
   }, "return=minimal");
 }
