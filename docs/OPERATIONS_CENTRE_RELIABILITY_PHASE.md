@@ -89,3 +89,8 @@ Do not add external dispatch or financial execution as part of scheduler reliabi
 - Replaced the fixed “Background runner active” banner with live health states. The UI no longer treats a configured Cron trigger or a completed historical test job as proof of current health.
 - Added structural regression tests for the endpoint, table privileges, heartbeat metadata and UI.
 - The migration is not applied to production. The feature branch is not merged or deployed. Continue with exact-head CI, integration and concurrency/retry/schedule coverage before release.
+
+
+## Verification update
+
+The branch now includes regression tests for the existing scheduler's atomic dispatch/claim, retry, recovery, cancellation and schedule-validation invariants. Exact-head CI at `39bfc0dd96ff9669e5aab68d906bb8a47cc0882d` passed: 334/334 tests, typecheck, Worker dry-run build, SQL bundle parity and the high-severity dependency audit gate (0 vulnerabilities). PR #40 remains draft; migration 0056 is unapplied and no production deployment has occurred.
