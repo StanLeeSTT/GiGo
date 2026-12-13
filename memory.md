@@ -2969,3 +2969,16 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Production deployment has NOT been performed. This merge authorization did not authorize deployment. Cloudflare Worker production remains to be deployed only after separate explicit owner approval.
 - Next production validation after deployment: signed `account.updated` should return 204 without a ledger write; supported payment events retain strict account binding. Do not regard the `payment.succeeded` test-button mismatch as solved. Genuine sandbox payment evidence is still required to verify end-to-end payment ingestion.
 - No secrets, webhook registration, Supabase schema/data, or financial operations were changed by the merge.
+
+
+## Operations Centre reliability — scheduler heartbeat implementation (2026-12-13)
+
+- Active branch: `feat/operations-centre-reliability-phase`; PR #40: https://github.com/StanLeeSTT/GiGo/pull/40. Base remains `main`; no merge or deployment.
+- Exact-head CI on the previous checkpoint `f16cf76afb0bcbca9ad251379882fcba043cb900` passed both GiGo checks (run 49140806338) and TypeScript typecheck (run 49140808895). New implementation commits followed those runs, so CI must be rechecked on the final branch HEAD.
+- Added `supabase/migrations/0056_scheduler_runtime_heartbeat.sql`. It creates a singleton, non-secret runtime heartbeat table with timestamp/outcome/duration and bounded job counters/error code. RLS is enabled; all table privileges are revoked and only service_role receives SELECT/UPDATE. Seed row is inserted once.
+- Updated `src/index.ts`: configured scheduler ticks record success/failure and counters using the server-side Supabase key; owner-authenticated `GET /api/v1/operations/health` verifies the owner session, probes the heartbeat table and returns only safe status metadata. No secrets or raw stack traces are returned.
+- Updated `public/operations.html` and `public/operations.js`: removed the static “Background runner active” assertion and now render ready/degraded/not_configured/unknown from persisted evidence.
+- Added `tests/scheduler-heartbeat.test.mjs`; extended migration bundle generation and parity test for 0056; embedded 0056 into the historical setup bundle in canonical numeric order; updated README and scheduler docs.
+- Critical release boundary: migration 0056 has NOT been applied to Supabase; Worker changes have NOT been deployed. Until migration and code are separately approved and deployed, the health endpoint will report the missing/unavailable heartbeat dependency rather than claim readiness. Do not rerun `supabase/GIGO_ONE_FILE_SETUP.sql`; apply only the standalone migration after schema inspection and explicit approval.
+- Existing durable runner remains internal-only, one job per tick, five attempts, and no external outreach or financial execution. Whop stays parked and its payment-event account mismatch remains unresolved; no changes to Whop settings or credentials.
+- Next: validate canonical bundle ordering/parity and the new source-level tests; run full npm tests, typecheck, Wrangler dry-run build, browser syntax checks and exact-head GitHub Actions. Then add missing lifecycle/concurrency/retry/schedule tests and continue Operations Centre UX.
