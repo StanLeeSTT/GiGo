@@ -867,7 +867,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
         break;
       }
       const boundedToolCalls = toolCalls.slice(0, 5);
-      messages.push({ role: "assistant", content: modelMessage.content ?? null, tool_calls: boundedToolCalls });
+      messages.push({ role: "assistant", content: modelMessage.content ?? null, tool_calls: toolCalls });
       for (const call of boundedToolCalls) {
         const callId = typeof call.id === "string" ? call.id : `call_${round}_${messages.length}`;
         const name = call.function?.name ?? "";
