@@ -1286,3 +1286,10 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Added regression tests. Existing approval, audit and financial hard-deny logic unchanged.
 - Exact PR head `ce4b5241e93f8fef5a69c20465a45308ffa9944b` passed GiGo checks run `49145061021` and TypeScript typecheck run `49145061036`; all steps concluded success.
 - No merge/deployment or production changes. Next: owner review/authorization; continue assistant planning and tool-selection audit separately.
+
+
+## Assistant tool registry parity — 2026-12-13 addendum
+
+- PR #43 now also verifies one-to-one parity across the 50 available capability-registry entries, 50 runtime tool definitions and autonomy classifications. Planned-only tools are not treated as executable.
+- Latest tested PR head: `8725ef5768c78de29bced11546b170e15b1df40e`; GiGo checks `49145250126` and TypeScript typecheck `49145250075` both passed.
+- No merge/deployment or production changes.
