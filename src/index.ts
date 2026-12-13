@@ -1,3 +1,4 @@
+import { deriveSchedulerHealth } from "./operations/scheduler-health";
 import { callAIModel } from "./assistant/providers";
 import { getAssistantCapabilities } from "./assistant/registry";
 import { handleAssistantChat } from "./assistant/runtime";
@@ -1534,24 +1535,45 @@ async function deliverDueTelegramNotifications(env: Env): Promise<void> {
   }
 }
 
+async function persistSchedulerHeartbeat(env: Env, values: JsonRecord): Promise<void> {
+  await serviceRest(env, "/rest/v1/scheduler_heartbeat?singleton=eq.true", "PATCH", {
+    last_heartbeat_at: new Date().toISOString(),
+    ...values
+  }, "return=minimal");
+}
+
 async function runDueOperations(env: Env): Promise<void> {
   if (!env.SUPABASE_URL || !(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) {
     console.warn("GiGo scheduler is dormant: SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY) is not configured.");
     return;
   }
+  const startedAt = Date.now();
+  let dispatchedJobs = 0;
+  let claimedJobs = 0;
+  let completedJobs = 0;
+  let retriedJobs = 0;
+  let failedJobs = 0;
+  let outcome: "success" | "failure" = "success";
+  let errorCode: string | null = null;
   try {
-    await serviceRest(env,"/rest/v1/rpc/gigo_dispatch_due_schedules","POST",{p_limit:10});
+    const dispatched = await serviceRest(env,"/rest/v1/rpc/gigo_dispatch_due_schedules","POST",{p_limit:10});
+    dispatchedJobs = Number.isFinite(Number(dispatched)) ? Number(dispatched) : 0;
     const claimed = await serviceRest(env,"/rest/v1/rpc/gigo_claim_due_jobs","POST",{p_limit:1}) as DurableJob[];
-    for (const job of Array.isArray(claimed) ? claimed : []) {
+    const jobs = Array.isArray(claimed) ? claimed : [];
+    claimedJobs = jobs.length;
+    for (const job of jobs) {
       try {
         await executeDurableJob(env,job);
+        completedJobs += 1;
       } catch (error) {
+        outcome = "failure";
         const attempts = Number(job.attempts ?? 1);
         const message = (error instanceof Error ? error.message : "Unknown job execution error").slice(0,1000);
         const exhausted = attempts >= 5;
         const quota = /rate.?limit|quota|429/i.test(message);
         const retryAt = new Date(Date.now() + (quota ? 60*60*1000 : 5*60*1000)).toISOString();
         const status = exhausted ? "failed" : quota ? "waiting_for_quota" : "waiting_for_worker";
+        if (exhausted) failedJobs += 1; else retriedJobs += 1;
         if (exhausted && job.job_type === "research_scan" && typeof job.checkpoint?.research_run_id === "string") {
           await serviceRest(env,"/rest/v1/research_runs?id=eq."+encodeURIComponent(String(job.checkpoint.research_run_id))+"&user_id=eq."+encodeURIComponent(job.user_id),"PATCH",{status:"failed",summary:message,completed_at:new Date().toISOString()});
         }
@@ -1562,7 +1584,23 @@ async function runDueOperations(env: Env): Promise<void> {
     }
     await deliverDueTelegramNotifications(env);
   } catch (error) {
+    outcome = "failure";
+    errorCode = "SCHEDULER_TICK_FAILED";
     console.error("GiGo scheduled operations failed:",error instanceof Error?error.message:"unknown error");
+  }
+  try {
+    await persistSchedulerHeartbeat(env, {
+      last_outcome: outcome,
+      duration_ms: Math.max(0, Date.now() - startedAt),
+      dispatched_jobs: dispatchedJobs,
+      claimed_jobs: claimedJobs,
+      completed_jobs: completedJobs,
+      retried_jobs: retriedJobs,
+      failed_jobs: failedJobs,
+      error_code: errorCode ?? (outcome === "failure" ? "JOB_EXECUTION_FAILURE" : null)
+    });
+  } catch (error) {
+    console.error("GiGo scheduler heartbeat could not be persisted:", error instanceof Error ? error.message : "unknown error");
   }
 }
 
@@ -2708,6 +2746,43 @@ export default {
     };
     const assistantResource = assistantRoutes[url.pathname];
     if (assistantResource) return handleAssistantResource(request, env, headers, assistantResource);
+
+    if (url.pathname === "/api/v1/operations/health") {
+      if (request.method !== "GET") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is supported." } }, 405, headers);
+      const token = bearerToken(request);
+      if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to view scheduler health." } }, 401, headers);
+      const userId = await verifiedUserId(token, env);
+      if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
+      const credentialConfigured = Boolean(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY);
+      let databaseProbeSucceeded = false;
+      let heartbeat: JsonRecord | null = null;
+      if (credentialConfigured && env.SUPABASE_URL) {
+        try {
+          const rows = await serviceRest(env, "/rest/v1/scheduler_heartbeat?select=last_heartbeat_at,last_outcome,duration_ms,dispatched_jobs,claimed_jobs,completed_jobs,retried_jobs,failed_jobs,error_code&singleton=eq.true&limit=1") as JsonRecord[];
+          databaseProbeSucceeded = true;
+          heartbeat = Array.isArray(rows) ? rows[0] ?? null : null;
+        } catch {
+          databaseProbeSucceeded = false;
+        }
+      }
+      const health = deriveSchedulerHealth({
+        credentialConfigured,
+        databaseProbeSucceeded,
+        lastHeartbeatAt: typeof heartbeat?.last_heartbeat_at === "string" ? heartbeat.last_heartbeat_at : null,
+        lastOutcome: heartbeat?.last_outcome === "success" || heartbeat?.last_outcome === "failure" ? heartbeat.last_outcome : null,
+        now: new Date()
+      });
+      return json({ data: {
+        ...health,
+        duration_ms: typeof heartbeat?.duration_ms === "number" ? heartbeat.duration_ms : null,
+        dispatched_jobs: Number(heartbeat?.dispatched_jobs ?? 0),
+        claimed_jobs: Number(heartbeat?.claimed_jobs ?? 0),
+        completed_jobs: Number(heartbeat?.completed_jobs ?? 0),
+        retried_jobs: Number(heartbeat?.retried_jobs ?? 0),
+        failed_jobs: Number(heartbeat?.failed_jobs ?? 0),
+        error_code: typeof heartbeat?.error_code === "string" ? heartbeat.error_code : null
+      } }, 200, headers);
+    }
 
     const operationsRoutes: Record<string, OperationsResource> = {
       "/api/v1/operations/jobs": "jobs",
