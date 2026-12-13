@@ -815,11 +815,13 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
     const searchTerms = contextTerms(userMessage);
     if (searchTerms.length) {
       try {
+        // The existing (user_id, created_at DESC) index bounds this scan.
+        // Rank only a fixed recent window; explicit conversations_search remains
+        // available when the owner needs a targeted lookup further back.
         const searchParams = new URLSearchParams({
           select: "id,conversation_id,role,content,created_at",
-          or: `(${searchTerms.map(term => `content.ilike.*${term}*`).join(",")})`,
           order: "created_at.desc",
-          limit: "120"
+          limit: "200"
         });
         const recentIds = new Set((Array.isArray(history) ? history : []).map(row => String(row.id ?? "")));
         const matchedRows = await db(env, token, `/rest/v1/assistant_messages?${searchParams.toString()}`) as Row[];
