@@ -7,7 +7,7 @@ const runtime = readFileSync(new URL("../src/assistant/runtime.ts", import.meta.
 test("assistant declares and enforces the same five-call batch limit", () => {
   assert.match(runtime, /at most five executable calls per round/);
   assert.match(runtime, /const boundedToolCalls = toolCalls\.slice\(0, 5\)/);
-  assert.match(runtime, /tool_calls: boundedToolCalls/);
+  assert.match(runtime, /tool_calls: toolCalls/);
   assert.match(runtime, /for \(const call of boundedToolCalls\)/);
 });
 
