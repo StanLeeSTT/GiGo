@@ -655,7 +655,7 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
     const query = typeof args.query === "string" ? args.query.trim() : "";
     if (!query || query.length > 500) return { error: "A search query of 1–500 characters is required." };
     const matches = await loadRelevantMemories(env, token, query);
-    return { query, matches, match_count: matches.length, search_method: "owner_scoped_full_text_with_compatibility_fallback" };
+    return { query, matches, match_count: matches.length, search_method: "ranked_owner_scoped_recall" };
   }
   if (name === "memory_update") {
     if (!validUuid(args.id)) return { error: "A valid memory item id is required." };
