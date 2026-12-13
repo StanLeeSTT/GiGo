@@ -1290,3 +1290,14 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Critical release boundary: migration 0056 has NOT been applied to Supabase; Worker changes have NOT been deployed. Until migration and code are separately approved and deployed, the health endpoint will report the missing/unavailable heartbeat dependency rather than claim readiness. Do not rerun `supabase/GIGO_ONE_FILE_SETUP.sql`; apply only the standalone migration after schema inspection and explicit approval.
 - Existing durable runner remains internal-only, one job per tick, five attempts, and no external outreach or financial execution. Whop stays parked and its payment-event account mismatch remains unresolved; no changes to Whop settings or credentials.
 - Next: validate canonical bundle ordering/parity and the new source-level tests; run full npm tests, typecheck, Wrangler dry-run build, browser syntax checks and exact-head GitHub Actions. Then add missing lifecycle/concurrency/retry/schedule tests and continue Operations Centre UX.
+
+## Scheduler reliability — exact-head verification update (2026-12-13)
+
+- Added `tests/durable-job-scheduler.test.mjs` covering enabled-only/timezone-aware/idempotent schedule dispatch, atomic `FOR UPDATE SKIP LOCKED` job claims, supported job-type allowlist, stale-processing recovery, five-attempt ceiling, bounded quota/transient backoff, cancellation-vs-claim state boundary, and full-row schedule validation.
+- Final implementation head at this verification: `39bfc0dd96ff9669e5aab68d906bb8a47cc0882d`.
+- Exact-head GitHub Actions passed:
+  - GiGo checks run `49141835766`: typecheck, Wrangler dry-run build, SQL bundle parity, all 334 tests (334 passed, 0 failed), high-severity dependency audit gate (0 vulnerabilities).
+  - TypeScript typecheck run `49141835770`: success.
+- The preceding failures on intermediate commits were test-assertion issues (first the bundle test still filtered through 0055; then a source assertion used the wrong spelling for the worker's retry expression). Both were corrected; the exact final head above passed.
+- PR #40 remains open and draft, mergeable, and unmerged. No deployment or production migration was performed.
+- Next: review the full PR diff and confirm migration 0056 against live schema without applying it. Then continue remaining Operations Centre lifecycle/UI work; do not merge or deploy without explicit authorization.
