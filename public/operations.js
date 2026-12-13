@@ -26,7 +26,7 @@ async function load(){
   const details={
    ready:"A recent successful Worker heartbeat is recorded. Last tick: "+fmt(health.last_heartbeat_at)+". Completed "+Number(health.completed_jobs||0)+" job(s); "+Number(health.retried_jobs||0)+" retried and "+Number(health.failed_jobs||0)+" failed.",
    degraded:"The latest scheduler tick failed or its heartbeat is stale. Last tick: "+fmt(health.last_heartbeat_at)+". Review the Worker configuration and recent job activity before relying on scheduled routines.",
-   not_configured:"GiGo could not verify the scheduler's required server-side database connection. Check the Worker secret and apply the reviewed scheduler heartbeat migration before enabling routines.",
+   not_configured:"GiGo could not verify the scheduler's required server-side database connection. Check the Worker database secret, database connectivity and whether migration 0056 has been applied.",
    unknown:"The database is reachable, but GiGo has no persisted scheduler heartbeat yet. A Cron declaration alone does not prove the Worker is running."
   };
   $("#scheduler-status-title").textContent=titles[health.status]||titles.unknown;
