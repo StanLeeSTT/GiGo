@@ -41,3 +41,10 @@ test("heartbeat exactly at the staleness boundary remains ready", () => {
   const result = deriveSchedulerHealth({ ...base, lastHeartbeatAt: "2026-12-13T17:55:00.000Z" });
   assert.equal(result.status, "ready");
 });
+
+
+test("invalid current clock cannot produce a false healthy result", () => {
+  const result = deriveSchedulerHealth({ ...base, now: new Date("invalid") });
+  assert.equal(result.status, "unknown");
+  assert.equal(result.reason, "INVALID_CURRENT_TIMESTAMP");
+});
