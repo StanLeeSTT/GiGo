@@ -24,9 +24,12 @@ export function buildContextSearchQuery(message: string): string {
 
 function clipContextText(value: string, limit: number): string {
   if (value.length <= limit) return value;
-  const head = Math.floor(limit * 0.7);
-  const tail = Math.max(0, limit - head);
-  return value.slice(0, head) + "\n[...context clipped...]\n" + (tail ? value.slice(-tail) : "");
+  const marker = "\n[...context clipped...]\n";
+  if (limit <= marker.length) return value.slice(0, limit);
+  const available = limit - marker.length;
+  const head = Math.floor(available * 0.7);
+  const tail = available - head;
+  return value.slice(0, head) + marker + (tail ? value.slice(-tail) : "");
 }
 
 /** Keep recent dialogue within a predictable character budget, preserving the newest turns. */
