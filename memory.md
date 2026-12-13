@@ -3047,3 +3047,19 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Live Supabase read-only check: scheduler_heartbeat absent, enabled schedules 0, processing jobs 0. No live SQL changes.
 - Cloudflare Worker was not deployed; no secrets changed; Whop remains parked.
 - Next engineering phase after this PR is reviewed: AI Brain/context and planning audit. Preserve the stack/branch boundary and do not merge, migrate, deploy, enable external actions or financial execution without explicit authorization.
+
+
+## AI Brain context retrieval implementation checkpoint — 2026-12-13
+
+- Active branch: feat/ai-brain-context-retrieval, stacked on feat/operations-centre-reliability-phase (PR #40). This phase must merge after PR #40.
+- Added migration 0057_assistant_context_search.sql: native Postgres GIN full-text indexes and two SECURITY INVOKER, owner-scoped RPCs for saved-memory and prior-conversation search. No extension, embedding provider or paid API is used.
+- Updated assistant runtime to retrieve up to ten ranked active memories and six relevant messages from earlier conversations on each meaningful query; generic acknowledgements skip automatic recall. Manual memory/conversation tools use the new RPCs with compatibility fallback.
+- Retrieved historical messages are explicitly labelled evidence, not instructions. The current conversation still loads its most recent 24 messages.
+- Fixed tool-call transcript integrity: the assistant message now contains only the first five calls the runtime will execute; the model is told remaining proposed calls were not executed.
+- Corrected stale job tool notes that incorrectly claimed the background runner was not deployed; the assistant is directed to verify scheduler health and persisted job status.
+- Added native FTS migration to canonical one-file bundle 0010–0057 and regression tests for context query extraction, owner-scoped search, tool-call bounds, stale job guidance and bundle parity.
+- Exact implementation HEAD at CI checkpoint: a8161d1bc674001c096afa1c49337f7b72e6ab2e. GiGo checks run 49144081737 passed: 344/344 tests, TypeScript, Worker dry-run build, bundle parity through 0057 and dependency audit (0 vulnerabilities).
+- Exact-head GiGo checks run 49144074581 on preceding bundle sync commit 4a494f02f402a618d89f56c323225b4ec9a81364 also passed.
+- Live Supabase read-only inspection: 3 memory records, 110 messages, 22 conversations; no vector, pg_trgm or unaccent extension. Native FTS query syntax was verified read-only. Migration 0057 has NOT been applied.
+- No production schema/data mutation, Worker deployment, merge, provider activation, outreach or financial execution occurred. Do not run the historical one-file setup bundle against production.
+- Next: final exact-head CI after documentation/PR metadata, create stacked PR #41 against PR #40's feature branch, review migration/function security and tool runtime diff, then continue AI planning/context and business intelligence.
