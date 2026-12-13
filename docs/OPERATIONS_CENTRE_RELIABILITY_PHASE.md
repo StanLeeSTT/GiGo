@@ -1,0 +1,81 @@
+# Operations Centre Reliability Phase
+
+Status: engineering specification; no production behavior changes in this document.
+
+Baseline reviewed: `main` at `d754a8a6f5812ae01dac2afb526152ede18ffd08` (2026-12-13).
+
+## Existing implementation verified
+
+- Cloudflare Worker has a one-minute Cron trigger in `wrangler.toml`.
+- The durable scheduler dispatches due schedules and claims jobs through database RPCs.
+- `gigo_claim_due_jobs` is intentionally allowlisted to `research_scan`, `business_review`, `daily_briefing`, `lead_review`, and `custom`.
+- The documented worker uses a server-only Supabase elevated key (`SUPABASE_SECRET_KEY`, with legacy `SUPABASE_SERVICE_ROLE_KEY` compatibility).
+- The worker is bounded to one AI job per tick, has five attempts, recovers jobs left processing for 20 minutes, and applies delayed retries for quota/transient failures.
+- Owner-facing Operations APIs authenticate the session and route mutations through `gigo_operations_mutate`; audit events are read-only to authenticated clients and appended by the trusted Worker.
+- Existing tests cover owner scoping, mutation RPC security, schedule validation, cancellation/approval behavior, and evidence quality of briefing/review jobs.
+
+## Verified gaps and unknowns
+
+- The production database currently has no enabled schedules. Existing completed jobs do not prove that the Cron-triggered worker is currently running.
+- The presence of the Cron declaration in source does not prove that the latest code is deployed or that the required elevated Worker secret is configured.
+- The current UI and API need an explicit, evidence-backed scheduler health state; avoid presenting configuration as operational health.
+- The current runner is an internal-work runner. It is not a general external-action dispatcher.
+- No new migration should be introduced until the implementation's schema needs and current migration history are reconciled.
+
+## Phase objectives
+
+### 1. Scheduler health and observability
+
+Implement an owner-authenticated health view with distinct states:
+- `ready`: required configuration is present and a recent successful scheduler heartbeat is persisted.
+- `degraded`: configured, but last run failed or is stale beyond the documented threshold.
+- `not_configured`: required server-side scheduler credential or database RPC is unavailable.
+- `unknown`: health cannot be established; never infer success from a Cron declaration alone.
+
+Persist only non-secret operational metadata: heartbeat timestamp, run outcome, claimed/completed/failed counts, duration, and a bounded error code. Never return credential values, authorization headers, raw provider responses, or stack traces to the browser.
+
+### 2. Durable job lifecycle
+
+For each job, make the lifecycle observable: pending, claimed/processing, waiting for quota, waiting for worker, awaiting approval (where supported), completed, failed, or cancelled. Preserve atomic claiming and owner scoping. Every retry must remain idempotent and bounded.
+
+Add tests for:
+- duplicate Cron invocations and concurrent claims;
+- worker interruption and stale processing recovery;
+- retry delay and maximum attempts;
+- quota exhaustion without tight retry loops;
+- cancellation racing with claim/finish;
+- malformed or unsupported job types failing closed;
+- notification deduplication and accurate final status.
+
+### 3. Schedule reliability
+
+Verify interval/daily/weekly due-time calculation across time zones and daylight-saving transitions. Ensure disabled schedules never dispatch, duplicate schedule ticks do not create duplicate jobs, and schedule edits validate the complete resulting row. Surface next due time and last successful run from persisted records, not client calculations alone.
+
+### 4. Notifications and operator controls
+
+Verify that notifications are deduplicated, owner-scoped, and reflect persisted job outcomes. Keep global pause, per-schedule disable, job cancellation, and approval decisions auditable. A pause must prevent new work from being claimed without silently discarding already persisted work.
+
+### 5. Safe capability boundary
+
+Do not add external dispatch or financial execution as part of scheduler reliability. Outreach, publishing, and money movement remain separate capability projects with explicit policy, consent, limits, idempotency, audit, kill switches, and end-to-end provider tests. Unknown tool/job types remain denied.
+
+## Implementation sequence
+
+1. Add pure scheduler-health state derivation and unit tests.
+2. Add a server-side heartbeat/health record using the existing trusted Worker path; reconcile schema and migration history first.
+3. Expose a minimal owner-authenticated health API that reports status and safe metadata only.
+4. Add Operations Centre UI for scheduler health, last heartbeat, last outcome, and actionable configuration guidance.
+5. Add lifecycle/concurrency/retry/schedule tests above.
+6. Update `docs/DURABLE_JOB_SCHEDULER.md`, `memory.md`, and `docs/NEXT_SESSION_HANDOFF.md` with exact shipped behavior and activation state.
+7. Run the complete test suite, TypeScript, Worker build, SQL bundle parity, and exact-head CI. Do not deploy or activate production execution until the user explicitly authorizes it and production prerequisites are verified.
+
+## Acceptance criteria
+
+- The UI never labels the scheduler healthy merely because Cron is declared.
+- A fresh successful heartbeat is required for `ready`.
+- Missing secrets/configuration are reported without exposing values.
+- Health endpoints are owner-authenticated and do not use the service-role key in browser requests.
+- Concurrent invocations cannot claim the same job.
+- Failed/quota-limited jobs retry only within the bounded policy.
+- All operations remain owner-scoped, auditable, cancellable, and fail-closed.
+- No external outreach, publishing, or financial side effect is enabled by this phase.
