@@ -29,7 +29,7 @@ test("worker claims at most one generic job and uses bounded retry backoff", () 
   assert.match(worker, /gigo_claim_due_jobs","POST",\{p_limit:1\}/);
   assert.match(worker, /attempts >= 5/);
   assert.match(worker, /quota \? 60\*60\*1000 : 5\*60\*1000/);
-  assert.match(worker, /status:exhausted\?"failed":quota\?"waiting_for_quota":"waiting_for_worker"/);
+  assert.match(worker, /const status = exhausted \? "failed" : quota \? "waiting_for_quota" : "waiting_for_worker"/);
   assert.match(worker, /status=eq\.processing/);
 });
 
