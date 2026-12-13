@@ -3,7 +3,7 @@ export type SchedulerHealthStatus = "ready" | "degraded" | "not_configured" | "u
 export interface SchedulerHealthInput {
   /** True only when the Worker can see the required server-side credential. Never pass its value. */
   credentialConfigured: boolean;
-  /** True only after the health probe has verified the scheduler database RPC. */
+  /** True only after the health probe has read the private scheduler heartbeat table. */
   databaseProbeSucceeded: boolean;
   /** Timestamp of the last persisted scheduler heartbeat, or null when none exists. */
   lastHeartbeatAt: string | null;
