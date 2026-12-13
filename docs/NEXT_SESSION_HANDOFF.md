@@ -1301,3 +1301,14 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - The preceding failures on intermediate commits were test-assertion issues (first the bundle test still filtered through 0055; then a source assertion used the wrong spelling for the worker's retry expression). Both were corrected; the exact final head above passed.
 - PR #40 remains open and draft, mergeable, and unmerged. No deployment or production migration was performed.
 - Next: review the full PR diff and confirm migration 0056 against live schema without applying it. Then continue remaining Operations Centre lifecycle/UI work; do not merge or deploy without explicit authorization.
+
+
+## Final scheduler reliability checkpoint — 2026-12-13 18:45 WAT
+
+- Latest branch/PR head after documentation updates: `c34af8016c600fbf0ffddb314bd76c059de7da58`.
+- Exact-head GitHub Actions:
+  - GiGo checks run `49141958696`: success. TypeScript, Wrangler dry-run build, SQL bundle parity, all 334 tests, and high-severity dependency audit gate all passed.
+  - TypeScript typecheck run `49141958654`: success.
+- Live Supabase read-only check against project `evluebrvgleewebddhjl`: `scheduler_heartbeat` table does not exist yet; enabled schedules = 0; processing jobs = 0. This confirms migration 0056 remains unapplied. No SQL mutation was run.
+- PR #40 remains open, draft, and mergeable. Nothing has been merged or deployed. Cloudflare production remains unchanged.
+- Next safe step: review migration 0056 and the complete PR diff; then obtain explicit approval before applying the standalone migration or deploying the Worker. The historical setup bundle must not be run against the existing project.
