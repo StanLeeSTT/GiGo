@@ -835,7 +835,8 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
             id: `in.(${conversationIds.join(",")})`
           });
           const titleRows = await db(env, token, `/rest/v1/assistant_conversations?${titleParams.toString()}`) as Row[];
-          titleMap = new Map((Array.isArray(titleRows) ? titleRows : []).map(row => [String(row.id), typeof row.title === "string" ? row.title : null]));
+          titleMap = new Map<string, string | null>((Array.isArray(titleRows) ? titleRows : [])
+            .map(row => [String(row.id), typeof row.title === "string" ? row.title : null] as [string, string | null]));
         }
         historicalContext = ranked.map(row => ({
           role: row.role,
