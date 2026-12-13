@@ -121,6 +121,7 @@ Whop is an approved full-business-management integration direction. Merged main 
 ## Product direction and private Telegram
 
 - [Single-owner always-on operating system and Product Factory blueprint](docs/GIGO_PERSONAL_AUTONOMY_AND_PRODUCT_FACTORY.md)
+- [AI Brain context retrieval status and limitations](docs/AI_BRAIN_CONTEXT_RETRIEVAL.md)
 - [Private Telegram bot setup and commands](docs/TELEGRAM_BOT_SETUP.md)
 - [Daily briefing and notification architecture](docs/DAILY_BRIEFING_VOICE_AND_WHATSAPP.md)
 
