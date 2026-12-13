@@ -43,7 +43,7 @@ as $$
           'the','and','for','with','from','that','this','about','what','when','where','were',
           'have','has','had','our','your','their','into','onto','then','than','them','they',
           'you','are','was','how','why','who','which','previous','conversation','conversations',
-          'discussion','discussions','please','tell','show','find','search','continue','okay',
+          'discussion','discussions','please','did','tell','show','find','search','continue','okay',
           'stopped','yes','next','gigo'
         )
       order by token
