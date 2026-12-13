@@ -25,7 +25,9 @@ test("scheduler health endpoint is authenticated and returns only safe persisted
   assert.match(route, /scheduler_heartbeat\?select=last_heartbeat_at,last_outcome,duration_ms,dispatched_jobs,claimed_jobs,completed_jobs,retried_jobs,failed_jobs,error_code/);
   assert.doesNotMatch(route, /SUPABASE_SECRET_KEY\s*:/);
   assert.doesNotMatch(route, /authorization\s*:/i);
-  assert.match(route, /deriveSchedulerHealth\(/);\n  assert.match(route, /Cache-Control", "private, no-store/);\n  assert.match(route, /last_outcome:/);
+  assert.match(route, /deriveSchedulerHealth\(/);
+  assert.match(route, /Cache-Control", "private, no-store/);
+  assert.match(route, /last_outcome:/);
 });
 
 test("heartbeat table is service-role-only and constrained to one singleton row", () => {
@@ -41,5 +43,7 @@ test("Operations Centre renders live scheduler health instead of claiming the ru
   assert.doesNotMatch(page, /Background runner active/);
   assert.match(client, /api\.request\("\/api\/v1\/operations\/health"\)/);
   assert.match(client, /Background scheduler healthy/);
-  assert.match(client, /Background scheduler status unknown/);\n  assert.match(client, /health\.error_code/);\n  assert.match(client, /health\.heartbeat_age_ms/);
+  assert.match(client, /Background scheduler status unknown/);
+  assert.match(client, /health\.error_code/);
+  assert.match(client, /health\.heartbeat_age_ms/);
 });
