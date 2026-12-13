@@ -15,7 +15,7 @@ test('one-file Supabase bundle contains canonical migrations 0010-0057 and times
   const marker = /-- BEGIN CANONICAL MIGRATION ([^\r\n]+)\r?\n-- =+\r?\n\r?\n([\s\S]*?)\r?\n\r?\n-- END CANONICAL MIGRATION \1/g;
   const embedded = [...bundle.matchAll(marker)];
 
-  assert.equal(expectedFiles.length, 49, 'expected canonical migrations 0010-0057 plus two timestamped security/performance migrations');
+  assert.equal(expectedFiles.length, 50, 'expected canonical migrations 0010-0057 plus two timestamped security/performance migrations');
   assert.match(expectedFiles.at(-2), /^[0-9]{14}_harden_trigger_function_privileges\.sql$/);
   assert.match(expectedFiles.at(-1), /^[0-9]{14}_optimize_rls_auth_initplans\.sql$/);
   assert.deepEqual(embedded.map((match) => match[1]), expectedFiles);
