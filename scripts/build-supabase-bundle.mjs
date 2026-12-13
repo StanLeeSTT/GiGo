@@ -59,6 +59,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
   } else {
     writeFileSync(bundlePath, buildSupabaseBundle(), "utf8");
-    process.stdout.write("Updated supabase/GIGO_ONE_FILE_SETUP.sql from canonical migrations 0010-0056 and the timestamped security/performance migrations.\n");
+    process.stdout.write("Updated supabase/GIGO_ONE_FILE_SETUP.sql from canonical migrations 0010-0057 and the timestamped security/performance migrations.\n");
   }
 }
