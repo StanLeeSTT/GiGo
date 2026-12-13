@@ -653,7 +653,7 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
     const query = typeof args.query === "string" ? args.query.trim() : "";
     if (!query || query.length > 500) return { error: "A search query of 1–500 characters is required." };
     const matches = await loadRelevantMemories(env, token, query);
-    return { query, matches, searched_count: matches.length, search_method: "owner_scoped_full_text_with_compatibility_fallback" };
+    return { query, matches, match_count: matches.length, search_method: "owner_scoped_full_text_with_compatibility_fallback" };
   }
   if (name === "memory_update") {
     if (!validUuid(args.id)) return { error: "A valid memory item id is required." };
@@ -674,7 +674,7 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
         p_query: query, p_limit: 25, p_exclude_conversation_id: null,
         p_exclude_message_id: excludedMessageId && validUuid(excludedMessageId) ? excludedMessageId : null
       }) as Row[];
-      return { query, searched_messages: Array.isArray(matches) ? matches.length : 0, matches: Array.isArray(matches) ? matches : [], search_method: "postgres_full_text" };
+      return { query, match_count: Array.isArray(matches) ? matches.length : 0, matches: Array.isArray(matches) ? matches : [], search_method: "postgres_full_text" };
     } catch {
       // Fall through to the bounded compatibility search below.
     }
