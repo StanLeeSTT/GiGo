@@ -2774,8 +2774,11 @@ export default {
         lastOutcome: heartbeat?.last_outcome === "success" || heartbeat?.last_outcome === "failure" ? heartbeat.last_outcome : null,
         now: new Date()
       });
+      const healthHeaders = new Headers(headers);
+      healthHeaders.set("Cache-Control", "private, no-store");
       return json({ data: {
         ...health,
+        last_outcome: heartbeat?.last_outcome === "success" || heartbeat?.last_outcome === "failure" ? heartbeat.last_outcome : null,
         duration_ms: typeof heartbeat?.duration_ms === "number" ? heartbeat.duration_ms : null,
         dispatched_jobs: Number(heartbeat?.dispatched_jobs ?? 0),
         claimed_jobs: Number(heartbeat?.claimed_jobs ?? 0),
@@ -2783,7 +2786,7 @@ export default {
         retried_jobs: Number(heartbeat?.retried_jobs ?? 0),
         failed_jobs: Number(heartbeat?.failed_jobs ?? 0),
         error_code: typeof heartbeat?.error_code === "string" ? heartbeat.error_code : null
-      } }, 200, headers);
+      } }, 200, healthHeaders);
     }
 
     const operationsRoutes: Record<string, OperationsResource> = {
