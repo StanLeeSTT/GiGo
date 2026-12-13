@@ -2980,3 +2980,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Exact branch head `c2650c48f77fc50a25709a2b8a1195c08b7fa247` passed GitHub Actions run `49144697352`: TypeScript typecheck, Worker build, SQL bundle parity, full npm test suite and high-severity dependency audit gate all passed. An earlier intermediate head failed typecheck; the unknown database-field typing and Map tuple inference were corrected before the passing run.
 - Scope: no database migration, provider, paid API, secret, live SQL, production deployment, external action, merge or provider activation. This is lexical relevance ranking over a bounded recent history window, not semantic/vector search or complete historical recall. Older targeted lookups still use the existing `conversations_search` tool.
 - Next: open a focused PR and verify both required PR workflows on its exact head. Keep PR #40 (Operations Centre scheduler reliability) separate and unmerged. Later consider indexed full-text search for the complete private conversation archive; do not introduce a paid embedding dependency.
+
+
+## AI Brain workspace continuity snapshot — 2026-12-13 addendum
+
+- Extended PR #42 with conditional current-state context for resume/planning requests: up to 10 recent projects, 15 tasks and 10 jobs, using the signed-in owner's RLS session. Job prompts and arbitrary progress payloads are not injected. Each query is independently best-effort; ordinary chat skips these extra reads.
+- Added intent and runtime integration tests and updated `docs/AI_BRAIN_CONTEXT_RETRIEVAL.md`.
+- Exact implementation head `036d931a0f5dcb10d6437c92cce242b169ca8f4d` passed push run `49145494468`, PR GiGo checks `49145496779` and PR TypeScript typecheck `49145496809`.
+- PR #42 remains draft and unmerged; no deployment, schema migration, secret or provider change.
