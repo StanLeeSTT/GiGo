@@ -10,12 +10,12 @@ const bundlePath = join(root, 'supabase', 'GIGO_ONE_FILE_SETUP.sql');
 test('one-file Supabase bundle contains canonical migrations 0010-0056 and timestamped security/performance migrations exactly once and in order', () => {
   const bundle = readFileSync(bundlePath, 'utf8');
   const expectedFiles = readdirSync(migrationsDir)
-    .filter((name) => /^(?:00(?:1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-5])|[0-9]{14})_.*\.sql$/.test(name))
+    .filter((name) => /^(?:00(?:1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-6])|[0-9]{14})_.*\.sql$/.test(name))
     .sort();
   const marker = /-- BEGIN CANONICAL MIGRATION ([^\r\n]+)\r?\n-- =+\r?\n\r?\n([\s\S]*?)\r?\n\r?\n-- END CANONICAL MIGRATION \1/g;
   const embedded = [...bundle.matchAll(marker)];
 
-  assert.equal(expectedFiles.length, 49, 'expected canonical migrations 0010-0055 plus two timestamped security/performance migrations');
+  assert.equal(expectedFiles.length, 49, 'expected canonical migrations 0010-0056 plus two timestamped security/performance migrations');
   assert.match(expectedFiles.at(-2), /^[0-9]{14}_harden_trigger_function_privileges\.sql$/);
   assert.match(expectedFiles.at(-1), /^[0-9]{14}_optimize_rls_auth_initplans\.sql$/);
   assert.deepEqual(embedded.map((match) => match[1]), expectedFiles);
