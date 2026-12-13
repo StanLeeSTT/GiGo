@@ -1288,3 +1288,10 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Exact head `c2650c48f77fc50a25709a2b8a1195c08b7fa247` passed GitHub Actions run `49144697352`: typecheck, Worker build, SQL bundle parity, npm tests and dependency audit gate succeeded. First intermediate attempt failed typecheck; corrected type signatures and reran successfully.
 - No PR opened yet; no merge, deployment, live SQL, secrets or external actions. This is lexical retrieval over a bounded recent window, not semantic/vector search or full-history recall.
 - Next: open a focused PR, check exact-head PR workflows, then continue the AI planning/tool-orchestration audit. Keep PR #40 separate and do not merge/deploy/apply migrations without explicit approval.
+
+
+## AI Brain workspace continuity snapshot — 2026-12-13 addendum
+
+- PR #42 now also loads up to 10 recent projects, 15 tasks and 10 jobs for resume/planning requests only. Reads are owner-RLS scoped and independently best-effort; no job prompt or arbitrary progress payload is added to the prompt.
+- Exact head `036d931a0f5dcb10d6437c92cce242b169ca8f4d` passed push run `49145494468`, PR GiGo checks `49145496779` and PR TypeScript typecheck `49145496809`.
+- No merge/deployment or production changes.
