@@ -50,3 +50,20 @@ Cloudflare documents Cron Triggers at one-minute granularity. Its Free Workers p
 - `custom`: performs an internal task described by the owner.
 
 This first runner stores reports for owner review. It does not automatically turn recommendations into external actions.
+
+
+## Runtime health and heartbeat
+
+The Worker persists one non-secret heartbeat row in `public.scheduler_heartbeat` after each configured Cron tick. It records the tick timestamp and outcome, duration, dispatched/claimed/completed/retried/failed job counts, and a bounded error code. It never stores credentials, authorization headers, raw provider payloads or stack traces.
+
+Migration `0056_scheduler_runtime_heartbeat.sql` creates the singleton table and grants access only to the service role. The Worker uses its server-side Supabase secret key to update and read the row. The owner-authenticated endpoint `GET /api/v1/operations/health` returns safe health metadata; the browser never receives the elevated key.
+
+The Operations Centre derives four states:
+- `ready`: database probe and credential are available and the latest persisted tick succeeded within five minutes.
+- `degraded`: the latest tick failed or the heartbeat is older than five minutes.
+- `not_configured`: the server credential or heartbeat-table database probe is unavailable.
+- `unknown`: the database is reachable but no valid persisted heartbeat exists.
+
+A missing or unapplied migration will appear as an unavailable health probe, not as a healthy scheduler. A missing Worker credential is reported as not configured. The one-minute Cron declaration alone is never treated as runtime evidence.
+
+Migration 0056 is source-only on the current feature branch and has not been applied to the live Supabase project. Do not run the historical one-file setup bundle against the existing database. Apply the standalone migration once, only after explicit owner approval and a live schema check.
