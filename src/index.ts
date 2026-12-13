@@ -2751,7 +2751,9 @@ export default {
       if (request.method !== "GET") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is supported." } }, 405, headers);
       const token = bearerToken(request);
       if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to view scheduler health." } }, 401, headers);
-      const userId = await verifiedUserId(token, env);
+      let userId: string | null = null;
+      try { userId = await verifiedUserId(token, env); }
+      catch { return json({ error: { code: "AUTH_PROVIDER_UNAVAILABLE", message: "Could not verify your account." } }, 502, headers); }
       if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
       const credentialConfigured = Boolean(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY);
       let databaseProbeSucceeded = false;
