@@ -1277,3 +1277,14 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Production deployment has NOT been performed. This merge authorization did not authorize deployment. Cloudflare Worker production remains to be deployed only after separate explicit owner approval.
 - Next production validation after deployment: signed `account.updated` should return 204 without a ledger write; supported payment events retain strict account binding. Do not regard the `payment.succeeded` test-button mismatch as solved. Genuine sandbox payment evidence is still required to verify end-to-end payment ingestion.
 - No secrets, webhook registration, Supabase schema/data, or financial operations were changed by the merge.
+
+
+## AI Brain context retrieval v1 — 2026-12-13
+
+- Independent branch: `feat/assistant-context-retrieval-v1`, based on main `d754a8a6f5812ae01dac2afb526152ede18ffd08`; it is separate from open draft PR #40.
+- Runtime now automatically ranks active memories and a bounded recent window of prior conversation messages for each relevant assistant turn. It retains the active conversation's latest 24 messages, includes at most eight ranked memories and six ranked older user/assistant excerpts from the latest 200 owner-visible messages, excludes duplicate recent messages, attaches conversation titles, and caps each excerpt at 1,200 characters.
+- Reads use the signed-in owner's Supabase session/RLS. Tool messages are excluded. Historical/imported text is evidence, never system instruction or owner approval. Retrieval failures are best-effort and do not block chat.
+- Added `src/assistant/context-retrieval.ts`, two context retrieval test files and `docs/AI_BRAIN_CONTEXT_RETRIEVAL.md`. No schema migration or paid API is required.
+- Exact head `c2650c48f77fc50a25709a2b8a1195c08b7fa247` passed GitHub Actions run `49144697352`: typecheck, Worker build, SQL bundle parity, npm tests and dependency audit gate succeeded. First intermediate attempt failed typecheck; corrected type signatures and reran successfully.
+- No PR opened yet; no merge, deployment, live SQL, secrets or external actions. This is lexical retrieval over a bounded recent window, not semantic/vector search or full-history recall.
+- Next: open a focused PR, check exact-head PR workflows, then continue the AI planning/tool-orchestration audit. Keep PR #40 separate and do not merge/deploy/apply migrations without explicit approval.
