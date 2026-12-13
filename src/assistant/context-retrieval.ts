@@ -62,3 +62,8 @@ export function rankConversationContext(query: string, rows: ContextRow[], limit
       relevance: item.score
     }));
 }
+
+/** Load current project/task/job state only for requests that imply resuming or planning work. */
+export function shouldLoadWorkspaceContext(query: string): boolean {
+  return /\b(start|startup|resume|continue|what next|next steps|status|progress|project|projects|task|tasks|job|jobs|schedule|schedules|plan|planning|blocked|overdue)\b/i.test(query);
+}
