@@ -1371,3 +1371,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Live Supabase read-only inspection: 3 memory records, 110 messages, 22 conversations; no vector, pg_trgm or unaccent extension. Native FTS query syntax was verified read-only. Migration 0057 has NOT been applied.
 - No production schema/data mutation, Worker deployment, merge, provider activation, outreach or financial execution occurred. Do not run the historical one-file setup bundle against production.
 - Next: final exact-head CI after documentation/PR metadata, create stacked PR #41 against PR #40's feature branch, review migration/function security and tool runtime diff, then continue AI planning/context and business intelligence.
+
+## AI Brain context-budget hardening — 2026-12-13
+
+- Added prompt-size guards in src/assistant/context.ts: current dialogue is bounded to 28,000 characters / 24 messages, preserving newest turns; recalled memory entries are capped at 10 × 1,000 characters; prior conversation excerpts at 6 × 1,200 characters; large tool results are compacted to a 12,000-character model payload.
+- The runtime now uses those bounds before constructing model messages and before appending tool outputs. This protects smaller free-tier model context windows from oversized histories and large CRM/research result sets.
+- Exact implementation HEAD a51f08717c591d8bce4647d036e8dbd35d18dc1a passed GiGo checks run 49144367008: 344/344 tests, TypeScript, Wrangler dry-run build, SQL bundle parity through 0057 and dependency audit (0 vulnerabilities).
+- PR #41 is open and draft, stacked on PR #40: https://github.com/StanLeeSTT/GiGo/pull/41. Base branch is feat/operations-centre-reliability-phase; merge PR #40 first.
+- Migration 0057 remains unapplied; no production SQL, deployment, merge or external action occurred.
