@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildContextSearchQuery } from "../src/assistant/context.ts";
+import { buildContextSearchQuery, boundConversationHistory, compactContextRows, compactToolResult } from "../src/assistant/context.ts";
 
 const runtime = readFileSync(new URL("../src/assistant/runtime.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/0057_assistant_context_search.sql", import.meta.url), "utf8");
@@ -50,4 +50,24 @@ test("search migration uses indexed native full-text search and owner-scoped inv
   assert.match(migration, /grant execute on function public\.gigo_search_memory\(text, integer\) to authenticated/);
   assert.match(migration, /grant execute on function public\.gigo_search_conversations\(text, integer, uuid, uuid\) to authenticated/);
   assert.doesNotMatch(migration, /security definer|create extension/i);
+});
+
+
+test("conversation history preserves newest turns within a bounded prompt budget", () => {
+  const rows = [
+    { role: "user", content: "old".repeat(1000) },
+    { role: "assistant", content: "middle".repeat(1000) },
+    { role: "user", content: "newest question" }
+  ];
+  const bounded = boundConversationHistory(rows, 5000, 24);
+  assert.equal(bounded.at(-1)?.content, "newest question");
+  assert.ok(bounded.reduce((sum, row) => sum + String(row.content).length, 0) <= 5000);
+});
+
+test("recalled records and tool results are compacted before entering model context", () => {
+  const memories = compactContextRows(Array.from({ length: 20 }, (_, i) => ({ id: String(i), content: "x".repeat(3000) })), 10, 1000);
+  assert.equal(memories.length, 10);
+  assert.ok(memories.every(row => String(row.content).length <= 1000));
+  const compacted = compactToolResult({ records: Array.from({ length: 30 }, (_, i) => ({ id: i, content: "z".repeat(3000) })) }, 12000);
+  assert.ok(JSON.stringify(compacted).length <= 12000);
 });
