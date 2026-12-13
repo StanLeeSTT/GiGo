@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { contextTerms, rankConversationContext, rankMemoryContext } from "../src/assistant/context-retrieval.ts";
+
+test("context terms remove generic words, duplicates and unsafe punctuation", () => {
+  assert.deepEqual(contextTerms("Please continue GiGo scheduler, scheduler!"), ["gigo","scheduler"]);
+});
+
+test("memory retrieval ranks exact relevant content above incidental category matches", () => {
+  const rows = [
+    { id: "a", category: "project", content: "Whop webhook diagnostics", is_active: true, updated_at: "2026-12-01" },
+    { id: "b", category: "project", content: "GiGo scheduler heartbeat and Operations Centre reliability", is_active: true, updated_at: "2026-12-02" },
+    { id: "c", category: "project", content: "GiGo scheduler heartbeat", is_active: false, updated_at: "2026-12-03" }
+  ];
+  const ranked = rankMemoryContext("GiGo scheduler heartbeat", rows);
+  assert.equal(ranked[0].id, "b");
+  assert.equal(ranked.some(row => row.id === "c"), false);
+});
+
+test("memory retrieval returns an empty result when the query has no useful terms", () => {
+  assert.deepEqual(rankMemoryContext("please continue again", []), []);
+});
+
+test("conversation retrieval prefers matching owner statements and preserves provenance", () => {
+  const rows = [
+    { id: "assistant", role: "assistant", content: "We discussed scheduler reliability and heartbeat migration.", created_at: "2026-12-13T10:00:00Z" },
+    { id: "user", role: "user", content: "Please finish GiGo scheduler heartbeat reliability.", created_at: "2026-12-12T10:00:00Z" },
+    { id: "tool", role: "tool", content: "GiGo scheduler heartbeat reliability", created_at: "2026-12-13T11:00:00Z" }
+  ];
+  const ranked = rankConversationContext("GiGo scheduler heartbeat reliability", rows);
+  assert.equal(ranked[0].id, "user");
+  assert.deepEqual(ranked[0].matched_terms, ["gigo","scheduler","heartbeat","reliability"]);
+  assert.equal(ranked.some(row => row.id === "tool"), false);
+});
+
+test("conversation retrieval bounds excerpts and result count", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    id: String(i), role: "user", content: "GiGo scheduler " + "x".repeat(1500), created_at: new Date(2026, 0, i + 1).toISOString()
+  }));
+  const ranked = rankConversationContext("GiGo scheduler", rows, 99);
+  assert.equal(ranked.length, 8);
+  assert.equal(ranked[0].content.length, 1200);
+});
