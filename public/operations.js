@@ -20,6 +20,21 @@ async function load(){
  $("#job-list").querySelectorAll("[data-cancel-job]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await api.request("/api/v1/operations/jobs?id="+encodeURIComponent(b.dataset.cancelJob),{method:"PATCH",body:JSON.stringify({status:"cancelled"})});await load();}catch(e){alert(e.message);b.disabled=false;}}));
  $("#schedule-list").innerHTML=schedules.length?schedules.map(s=>'<article class="data-card"><div><h3>'+api.esc(s.name)+'</h3><p>'+api.esc(s.schedule_type)+' · '+api.esc(s.job_type)+' · Next: '+fmt(s.next_run_at)+'</p></div><div class="operation-actions"><span class="status-pill">'+(s.is_enabled?"Enabled":"Paused")+'</span><button class="secondary-button" data-toggle-schedule="'+api.esc(s.id)+'" data-enabled="'+String(!!s.is_enabled)+'">'+(s.is_enabled?"Pause":"Enable")+'</button></div></article>').join(""):'<div class="empty-card">No routines saved yet.</div>';
  $("#schedule-list").querySelectorAll("[data-toggle-schedule]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await api.request("/api/v1/operations/schedules?id="+encodeURIComponent(b.dataset.toggleSchedule),{method:"PATCH",body:JSON.stringify({is_enabled:b.dataset.enabled!=="true"})});await load();}catch(e){alert(e.message);b.disabled=false;}}));
+ try{
+  const health=await api.request("/api/v1/operations/health");
+  const titles={ready:"Background scheduler healthy",degraded:"Background scheduler needs attention",not_configured:"Background scheduler not configured",unknown:"Background scheduler status unknown"};
+  const details={
+   ready:"A recent successful Worker heartbeat is recorded. Last tick: "+fmt(health.last_heartbeat_at)+". Completed "+Number(health.completed_jobs||0)+" job(s); "+Number(health.retried_jobs||0)+" retried and "+Number(health.failed_jobs||0)+" failed.",
+   degraded:"The latest scheduler tick failed or its heartbeat is stale. Last tick: "+fmt(health.last_heartbeat_at)+". Review the Worker configuration and recent job activity before relying on scheduled routines.",
+   not_configured:"GiGo could not verify the scheduler's required server-side database connection. Check the Worker secret and apply the reviewed scheduler heartbeat migration before enabling routines.",
+   unknown:"The database is reachable, but GiGo has no persisted scheduler heartbeat yet. A Cron declaration alone does not prove the Worker is running."
+  };
+  $("#scheduler-status-title").textContent=titles[health.status]||titles.unknown;
+  $("#scheduler-status-detail").textContent=details[health.status]||details.unknown;
+ }catch(e){
+  $("#scheduler-status-title").textContent="Scheduler health unavailable";
+  $("#scheduler-status-detail").textContent="GiGo could not retrieve its runtime health record. Existing jobs and schedules remain saved; this page will not assume the background runner is healthy.";
+ }
  $("#event-list").innerHTML=events.length?events.slice(0,30).map(e=>card(e.title,e.detail||e.event_type+" · "+fmt(e.created_at),e.severity)).join(""):'<div class="empty-card">No operations events recorded yet.</div>';
  $("#notification-list").innerHTML=notices.length?notices.slice(0,30).map(n=>card(n.title,n.body+" · "+fmt(n.created_at),n.status)).join(""):'<div class="empty-card">The in-app notification queue is empty.</div>';
  $("#approval-list").querySelectorAll("[data-decision]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await api.request("/api/v1/operations/approvals?id="+encodeURIComponent(b.dataset.id),{method:"PATCH",body:JSON.stringify({status:b.dataset.decision,decision_note:"Owner decision from Operations Centre"})});await load();}catch(e){alert(e.message);b.disabled=false;}}));
