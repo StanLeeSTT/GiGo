@@ -10,7 +10,8 @@ const client = readFileSync(root + "/public/operations.js", "utf8");
 
 test("scheduler heartbeat stores only bounded operational metadata after each configured tick", () => {
   assert.match(worker, /async function persistSchedulerHeartbeat/);
-  assert.match(worker, /last_heartbeat_at: new Date\(\)\.toISOString\(\)/);\n  assert.match(worker, /updated_at: new Date\(\)\.toISOString\(\)/);
+  assert.match(worker, /last_heartbeat_at: new Date\(\)\.toISOString\(\)/);
+  assert.match(worker, /updated_at: new Date\(\)\.toISOString\(\)/);
   assert.match(worker, /duration_ms: Math\.max\(0, Date\.now\(\) - startedAt\)/);
   assert.match(worker, /errorCode = "SCHEDULER_TICK_FAILED"/);
   assert.match(worker, /error_code: errorCode \?\? \(outcome === "failure" \? "JOB_EXECUTION_FAILURE" : null\)/);
