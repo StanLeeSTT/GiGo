@@ -67,3 +67,7 @@ The Operations Centre derives four states:
 A missing or unapplied migration will appear as an unavailable health probe, not as a healthy scheduler. A missing Worker credential is reported as not configured. The one-minute Cron declaration alone is never treated as runtime evidence.
 
 Migration 0056 is source-only on the current feature branch and has not been applied to the live Supabase project. Do not run the historical one-file setup bundle against the existing database. Apply the standalone migration once, only after explicit owner approval and a live schema check.
+
+## Reliability regression coverage
+
+The test suite now asserts that schedule dispatch locks enabled due rows, computes daily/weekly runs in the configured IANA timezone, and uses an idempotency key; generic claims use `FOR UPDATE SKIP LOCKED`, a strict job-type allowlist and a five-attempt ceiling; stale processing jobs recover after 20 minutes; retries are delayed; and cancellation does not claim to interrupt a job already in processing. These are source/SQL invariant tests, not a substitute for a live concurrent database load test.
