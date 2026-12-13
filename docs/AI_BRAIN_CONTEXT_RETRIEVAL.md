@@ -11,7 +11,7 @@ For each normal chat turn, GiGo now:
 - Looks up conversation titles for those selected excerpts so the model can distinguish which discussion they came from.
 - Treats retrieval as best-effort. A history-search failure does not prevent ordinary chat from working.
 
-The bounded recent-message query can use the existing `assistant_messages(user_id, created_at DESC)` index. It does not scan an unbounded message table or send all historical conversations to the model.
+The bounded recent-message query can use the existing `assistant_messages(user_id, created_at DESC)` index. It does not scan an unbounded message table or send all historical conversations to the model. For resume/planning requests (for example, “continue”, “what next”, project/task/job status), GiGo also loads a compact snapshot of up to 10 recent projects, 15 tasks and 10 jobs. Each snapshot query is independently best-effort; ordinary chat does not pay for these extra reads.
 
 ## Trust and privacy boundaries
 
@@ -20,6 +20,7 @@ The bounded recent-message query can use the existing `assistant_messages(user_i
 - Retrieved memory and conversation text is evidence/data, not system instructions. Imported ChatGPT conversations and old assistant suggestions cannot override current policy or count as owner approval.
 - The active conversation's recent messages are not duplicated in the retrieved historical excerpts.
 - Context excerpts are capped at 1,200 characters and the number of injected records is bounded.
+- Workspace snapshots contain only owner-scoped project/task/job metadata; job prompts and arbitrary progress payloads are not injected.
 - No credentials, provider keys, secrets, or other users' records are included by this retrieval code.
 
 ## Known limitations and next phase
