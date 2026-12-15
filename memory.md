@@ -3018,3 +3018,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Corrected stale assistant job-tool messaging: pending jobs are not claimed as started; runtime now directs GiGo to check scheduler health and persisted job status rather than claiming the runner is absent or definitely active.
 - Updated `docs/GIGO_AUTONOMOUS_OPERATING_MANUAL.md`; added runtime-selection and stale-job-claim regression tests.
 - No schema migration, external action, provider activation, secret change, Supabase mutation, merge or deployment. Existing task schema has no first-class dependency column; dependency references remain descriptive until a deliberate migration adds that feature.
+
+
+## Browser voice UX v2 — 2026-12-15
+
+- Fresh branch `feat/assistant-browser-voice-ux-v2` is based on current main after PR #45. Supersedes stale PR #47 branch.
+- Browser speech recognition now leaves editable transcript for owner review; no auto-send. Send is disabled during active capture. Owner can cancel capture/clear draft, stop speech output, and disable speech output to cancel playback.
+- Language-aware browser voice selection and foreground-only limitations are documented. Browser-native APIs only; no paid speech API, telephony, background calling or server-side voice.
+- Added browser voice regression tests. No schema, secret, provider, outbound or external action.
+- Next: fresh branch CI, merge after checks; verify production separately.
