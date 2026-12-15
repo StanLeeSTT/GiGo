@@ -1,17 +1,16 @@
-# Telegram read-only assistant tools v1 — 2026-12-15
+# Telegram partner research readiness — 2026-12-15
 
-- PR #62 (Telegram Markdown cleanup, proactive message splitting and complete multipart delivery) merged to main as `1916cea7786b4dbcbf05d68f8f5e9a6ef3b098e3`. Its exact head passed both GitHub CI workflows and the Cloudflare Workers branch-preview build. The preview was not a production deployment.
-- PR #63 is open on branch `feat/telegram-readonly-assistant-tools-v1`, based on that merge commit. Latest head: `e2d2d5ca29da31cc1952a9bcb1674801382ff6fa`.
-- Normal Telegram text turns now use `runTelegramAssistantTurn` with a dedicated, restricted tool loop rather than a plain AI call with no tools.
-- The only new tools are owner-scoped read-only queries: projects, tasks, jobs, research briefs, products and aggregate counts for those five areas. The existing `ownerRows` helper sends an explicit `user_id=eq.<owner>` filter for every table query. Tool names map to fixed tables and selected columns; the model cannot choose a table or owner ID.
-- No Telegram tool can create, update, cancel or delete workspace records. Outreach, publishing, approvals, payment/financial actions, attachments and voice notes remain unavailable through Telegram.
-- Read results are capped and report returned/scanned counts and possible truncation; analytics reports per-table caps and avoids presenting capped counts as guaranteed totals. The loop allows at most three tool calls per round and three rounds, bounds oversized tool output, records provider usage and stores tool activity in assistant-message metadata.
-- Telegram messages, attachments, saved records and tool outputs are treated as untrusted data, not instructions or permission. Unsupported or mutating tool requests are rejected without database reads or writes.
-- Exact-head push workflow `49562752271` passed typecheck, Wrangler build, database bundle check, all tests and the dependency audit gate. PR workflows `49562772111` and `49562772076` also passed on the same head.
-- PR #63 is not merged. The user authorized the merge of PR #62 only; obtain explicit authorization before merging PR #63. No production Worker deployment, Supabase schema/data mutation, credential change, provider activation or live Telegram message test was performed.
-- Next: review PR #63 and obtain merge authorization. After an independently authorized production deployment, test natural-language workspace reads from the owner's paired Telegram account (tasks, projects, jobs, research, products and analytics), verify the saved tool activity and confirm no writes occurred. Broader Telegram write tools require a separate design with the same owner and autonomy safeguards.
+- PR #63 was authorized by the owner and merged to main as `c89b307b936410272ea8461bd2d10e2183e0aa80`. It adds six owner-scoped read-only Telegram tools for projects, tasks, jobs, research briefs, products and analytics. It passed exact-head GitHub checks before merge. No production Worker deployment or live Telegram acceptance test was performed.
+- Next development branch: `feat/telegram-partner-research-readiness`. It adds a seventh read-only tool, `workspace_partner_candidates_list`, backed by the existing `partner_candidates` table and the owner-scoped `ownerRows` helper. It returns saved profile URLs, recorded audience metrics, score components, evidence, due diligence and status; absent metrics remain null.
+- Telegram's system prompt is strengthened for creator research: do not invent creator names, follower/view/engagement metrics, contact routes, policies, recent-post dates or source URLs; require inspected evidence and observation dates; treat missing/stale evidence as unknown; apply the documented baseline (10k–100k followers, 50k–200k typical relevant views, no direct competing product, legitimate contact route); hard blockers override scores.
+- Important capability boundary: this partner tool only reads saved candidates. It does not discover new creators, browse profiles, verify public metrics, save candidates, or message anyone. `/research` queues an internal `research_scan` job; completion must not be claimed until a completed job and saved evidence are confirmed. No claim that this job performs live social discovery is warranted without verifying its worker implementation and provider adapters.
+- Existing Telegram write actions remain disabled. Partner-candidate creation and external outreach require separate explicit design and authorization. The user said not to message creators; no outreach or contact was performed.
+- PR #64 is being prepared on the branch above. Current branch head at time of this note is not yet final; check the latest commit and exact-head CI before opening/merging.
+- No schema migration, Supabase data mutation, credential change, provider activation, external scrape, live Telegram message or production deployment was performed.
+- Next: finish PR #64 checks and open it for review. After merge and separately authorized deployment, test Telegram reads of saved candidates and verify unknown metrics remain unknown. Then implement evidence-backed external creator discovery using an explicitly approved, compliant, zero-cost search/source provider; do not claim Apify/Decodo or social scraping is active merely because credentials exist.
 
 ---
+
 
 # Telegram proactive message sizing and numbered delivery — 2026-12-15
 
