@@ -3044,3 +3044,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Daily briefing is already an implemented internal job category and the existing schedule form supports daily routines in `Africa/Lagos`; no default routine is silently enabled. Owner must create/enable a daily briefing at the chosen time.
 - Health is based on server-side credential presence, successful private heartbeat-table probe and recent persisted tick. Cron declaration alone is not proof of execution.
 - Migration 0056 is source-only and NOT applied to live Supabase. Do not deploy as healthy until migration 0056 is separately applied and Worker has server-side Supabase credential. No live SQL, secret mutation, merge or deployment.
+
+
+## Browser voice UX v5 — 2026-12-15
+
+- Fresh branch `feat/assistant-browser-voice-ux-v5` is based on current main after PR #56 (scheduler heartbeat/health) merged at `ee0bf0f721c913b501ab63892596ca00b1e69cf8`. Supersedes stale PR #55 branch.
+- Browser speech recognition leaves editable transcript for owner review; no auto-send. Send is disabled during active capture. Owner can cancel capture/clear draft, stop speech output, and disable speech output to cancel playback.
+- Language-aware browser voice selection and foreground-only limitations are documented. Browser-native APIs only; no paid speech API, telephony, background calling or server-side voice.
+- Added browser voice regression tests. No schema, secret, provider, outbound or external action.
+- Fresh branch CI required before merge; production deployment is separate.
