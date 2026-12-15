@@ -1,3 +1,4 @@
+import { getOperatingPlaybook } from "../src/assistant/operating-instructions.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -51,4 +52,9 @@ test("cross-module playbook defines evidence-aware handoffs without authorizing 
   assert.match(instructions, /Research → opportunity validation → Product Studio/);
   assert.match(instructions, /Drafts stay drafts/);
   assert.match(instructions, /external sending, publishing, agreements and financial actions remain blocked/);
+});
+
+test("planning and cross-module requests select their matching playbooks at runtime", () => {
+  assert.match(getOperatingPlaybook("Break this goal into tasks and dependencies"), /PLANNING \/ TASK ORCHESTRATION/);
+  assert.match(getOperatingPlaybook("Coordinate this end-to-end business workflow across modules"), /MODULE COORDINATION/);
 });
