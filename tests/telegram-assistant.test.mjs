@@ -67,7 +67,7 @@ test("Telegram analytics reads only owner-scoped records and computes overdue ta
     if (round === 1) return modelResult({ tool_calls: [{ id: "call_analytics", function: { name: "workspace_analytics_snapshot", arguments: "{}" } }] });
     const toolMessage = messages.find(message => message.role === "tool" && message.tool_call_id === "call_analytics");
     const snapshot = JSON.parse(toolMessage.content);
-    assert.equal(snapshot.projects.total, 1);
+    assert.equal(snapshot.projects.returned_records, 1);
     assert.equal(snapshot.tasks.overdue, 1);
     assert.equal(snapshot.tasks.by_status.todo, 1);
     return modelResult({ content: "One task is overdue." });
