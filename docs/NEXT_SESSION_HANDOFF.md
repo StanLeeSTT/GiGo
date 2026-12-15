@@ -1,10 +1,25 @@
+# Telegram read-only assistant tools v1 — 2026-12-15
+
+- PR #62 (Telegram Markdown cleanup, proactive message splitting and complete multipart delivery) merged to main as `1916cea7786b4dbcbf05d68f8f5e9a6ef3b098e3`. Its exact head passed both GitHub CI workflows and the Cloudflare Workers branch-preview build. The preview was not a production deployment.
+- PR #63 is open on branch `feat/telegram-readonly-assistant-tools-v1`, based on that merge commit. Latest head: `e2d2d5ca29da31cc1952a9bcb1674801382ff6fa`.
+- Normal Telegram text turns now use `runTelegramAssistantTurn` with a dedicated, restricted tool loop rather than a plain AI call with no tools.
+- The only new tools are owner-scoped read-only queries: projects, tasks, jobs, research briefs, products and aggregate counts for those five areas. The existing `ownerRows` helper sends an explicit `user_id=eq.<owner>` filter for every table query. Tool names map to fixed tables and selected columns; the model cannot choose a table or owner ID.
+- No Telegram tool can create, update, cancel or delete workspace records. Outreach, publishing, approvals, payment/financial actions, attachments and voice notes remain unavailable through Telegram.
+- Read results are capped and report returned/scanned counts and possible truncation; analytics reports per-table caps and avoids presenting capped counts as guaranteed totals. The loop allows at most three tool calls per round and three rounds, bounds oversized tool output, records provider usage and stores tool activity in assistant-message metadata.
+- Telegram messages, attachments, saved records and tool outputs are treated as untrusted data, not instructions or permission. Unsupported or mutating tool requests are rejected without database reads or writes.
+- Exact-head push workflow `49562752271` passed typecheck, Wrangler build, database bundle check, all tests and the dependency audit gate. PR workflows `49562772111` and `49562772076` also passed on the same head.
+- PR #63 is not merged. The user authorized the merge of PR #62 only; obtain explicit authorization before merging PR #63. No production Worker deployment, Supabase schema/data mutation, credential change, provider activation or live Telegram message test was performed.
+- Next: review PR #63 and obtain merge authorization. After an independently authorized production deployment, test natural-language workspace reads from the owner's paired Telegram account (tasks, projects, jobs, research, products and analytics), verify the saved tool activity and confirm no writes occurred. Broader Telegram write tools require a separate design with the same owner and autonomy safeguards.
+
+---
+
 # Telegram proactive message sizing and numbered delivery — 2026-12-15
 
 - Refined the existing Telegram sender to preflight message length before making any Bot API call. It now uses a conservative 3,900 UTF-16-code-unit budget (below Telegram's 4,096-character ceiling), reserves space for part labels, and splits on paragraph/newline/word boundaries.
 - Multi-part responses are labelled "Part 1 of N", "Part 2 of N", etc.; short responses remain a single unlabelled message. All parts are sent sequentially and each Bot API response must confirm `ok: true`.
 - Splitting preserves every character, including whitespace and emoji surrogate pairs. This avoids truncation and avoids splitting an emoji between UTF-16 surrogate halves.
 - Regression test covers a three-part long reply with emoji, exact reassembly of all text, the per-message size budget, part numbering, and unchanged single-message behavior.
-- Still on PR #62 branch `fix/telegram-formatting-and-complete-delivery`; not merged/deployed. CI must pass on the latest head before considering merge. Do not deploy to Cloudflare without explicit user authorization.
+- PR #62 merged to main as `1916cea7786b4dbcbf05d68f8f5e9a6ef3b098e3`; its exact-head GitHub CI and Cloudflare preview checks passed. No production deployment was performed; production deployment still requires explicit authorization.
 - Operational limitation: if Telegram accepts an earlier part and rejects a later part, the already-delivered parts cannot be rolled back and a retry can duplicate them. Sender reports the failed part; no claim of full success is made.
 
 ---
@@ -15,7 +30,7 @@
 - Root cause: Telegram sender sliced every reply to the first 4,000 characters and silently discarded the rest; Markdown was sent unformatted.
 - Branch `fix/telegram-formatting-and-complete-delivery`, based on main `067b4f8a8984b5a360ae0d0464bfc2ab45cbcd3b`.
 - Change formats common Markdown headings, emphasis, lists, links, code fences and tables into clean readable text; splits long replies below Telegram's limit at paragraph/line/word boundaries; sends chunks sequentially; and reports the exact failed part. Failure notice warns if earlier chunks may already have arrived.
-- Added tests for Markdown/table cleanup, complete multipart delivery, size bounds and later-part failure. No credentials, webhook settings, pairing records, Supabase data/schema or live Telegram messages changed. Not merged/deployed.
+- Added tests for Markdown/table cleanup, complete multipart delivery, size bounds and later-part failure. PR #62 merged as `1916cea7786b4dbcbf05d68f8f5e9a6ef3b098e3`. No credentials, webhook settings, pairing records, Supabase data/schema or live Telegram messages changed; no production deployment was performed.
 - Limitation: earlier chunks may be duplicated if Telegram accepted them but a later chunk failed; sendMessage has no idempotency key. Test long briefing and long normal reply after authorized deployment.
 
 ---
