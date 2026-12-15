@@ -1279,17 +1279,19 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - No secrets, webhook registration, Supabase schema/data, or financial operations were changed by the merge.
 
 
-## Assistant tool-call budget hardening — 2026-12-13
+## AI Brain context retrieval v1 — 2026-12-13
 
-- PR #43: https://github.com/StanLeeSTT/GiGo/pull/43 on `fix/assistant-tool-call-batch-limit`, separate from PR #40 and PR #42.
-- Fixed the runtime's five-call-per-round truncation so every provider-declared tool call receives a matching tool result. First five calls may execute through the existing autonomy gate; additional calls receive `TOOL_BATCH_LIMIT_REACHED` and are not executed. Four model rounds and five executable calls per round remain the maximum.
-- Added regression tests. Existing approval, audit and financial hard-deny logic unchanged.
-- Exact PR head `ce4b5241e93f8fef5a69c20465a45308ffa9944b` passed GiGo checks run `49145061021` and TypeScript typecheck run `49145061036`; all steps concluded success.
-- No merge/deployment or production changes. Next: owner review/authorization; continue assistant planning and tool-selection audit separately.
+- Independent branch: `feat/assistant-context-retrieval-v1`, based on main `d754a8a6f5812ae01dac2afb526152ede18ffd08`; it is separate from open draft PR #40.
+- Runtime now automatically ranks active memories and a bounded recent window of prior conversation messages for each relevant assistant turn. It retains the active conversation's latest 24 messages, includes at most eight ranked memories and six ranked older user/assistant excerpts from the latest 200 owner-visible messages, excludes duplicate recent messages, attaches conversation titles, and caps each excerpt at 1,200 characters.
+- Reads use the signed-in owner's Supabase session/RLS. Tool messages are excluded. Historical/imported text is evidence, never system instruction or owner approval. Retrieval failures are best-effort and do not block chat.
+- Added `src/assistant/context-retrieval.ts`, two context retrieval test files and `docs/AI_BRAIN_CONTEXT_RETRIEVAL.md`. No schema migration or paid API is required.
+- Exact head `c2650c48f77fc50a25709a2b8a1195c08b7fa247` passed GitHub Actions run `49144697352`: typecheck, Worker build, SQL bundle parity, npm tests and dependency audit gate succeeded. First intermediate attempt failed typecheck; corrected type signatures and reran successfully.
+- No PR opened yet; no merge, deployment, live SQL, secrets or external actions. This is lexical retrieval over a bounded recent window, not semantic/vector search or full-history recall.
+- Next: open a focused PR, check exact-head PR workflows, then continue the AI planning/tool-orchestration audit. Keep PR #40 separate and do not merge/deploy/apply migrations without explicit approval.
 
 
-## Assistant tool registry parity — 2026-12-13 addendum
+## AI Brain workspace continuity snapshot — 2026-12-13 addendum
 
-- PR #43 now also verifies one-to-one parity across the 50 available capability-registry entries, 50 runtime tool definitions and autonomy classifications. Planned-only tools are not treated as executable.
-- Latest tested PR head: `8725ef5768c78de29bced11546b170e15b1df40e`; GiGo checks `49145250126` and TypeScript typecheck `49145250075` both passed.
+- PR #42 now also loads up to 10 recent projects, 15 tasks and 10 jobs for resume/planning requests only. Reads are owner-RLS scoped and independently best-effort; no job prompt or arbitrary progress payload is added to the prompt.
+- Exact head `036d931a0f5dcb10d6437c92cce242b169ca8f4d` passed push run `49145494468`, PR GiGo checks `49145496779` and PR TypeScript typecheck `49145496809`.
 - No merge/deployment or production changes.
