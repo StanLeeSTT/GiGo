@@ -3053,3 +3053,32 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Language-aware browser voice selection and foreground-only limitations are documented. Browser-native APIs only; no paid speech API, telephony, background calling or server-side voice.
 - Added browser voice regression tests. No schema, secret, provider, outbound or external action.
 - Fresh branch CI required before merge; production deployment is separate.
+
+
+## GiGo development completion checkpoint — 2026-12-15
+
+### Main branch and verification
+- Current main: `d0703f80f0f6fbd2129a96361678240f454e99cb` at the completion checkpoint. Exact-head GitHub Actions run `49462138721` completed successfully; its typecheck job passed. PR CI passed for each feature before merge.
+- Merged increments: PR #45 AI planning/task orchestration and cross-module coordination; PR #50 reviewed research claim verification; PR #54 integration readiness/capability discovery; PR #56 persisted scheduler heartbeat/health; PR #57 safer browser voice UX. Long-term conversation retrieval had already merged in PR #44.
+- All seven requested development areas now have merged code on main. Duplicate stale feature PRs were closed; no open PRs remained at the final PR-list check.
+
+### Feature details and boundaries
+- Planning/orchestration can plan and coordinate internal business-module work; it does not grant blanket permission for external execution.
+- Research claims require owner review of linked passages before supported/mixed/contradicted status; this is an evidence consistency guard, not automated truth verification.
+- Integration readiness is a safe configuration snapshot, not a provider health check. It does not expose secrets or trigger paid probes. Outbound delivery remains disabled; financial execution remains hard-denied.
+- Scheduler health uses a persisted non-secret heartbeat, authenticated health endpoint and four states. A Cron declaration alone is not proof of runtime execution.
+- Daily briefing is an existing internal job category and the Operations Centre supports a daily schedule in the Africa/Lagos timezone. No daily routine was silently enabled; owner must choose and enable its time.
+- Browser voice is foreground-only and browser-native. Speech transcripts require review before sending; user can cancel input and stop spoken replies. It is not background calling or server-side voice.
+
+### Production activation — NOT DONE
+- Migration `0056_scheduler_runtime_heartbeat.sql` is merged into main and embedded in the canonical one-file bundle, but has NOT been applied to the live Supabase project.
+- Cloudflare Worker production deployment of this main head has NOT been performed or verified. No Worker secret was changed. Scheduler readiness must remain unknown/not configured until migration 0056 is applied, the server-side Supabase credential is present, Worker is deployed, and a recent persisted heartbeat is observed.
+- No provider activation, live SQL, outbound outreach, publishing, payment/refund/transfer, or other external/financial action was performed.
+
+### Next safe activation sequence
+1. Review live Supabase migration state and apply only standalone migration 0056 after explicit owner authorization; never run the historical one-file bootstrap bundle against the existing database.
+2. Verify the Cloudflare Worker has the server-side `SUPABASE_SECRET_KEY` (or supported legacy service-role secret) without exposing its value.
+3. Deploy current main only after explicit deployment authorization, then verify `/api/v1/operations/health` reports a recent persisted heartbeat.
+4. Owner creates/enables a daily briefing schedule at the preferred Africa/Lagos time; verify the durable job completes and the in-app report is saved.
+5. Test browser voice on the owner's supported browser/device. Verify Whop, Telegram and other integrations separately using their owner-scoped checks; readiness snapshot alone is not proof.
+6. Keep Whop account-mismatch investigation separate; do not mark Whop payment/webhook integration verified until a signed real test delivery is confirmed.
