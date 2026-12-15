@@ -11,6 +11,8 @@ const TELEGRAM_READ_TOOLS = [
   { type: "function", function: { name: "workspace_jobs_list", description: "Read the owner's durable job queue and current statuses. Pending does not mean running. Read-only.", parameters: { type: "object", properties: { status: { type: "string", enum: ["pending", "processing", "completed", "failed", "paused", "waiting_for_quota", "waiting_for_worker", "awaiting_approval", "cancelled"] } }, additionalProperties: false } } },
   { type: "function", function: { name: "workspace_research_list", description: "Read the owner's saved research briefs and evidence review state. Read-only.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "workspace_products_list", description: "Read the owner's Product Studio drafts and current status. Read-only.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+    "workspace_partner_candidates_list",
+  { type: "function", function: { name: "workspace_partner_candidates_list", description: "Read saved partner and creator candidates, their recorded metrics, evidence, scores and review status. This does not discover new creators or verify external profiles. Read-only.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "workspace_analytics_snapshot", description: "Read aggregate counts for the owner's projects, tasks, jobs, research briefs and products. Does not infer revenue or profit. Read-only.", parameters: { type: "object", properties: {}, additionalProperties: false } } }
 ];
 
@@ -19,6 +21,7 @@ const READ_ONLY_TABLES: Record<string, { table: string; select: string }> = {
   workspace_tasks_list: { table: "tasks", select: "id,project_id,title,description,status,priority,due_at,completed_at,created_at,updated_at" },
   workspace_jobs_list: { table: "jobs", select: "id,job_type,status,attempts,run_after,started_at,finished_at,created_at,updated_at" },
   workspace_research_list: { table: "research_runs", select: "id,title,research_question,market_scope,status,summary,created_at,updated_at" },
+  workspace_partner_candidates_list: { table: "partner_candidates", select: "id,name,platform,profile_url,niche,follower_count,average_views,business_email,has_competing_offer,score_components,total_score,recommendation,evidence,due_diligence,status,created_at,updated_at" },
   workspace_products_list: { table: "products", select: "id,name,summary,product_type,status,price_amount,price_currency,created_at,updated_at" }
 };
 
@@ -74,7 +77,7 @@ async function executeReadTool(name: string, args: Row, ownerId: string, loadOwn
     const jobs = rows.filter(row => row.status === args.status);
     return { jobs, returned_records: jobs.length, scanned_records: rows.length, limit, may_be_truncated: rows.length >= limit, note: "Queue state only; pending does not mean execution has started." };
   }
-  const key = name.replace("workspace_", "").replace("_list", "");
+  const key = name === "workspace_partner_candidates_list" ? "partner_candidates" : name.replace("workspace_", "").replace("_list", "");
   return { [key]: rows, ...bounded };
 }
 
