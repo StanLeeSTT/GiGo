@@ -9,6 +9,7 @@ import { planCollectionProviders, type ConnectedCollectionProvider } from "./col
 import { listRegisteredCollectionAdapters } from "./collection/adapters";
 import { buildSafeHttpProviderRegistration, buildExternalCollectionProviderRegistration, isCollectionProviderRegistrationRequest } from "./collection/onboarding";
 import { buildResearchDocumentIngestionPlan } from "./research/ingest";
+import { evaluateClaimVerification, type ClaimEvidenceReview } from "./research/claim-verification";
 import { creativeImageObjectKey, decodeGeneratedJpeg, FREE_IMAGE_MODEL, FREE_IMAGE_STEPS, IMAGE_GENERATION_DAILY_BUDGET_NEURONS, IMAGE_GENERATION_RESERVATION_NEURONS, parseCreativeGenerationInput } from "./creative/generation";
 import { handleWhopWebhookRoute } from "./integrations/whop-webhook";
 import { handleWhopManagementRequest } from "./integrations/whop-management";
@@ -684,6 +685,31 @@ const RESEARCH_COLUMNS: Record<ResearchResource, string> = {
   research_claims: "id,research_run_id,claim_text,claim_type,verification_status,confidence,reviewer_note,created_at,updated_at",
   research_claim_evidence: "id,research_run_id,claim_id,passage_id,relationship,reviewer_note,created_at"
 };
+async function loadClaimEvidenceReviews(env: Env, token: string, claimId: string): Promise<ClaimEvidenceReview[]> {
+  const headers = { apikey: env.SUPABASE_ANON_KEY!, authorization: "Bearer " + token, accept: "application/json" };
+  const linksUrl = new URL("/rest/v1/research_claim_evidence", env.SUPABASE_URL!);
+  linksUrl.search = new URLSearchParams({ select: "relationship,passage_id", claim_id: "eq." + claimId, limit: "100" }).toString();
+  const linksResponse = await fetch(linksUrl, { headers });
+  if (!linksResponse.ok) throw new Error("CLAIM_EVIDENCE_LOOKUP_FAILED");
+  const links = await linksResponse.json() as Array<{ relationship?: string; passage_id?: string }>;
+  if (!Array.isArray(links) || !links.length) return [];
+  const passageIds = [...new Set(links.map(link => link.passage_id).filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))];
+  if (!passageIds.length) return [];
+  const passagesUrl = new URL("/rest/v1/research_evidence_passages", env.SUPABASE_URL!);
+  passagesUrl.search = new URLSearchParams({ select: "id,review_status", id: "in.(" + passageIds.join(",") + ")", limit: "100" }).toString();
+  const passagesResponse = await fetch(passagesUrl, { headers });
+  if (!passagesResponse.ok) throw new Error("CLAIM_PASSAGE_LOOKUP_FAILED");
+  const passages = await passagesResponse.json() as Array<{ id?: string; review_status?: string }>;
+  const statusById = new Map((Array.isArray(passages) ? passages : []).map(passage => [String(passage.id), String(passage.review_status)]));
+  return links.flatMap(link => {
+    const relationship = link.relationship;
+    const passageStatus = statusById.get(String(link.passage_id));
+    if (!["supports", "contradicts", "context"].includes(String(relationship)) ||
+        !["unreviewed", "relevant", "irrelevant", "disputed"].includes(String(passageStatus))) return [];
+    return [{ relationship: relationship as ClaimEvidenceReview["relationship"], passage_review_status: passageStatus as ClaimEvidenceReview["passage_review_status"] }];
+  });
+}
+
 async function handleResearchResource(request: Request, env: Env, headers: Headers, resource: ResearchResource): Promise<Response> {
   if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
   const token = bearerToken(request);
@@ -737,6 +763,20 @@ async function handleResearchResource(request: Request, env: Env, headers: Heade
     if (resource === "research_opportunities" && input.status !== undefined && !["discovered","investigating","validated","rejected","pursuing"].includes(String(input.status))) return json({ error: { code: "INVALID_STATUS", message: "Invalid opportunity status." } }, 400, headers);
     for (const key of ["research_source_id","claim_id","passage_id"]) if (input[key] !== undefined && !/^[0-9a-f-]{36}$/i.test(String(input[key]))) return json({ error: { code: "INVALID_ID", message: "A valid " + key + " is required." } }, 400, headers);
     if (resource !== "research_runs" && input.research_run_id !== undefined && !/^[0-9a-f-]{36}$/i.test(String(input.research_run_id))) return json({ error: { code: "INVALID_ID", message: "A valid research_run_id is required." } }, 400, headers);
+    if (resource === "research_claims" && method === "POST" && input.verification_status !== undefined && input.verification_status !== "unverified") {
+      return json({ error: { code: "CLAIM_MUST_START_UNVERIFIED", message: "New claims must start as unverified. Link and review evidence passages before assigning a verification status." } }, 409, headers);
+    }
+    if (resource === "research_claims" && method === "PATCH" && typeof input.verification_status === "string" && ["supported", "mixed", "contradicted"].includes(input.verification_status)) {
+      try {
+        const evidence = await loadClaimEvidenceReviews(env, token, id!);
+        const assessment = evaluateClaimVerification(input.verification_status as "supported" | "mixed" | "contradicted", evidence);
+        if (!assessment.allowed) {
+          return json({ error: { code: "CLAIM_EVIDENCE_REQUIREMENT", message: assessment.reason, supporting_passages: assessment.supporting_passages, contradicting_passages: assessment.contradicting_passages } }, 409, headers);
+        }
+      } catch {
+        return json({ error: { code: "CLAIM_EVIDENCE_LOOKUP_FAILED", message: "GiGo could not verify the linked passage review state. No claim status was changed; retry after research storage is available." } }, 502, headers);
+      }
+    }
     body = { ...input };
     if (method === "POST") body.user_id = ownerId;
     if (method === "PATCH") endpoint += "&id=eq." + encodeURIComponent(id!);

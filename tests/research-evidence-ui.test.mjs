@@ -30,3 +30,10 @@ test("research UI supports exact passages, atomic claims and evidence linking", 
   assert.ok(client.includes("Claim review saved"));
   assert.ok(client.includes("not automatic fact-checking"));
 });
+
+test("owner can explicitly review exact passages before using them for claim verification", () => {
+  assert.match(client, /data-passage-review/);
+  assert.match(client, /data-save-passage-review/);
+  assert.match(client, /review_status:select\.value/);
+  assert.match(client, /Only passages marked relevant can support a verification decision/);
+});
