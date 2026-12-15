@@ -55,22 +55,25 @@ async function executeReadTool(name: string, args: Row, ownerId: string, loadOwn
       jobs: { returned_records: tables[2].length, by_status: countBy(tables[2]) },
       research_briefs: { returned_records: tables[3].length, by_status: countBy(tables[3]) },
       products: { returned_records: tables[4].length, by_status: countBy(tables[4]) },
-      note: "Counts reflect the returned owner-scoped records and do not represent revenue or profit."
+      limits: { projects: 100, tasks: 200, jobs: 100, research_briefs: 100, products: 100 },
+      note: "Counts reflect owner-scoped records returned within the stated caps. If a collection reaches its cap, its count may be incomplete. These metrics do not represent revenue or profit."
     };
   }
   const definition = READ_ONLY_TABLES[name];
   if (!definition) return { error: "This action is not available in Telegram. Only owner-scoped read-only workspace tools are enabled." };
-  const rows = await loadOwnerRows(definition.table, definition.select, ownerId, name === "workspace_tasks_list" ? 200 : 30);
+  const limit = name === "workspace_tasks_list" ? 200 : 30;
+  const rows = await loadOwnerRows(definition.table, definition.select, ownerId, limit);
+  const bounded = { returned_records: rows.length, limit, may_be_truncated: rows.length >= limit };
   if (name === "workspace_tasks_list" && args.status !== undefined) {
     if (typeof args.status !== "string" || !["todo", "in_progress", "blocked", "done", "cancelled"].includes(args.status)) return { error: "Invalid task status filter." };
-    return { tasks: rows.filter(row => row.status === args.status) };
+    return { tasks: rows.filter(row => row.status === args.status), ...bounded };
   }
   if (name === "workspace_jobs_list" && args.status !== undefined) {
     if (typeof args.status !== "string" || !["pending", "processing", "completed", "failed", "paused", "waiting_for_quota", "waiting_for_worker", "awaiting_approval", "cancelled"].includes(args.status)) return { error: "Invalid job status filter." };
-    return { jobs: rows.filter(row => row.status === args.status), note: "Queue state only; pending does not mean execution has started." };
+    return { jobs: rows.filter(row => row.status === args.status), ...bounded, note: "Queue state only; pending does not mean execution has started." };
   }
   const key = name.replace("workspace_", "").replace("_list", "");
-  return { [key]: rows };
+  return { [key]: rows, ...bounded };
 }
 
 export interface TelegramAssistantUsage {
