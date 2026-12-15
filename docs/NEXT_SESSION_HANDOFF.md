@@ -1,3 +1,17 @@
+# Creator discovery CI checkpoint — 2026-12-15
+
+- PR #64: https://github.com/StanLeeSTT/GiGo/pull/64 (draft, not merged), branch `feat/evidence-backed-creator-discovery-v1`.
+- Latest recorded branch head: `8f1224f93452516dd70279787e93f68bd2fa2cfe`.
+- Initial CI on prior head `d905776a3a5e78e095430709397f9321f1bccb8` failed in the npm test and collection-engine test steps; typecheck, Worker build and SQL bundle check passed in the main checks workflow. The initial typecheck workflow also reported the collection engine tests failed. Updated the legacy provider-health, onboarding and workflow-secret tests to include the new SearXNG/YouTube contracts and migration. Exact latest-head CI has not yet been observed; do not call it passing.
+- The new SearXNG/YouTube adapters and actors are implemented in branch, but the full creator-discovery lifecycle is not yet complete. Partner Studio candidate ingestion, public profile/recent-video enrichment, scoring/dedup/hard blockers, website/Telegram workflow UI and live end-to-end validation remain.
+- Migration `0057_creator_discovery_provider_health.sql` is branch-only and not applied to Supabase. No provider was registered or promoted in production; no API key or SearXNG endpoint was added; no health probe or collection run was executed.
+- YouTube adapter reserves 100 provider quota units for a `search.list` call and 1 for `channels.list`; it makes no automatic pagination. Search results from SearXNG are stored as leads only, without inferred audience metrics.
+- Setup guide added: `docs/YOUTUBE_DATA_API_SETUP.md`.
+- No merge, production deployment, external outreach, or paid-provider quota consumption performed.
+- Next: inspect exact latest-head CI; fix any remaining failures; finish Partner Studio integration and public evidence enrichment; review/apply migration only after approval; configure owner-provided secrets/endpoint; health-check providers; then a single bounded live test. Do not merge/deploy until explicitly authorized.
+
+---
+
 # Evidence-backed creator discovery v1 — 2026-12-15
 
 - Working branch: `feat/evidence-backed-creator-discovery-v1`, based on main `c89b307b936410272ea8461bd2d10e2183e0aa80`.
