@@ -7,7 +7,7 @@ import { createCollectionWorkerStore } from "../src/collection/store.ts";
 import { registerCollectionAdapter } from "../src/collection/adapters.ts";
 import { runCollectionWorkerBatch } from "../src/collection/worker.ts";
 import { createDecodoAdapter } from "../src/collection/decodo.ts";
-import { createApifyAdapter } from "../src/collection/apify.ts";
+import { createApifyAdapter } from "../src/collection/apify.ts";\nimport { createSearxngAdapter } from "../src/collection/searxng.ts";\nimport { createYouTubeAdapter } from "../src/collection/youtube.ts";
 
 const USER_AGENT = "GiGoSafeCollector/0.1";
 const MAX_HTML_BYTES = 512 * 1024;
@@ -336,7 +336,7 @@ export async function runHealthCheck() {
   } else {
     results.push({ provider_key: "gigo_safe_http_batch", status: "not_registered" });
   }
-  for (const providerKey of ["apify", "decodo"]) {
+  for (const providerKey of ["apify", "decodo", "searxng", "youtube_data_api"]) {
     const definition = PROVIDER_HEALTH_CONFIG[providerKey];
     const credential = process.env[definition.credentialEnv];
     if (!credential) {
