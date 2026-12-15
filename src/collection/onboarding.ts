@@ -26,7 +26,7 @@ export function isSafeHttpProviderRegistrationRequest(input: Record<string, unkn
 }
 
 
-export type ExternalCollectionProviderKey = "apify" | "decodo";
+export type ExternalCollectionProviderKey = "apify" | "decodo" | "searxng" | "youtube_data_api";
 export type SupportedCollectionProviderKey = typeof SAFE_HTTP_PROVIDER_KEY | ExternalCollectionProviderKey;
 
 const externalProviderDefinitions = {
@@ -68,7 +68,7 @@ export function buildExternalCollectionProviderRegistration(
       authentication: "bearer_secret",
       credential_ref: definition.credentialRef
     },
-    quota_state: { state: "owner_quota_required", max_concurrent_runs: 1 }
+    quota_state: { state: providerKey === "youtube_data_api" ? "google_daily_quota_required" : providerKey === "searxng" ? "self_hosted_capacity_required" : "owner_quota_required", max_concurrent_runs: 1 }
   } as const;
 }
 
@@ -78,5 +78,5 @@ export function isCollectionProviderRegistrationRequest(
   return Boolean(input && Object.keys(input).length === 1
     && (input.provider_key === SAFE_HTTP_PROVIDER_KEY
       || input.provider_key === "apify"
-      || input.provider_key === "decodo"));
+      || input.provider_key === "decodo"\n      || input.provider_key === "searxng"\n      || input.provider_key === "youtube_data_api"));
 }
