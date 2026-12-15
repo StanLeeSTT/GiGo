@@ -1923,7 +1923,11 @@ export default {
         if (receiptCreated && receiptOwnerId) {
           await serviceRest(env, "/rest/v1/telegram_update_receipts?update_id=eq." + message.updateId + "&user_id=eq." + encodeURIComponent(receiptOwnerId), "PATCH", { status: "failed", error_code: "PROCESSING_FAILED", processed_at: new Date().toISOString() }).catch(() => undefined);
         }
-        try { await sendTelegramMessage(env.TELEGRAM_BOT_TOKEN, message.chatId, "I couldn't complete that Telegram request. Your message may have been saved; please retry or open GiGo for details."); } catch { /* delivery failure is not treated as a successful reply */ }
+        const deliveryFailed = error instanceof Error && error.message.startsWith("Telegram delivery failed");
+        const fallback = deliveryFailed
+          ? "I couldn't deliver the complete reply. Some earlier parts may already have arrived. Please ask me to resend it; I won't claim the full response was sent."
+          : "I couldn't complete that Telegram request. Your message may have been saved; please retry or open GiGo for details.";
+        try { await sendTelegramMessage(env.TELEGRAM_BOT_TOKEN, message.chatId, fallback); } catch { /* delivery failure is not treated as a successful reply */ }
         return json({ ok: true, processed: false }, 200, headers);
       }
     }
