@@ -40,13 +40,13 @@ test("Telegram formatter removes Markdown and converts tables into readable reco
 test("Telegram sender pre-splits long replies, labels every part, and preserves all text", async () => {
   const nl = String.fromCharCode(10);
   const sent = [];
-  const source = "Opening paragraph." + nl + nl + ("long response 😀 ".repeat(700));
+  const source = "Opening paragraph." + nl + nl + ("long response 😀 ".repeat(500));
   await sendTelegramMessage("bot-secret", "123456", source, async (url, init) => {
     sent.push({ url, init, body: JSON.parse(init.body) });
     return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { status: 200 });
   });
   assert.ok(sent.length >= 2);
-  assert.ok(sent.every(item => Array.from(item.body.text).length <= 3900));
+  assert.ok(sent.every(item => item.body.text.length <= 3900));
   assert.ok(sent.every((item, index) => item.body.text.startsWith("Part " + (index + 1) + " of " + sent.length + nl)));
   const restored = sent.map(item => item.body.text.replace(/^Part \\d+ of \\d+\\n/, "")).join("");
   assert.equal(restored, source);
