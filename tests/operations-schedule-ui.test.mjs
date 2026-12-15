@@ -19,3 +19,9 @@ test("schedule cards show both next and previous run timestamps", () => {
   assert.match(client, /Next: '\+fmt\(s\.next_run_at\)\+' · Last run: '\+fmt\(s\.last_run_at\)/);
   assert.doesNotMatch(client, /background runner available/);
 });
+
+test("Worker API schedule-time validator uses real digit escapes", () => {
+  const worker = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
+  assert.ok(worker.includes('!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(config.time)'), "server-side regex must use digit escapes, not escaped literal backslashes");
+  assert.ok(worker.includes('kind === "daily" || kind === "weekly"'));
+});
