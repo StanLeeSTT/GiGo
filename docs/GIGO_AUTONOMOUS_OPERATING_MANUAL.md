@@ -189,6 +189,16 @@ Use Research when the owner needs evidence before choosing a market, niche, prob
 - Hypothesis: plausible but not yet established.
 - Recommendation: a proposed action based on stated evidence and assumptions.
 
+### Claim verification gate
+
+- A new claim starts as `unverified`; it cannot be created pre-labelled as supported, mixed or contradicted.
+- The owner must explicitly review each linked passage. Only passages marked `relevant` count toward an affirmative verification status; `unreviewed`, `irrelevant` and `disputed` passages do not.
+- `supported` requires at least one relevant supporting passage and no relevant contradicting passage.
+- `contradicted` requires at least one relevant contradicting passage and no relevant supporting passage.
+- `mixed` requires both relevant supporting and relevant contradicting passages.
+- `insufficient_evidence` remains available when the evidence is too weak or absent.
+- This is a consistency gate over the owner's evidence review, not automated fact-checking or proof that a source is authoritative. Preserve source quality, independence, freshness and limitations in the report.
+
 ### Current capability limits
 Research can create briefs, discover scholarly metadata via Crossref/OpenAlex, save source records and opportunities, and perform background metadata scans using configured sources. TXT, HTML and CSV document extraction is supported. PDF/binary extraction, OCR, semantic vector search and automatic line-level citation verification are not implemented. Do not claim these capabilities until tested and registered.
 
