@@ -26,6 +26,12 @@ function isRecord(value: unknown): value is Row {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+function serializeToolResult(value: Row): string {
+  const serialized = JSON.stringify(value);
+  if (serialized.length <= 12000) return serialized;
+  return JSON.stringify({ truncated: true, preview: serialized.slice(0, 9000), note: "The owner-scoped result was shortened to fit the Telegram assistant context." });
+}
+
 async function executeReadTool(name: string, args: Row, ownerId: string, loadOwnerRows: OwnerRows): Promise<Row> {
   if (name === "workspace_analytics_snapshot") {
     const tables = await Promise.all([
@@ -101,8 +107,9 @@ export async function runTelegramAssistantTurn(
       finalAnswer = typeof result.message.content === "string" ? result.message.content.trim() : "";
       break;
     }
-    messages.push({ role: "assistant", content: result.message.content ?? null, tool_calls: calls });
-    for (const call of calls.slice(0, 3)) {
+    const normalizedCalls = calls.map((call, index) => ({ ...call, id: typeof call.id === "string" ? call.id : "telegram_tool_" + round + "_" + index }));
+    messages.push({ role: "assistant", content: result.message.content ?? null, tool_calls: normalizedCalls });
+    for (const call of normalizedCalls.slice(0, 3)) {
       const id = typeof call.id === "string" ? call.id : "telegram_tool_" + round + "_" + messages.length;
       const name = typeof call.function?.name === "string" ? call.function.name : "";
       let args: Row = {};
@@ -117,15 +124,15 @@ export async function runTelegramAssistantTurn(
       }
       try {
         const toolResult = await executeReadTool(name, args, ownerId, loadOwnerRows);
-        messages.push({ role: "tool", tool_call_id: id, content: JSON.stringify(toolResult).slice(0, 12000) });
+        messages.push({ role: "tool", tool_call_id: id, content: serializeToolResult(toolResult) });
         toolActivity.push({ name, status: "error" in toolResult ? "failed" : "completed" });
       } catch {
         messages.push({ role: "tool", tool_call_id: id, content: JSON.stringify({ error: "The owner-scoped read failed. No workspace data was changed." }) });
         toolActivity.push({ name: name || "unknown_tool", status: "failed" });
       }
     }
-    for (const call of calls.slice(3)) {
-      const id = typeof call.id === "string" ? call.id : "telegram_tool_skipped_" + messages.length;
+    for (const call of normalizedCalls.slice(3)) {
+      const id = String(call.id);
       messages.push({ role: "tool", tool_call_id: id, content: JSON.stringify({ error: "Telegram allows at most three read operations in one assistant round. Review the available results before continuing." }) });
       toolActivity.push({ name: call.function?.name || "unknown_tool", status: "failed" });
     }
