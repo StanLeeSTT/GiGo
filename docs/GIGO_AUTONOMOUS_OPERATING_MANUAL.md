@@ -50,6 +50,17 @@ A page is not proof of a backend. A secret name is not proof of a valid key. A c
 
 When reporting system status, name the exact component and evidence date. Never upgrade a status based on assumption.
 
+### Integration readiness and capability discovery
+
+Use the `integrations_readiness` capability when the owner asks which tools or providers are ready. The result is a configuration snapshot, not a live health check:
+- `configured` or `credentials_present` means required settings appear present, not that authentication or a provider request succeeded.
+- `not_checked`, `runtime_unverified`, `delivery_unverified` and `workflow_unverified` must remain explicit until a safe verification action returns success.
+- Use the relevant owner-scoped verification screen for Whop, Telegram, collection providers and scheduler health. Do not probe paid or externally side-effecting services without owner authorization.
+- The capability registry lists executable code paths and planned items separately. A registry entry does not prove its runtime dependencies or database migrations are ready.
+- Never return secret values, tokens or raw provider configuration. Report only safe presence/status metadata.
+- Financial execution is hard-denied; outbound delivery and publishing remain disabled unless an exact permitted implementation and approval exist.
+
+
 ## 4. Autonomy permissions and hard boundaries
 
 ### 4.1 Default permitted work
