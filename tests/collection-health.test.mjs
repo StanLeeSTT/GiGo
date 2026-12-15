@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const migration = await readFile(new URL("../supabase/migrations/0015_collection_provider_health.sql", import.meta.url), "utf8");
 const externalMigration = await readFile(new URL("../supabase/migrations/0050_external_collection_provider_health.sql", import.meta.url), "utf8");
+const creatorMigration = await readFile(new URL("../supabase/migrations/0057_creator_discovery_provider_health.sql", import.meta.url), "utf8");
 const store = await readFile(new URL("../src/collection/store.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../scripts/collection-batch-worker.mjs", import.meta.url), "utf8");
 test("health RPCs are service-role only and require fixed check version", () => {
@@ -33,4 +34,13 @@ test("external provider health promotion is restricted to the exact Apify and De
   assert.match(externalMigration, /credential_ref":"DECODO_API_KEY"/);
   assert.match(externalMigration, /revoke all on function public\.gigo_set_collection_provider_health\(uuid, text\) from public, anon, authenticated/i);
   assert.match(externalMigration, /grant execute on function public\.gigo_set_collection_provider_health\(uuid, text\) to service_role/i);
+});
+
+
+test("creator discovery health promotion is restricted to SearXNG and official YouTube configurations", () => {
+  assert.match(creatorMigration, /p_check_version = 'searxng-json-v1'/);
+  assert.match(creatorMigration, /p_check_version = 'youtube-data-api-v1'/);
+  assert.match(creatorMigration, /credential_ref":"SEARXNG_BASE_URL"/);
+  assert.match(creatorMigration, /credential_ref":"YOUTUBE_DATA_API_KEY"/);
+  assert.match(creatorMigration, /grant execute on function public\.gigo_set_collection_provider_health\(uuid, text\) to service_role/i);
 });
