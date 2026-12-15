@@ -1,89 +1,69 @@
 # GiGo Telegram bot — owner-only setup and operating guide
 
-**Status:** feature-branch implementation only. Not deployed or connected to a real BotFather token. Migration 0051 is source-only and has not been applied.
+**Status (15 December 2026):** Telegram implementation and Settings fixes are merged to `main`. The owner has confirmed the existing bot token and a separate webhook secret were saved in Cloudflare. The four Telegram database tables exist in production; RLS is enabled, service_role has required access, and anon/authenticated have no direct SELECT access. Production Worker deployment and Telegram's live webhook state still require independent verification. No owner pairing or real message round-trip has yet been confirmed.
 
-## 1. Why Telegram first
+## 1. Existing bot and credentials
 
-Telegram's official Bot API is free for normal bot messaging and does not require WhatsApp Business sender registration or message-template billing. Telegram still enforces rate limits; paid broadcasts are not needed for a single owner. GiGo will never enable Telegram Stars or paid broadcasts for this personal workspace.
+Reuse the existing BotFather bot. Do not create a replacement or rotate credentials unless the owner explicitly requests it.
 
-Official references:
-- Bot API: https://core.telegram.org/bots/api
-- Bot FAQ and rate limits: https://core.telegram.org/bots/faq
-- Webhook security: https://core.telegram.org/bots/webhooks
+Production Worker secrets:
+- `TELEGRAM_BOT_TOKEN` — existing BotFather token.
+- `TELEGRAM_WEBHOOK_SECRET` — separate random webhook secret.
+- `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) — required for private pairing records and durable delivery.
 
-## 2. Create the bot with BotFather
+Never print, log, expose, or request these values in chat or source code.
 
-1. Open Telegram and find the verified **@BotFather** account: https://t.me/BotFather
-2. Send `/newbot`.
-3. Choose a display name, e.g. `GiGo Personal Assistant`.
-4. Choose a username ending in `bot`, e.g. a unique `gigo_..._bot` name.
-5. BotFather returns a bot token. Treat it like a password. Do not paste it into ChatGPT, GiGo's website, source files, GitHub issues or screenshots.
-6. Optionally set a description and profile photo. Do not add the bot to groups; GiGo accepts private chats only.
+## 2. Activation sequence
 
-## 3. Configure Cloudflare Worker secrets
+1. Confirm Cloudflare Production is running the latest merged `main` commit.
+2. In GiGo Settings → Private Telegram assistant, select **Configure Telegram webhook**.
+3. GiGo verifies bot identity with `getMe`, publishes the command menu, registers the webhook with `setWebhook`, and independently verifies it with Telegram `getWebhookInfo`.
+4. Settings reports `webhook_verified`, registered URL, pending update count and bot username. A successful button response is not a substitute for testing a real message.
+5. Select **Create one-time pairing code**. Open the existing bot's private chat and send `/start <pairing-code>` or use the generated deep link. The code expires after 10 minutes and can be used once; only its SHA-256 hash is stored.
+6. Confirm Settings shows the linked account, then send a normal private text message and verify a GiGo reply.
 
-After the feature is approved and deployed to the existing Worker, add these in Cloudflare Worker → Settings → Variables and Secrets:
+Expected webhook:
+`https://gigo-api.thegreatmind601.workers.dev/api/v1/integrations/telegram/webhook`
 
-- `TELEGRAM_BOT_TOKEN` — secret from BotFather.
-- `TELEGRAM_WEBHOOK_SECRET` — a separate random value, 32–64 characters using letters, numbers, underscore or hyphen. Do not reuse the BotFather token.
+## 3. Security and database
 
-The existing `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) is required for private pairing records and the durable delivery queue. Never expose any of these secrets to browser JavaScript.
+The webhook validates Telegram's secret-token header and accepts private text messages only. It checks both Telegram user ID and chat ID against the single owner connection. Groups, channels, bots and unpaired senders are rejected. Update IDs are recorded for idempotency. Pairing tokens and connection/delivery records are server-side only.
 
-Optional:
-- `TELEGRAM_BOT_USERNAME` — the bot username without @. GiGo can also retrieve it from Telegram's getMe method.
+Production verification on 15 December 2026:
+- `telegram_connections`, `telegram_pairing_tokens`, `telegram_update_receipts`, `telegram_delivery_receipts` all exist.
+- RLS enabled on all four.
+- service_role SELECT/INSERT/UPDATE verified.
+- anon and authenticated SELECT denied.
+- Supabase migration ledger does not list a separate 0051 entry even though the tables exist. Do not reapply migration 0051 blindly; reconcile schema and migration history first.
 
-## 4. Database prerequisite and deployment sequence
-
-The existing Supabase project was last confirmed through migration 0048. The required standalone sequence is:
-1. `0049_operations_mutation_rpc_and_privileges.sql`
-2. `0050_external_collection_provider_health.sql`
-3. `0051_telegram_owner_connection.sql`
-
-Check the live schema first and apply each migration only once, in order, with explicit owner approval. Do not run `GIGO_ONE_FILE_SETUP.sql` again: its preflight intentionally blocks re-running the historical bootstrap bundle.
-
-The current feature branch is not deployed. The Settings controls and webhook routes will not exist in the live Worker until the build is approved and deployed. Do not test by sending the BotFather token to a feature preview or an unverified URL.
-
-## 5. Connect the owner account
-
-After the Worker code is deployed and the secrets/migrations are configured:
-
-1. Sign in to GiGo with the owner account.
-2. Open Settings → Private Telegram assistant.
-3. Select **Configure Telegram webhook**. GiGo registers the HTTPS Worker endpoint with Telegram's `setWebhook` method, a secret-token header and message-only updates. It also registers the command menu.
-4. Select **Create one-time pairing code**.
-5. Open the bot's private chat and send `/start <pairing-code>`, or use the generated Telegram deep link.
-6. The code expires after 10 minutes and can be used once. The database stores only its SHA-256 hash.
-7. GiGo confirms pairing in Telegram. Settings then shows the connection and offers a disconnect control.
-
-The database enforces one Telegram connection globally for this single-owner phase. The webhook verifies Telegram's secret header, accepts private text messages only, checks both Telegram user ID and chat ID against the paired record, and ignores groups, channels, bots and unpaired senders.
-
-## 6. Commands in the first release
+## 4. Commands available in the first release
 
 - `/start` — pair or reopen the private bot.
 - `/help` — list commands.
 - `/status` — counts recent GiGo jobs.
-- `/briefing` — returns the latest saved daily briefing.
-- `/research <question>` — queues an internal research scan.
-- `/pause` — pauses Telegram notifications only; jobs continue.
-- `/resume` — resumes Telegram notifications.
+- `/briefing` — latest saved daily briefing.
+- `/research <question>` — queue an internal research scan.
+- `/pause` / `/resume` — pause/resume Telegram notifications.
+- Normal private text — AI conversation stored in shared owner-scoped conversation history.
 
-Normal text messages receive an AI response and are saved in the same owner-scoped `assistant_conversations` and `assistant_messages` tables as website conversations. The first Telegram release does not expose the full website tool suite. Use the website for workspace mutations until shared tool execution is implemented and audited.
+The full website tool suite is not yet exposed to Telegram. Voice notes, file attachments, inline approval actions and spoken replies remain future work. Do not claim Telegram can mutate projects, CRM, offers, publish or perform external outreach until shared tool execution is implemented, permissioned and tested.
 
-Voice notes, file attachments, inline approval actions and voice replies are later phases.
+## 5. Notifications and autonomy
 
-## 7. Morning briefing delivery
+A completed `daily_briefing` job can create a durable Telegram delivery receipt when the owner is paired and notifications are enabled. The one-minute Worker cron processes the queue with bounded retries. The owner must have an enabled daily `daily_briefing` schedule. Scheduler heartbeat alone does not prove a briefing was generated or delivered.
 
-A completed `daily_briefing` job creates one durable Telegram delivery receipt when the owner connection and notification setting are enabled. The one-minute Worker cron processes the delivery queue, logs success/failure, and retries failed delivery with a bounded backoff and five-attempt ceiling. The report remains saved in GiGo even if Telegram delivery fails.
+GiGo may autonomously perform permitted internal planning, research and workspace operations. External messages, publishing, financial actions, agreements and irreversible changes retain owner approval.
 
-The owner must still create and enable a daily `daily_briefing` schedule in Operations Centre. Suggested time is 07:00 `Africa/Lagos`, but it is not activated automatically. The scheduler requires the existing server-side Supabase secret and a deployed Worker.
+## 6. Required live acceptance tests
 
-Telegram Bot API does not provide exactly-once delivery semantics. A rare network failure after Telegram accepts a message but before GiGo records the receipt may cause a duplicate on retry; delivery records make this observable.
+- Production Worker deployment matches merged `main`.
+- Settings webhook setup reports verified URL and bot username.
+- `getWebhookInfo` confirms expected URL.
+- Owner pairing succeeds.
+- A real private text message receives a GiGo reply.
+- An unpaired account receives no assistant access.
+- Duplicate update IDs are not processed twice.
+- `/status`, `/briefing`, `/research`, `/pause` and `/resume` behave correctly.
+- Daily briefing is generated, queued, sent and recorded in delivery receipts.
 
-## 8. Current implementation limits
-
-- Text conversation and research-scan command are implemented; full tool execution from Telegram is not yet available.
-- No audio transcription or text-to-speech delivery is implemented.
-- The bot sends no marketing/outreach messages to partners or leads.
-- It does not negotiate, sign, publish, spend, or perform financial actions.
-- The first release sends only owner-requested/owner-enabled notifications; it does not create a continuous chat loop or pretend to be always awake.
-- No token, webhook, migration, deployment, or live Telegram message has been configured by this code change.
+Do not mark production Telegram activation complete until these tests pass.

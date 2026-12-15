@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "../src/integrations/telegram.ts";
+import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, getTelegramWebhookInfo, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "../src/integrations/telegram.ts";
 
 test("Telegram webhook secret comparison requires a configured exact match", () => {
   assert.equal(verifyTelegramWebhookSecret("secret-token", "secret-token"), true);
@@ -83,4 +83,25 @@ test("Telegram webhook setup publishes the private assistant command menu", asyn
     return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
   });
   assert.deepEqual(body.commands.map(command => command.command), ["start","help","status","briefing","research","pause","resume"]);
+});
+
+test("Telegram getWebhookInfo returns safe registered webhook status", async () => {
+  const info = await getTelegramWebhookInfo("private-token", async (url) => {
+    assert.equal(url, "https://api.telegram.org/botprivate-token/getWebhookInfo");
+    return new Response(JSON.stringify({ ok: true, result: {
+      url: "https://gigo.example/api/v1/integrations/telegram/webhook",
+      pending_update_count: 2,
+      has_custom_certificate: false,
+      max_connections: 10,
+      ip_address: "203.0.113.1"
+    } }), { status: 200 });
+  });
+  assert.deepEqual(info, {
+    url: "https://gigo.example/api/v1/integrations/telegram/webhook",
+    pending_update_count: 2,
+    has_custom_certificate: false,
+    max_connections: 10
+  });
+  await assert.rejects(() => getTelegramWebhookInfo("token", async () =>
+    new Response(JSON.stringify({ ok: false }), { status: 200 })));
 });

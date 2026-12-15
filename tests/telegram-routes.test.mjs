@@ -21,6 +21,13 @@ test("Telegram pairing and webhook routes are authenticated and secret-protected
   assert.ok(worker.includes("chat_id=eq."));
 });
 
+test("Telegram setup verifies the registered webhook against the expected production URL", () => {
+  assert.ok(worker.includes("getTelegramWebhookInfo(env.TELEGRAM_BOT_TOKEN)"));
+  assert.ok(worker.includes("webhookInfo.url !== webhookUrl"));
+  assert.ok(worker.includes("webhook_verified: true"));
+  assert.ok(worker.includes("pending_update_count: webhookInfo.pending_update_count"));
+});
+
 test("Telegram bot commands remain bounded and owner-scoped", () => {
   for (const command of ["/help", "/status", "/briefing", "/research", "/pause", "/resume"]) {
     assert.ok(worker.includes(command), "missing Telegram command " + command);

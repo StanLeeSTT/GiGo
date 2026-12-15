@@ -1,3 +1,15 @@
+# Telegram webhook verification follow-up — 2026-12-15
+
+- PR #60 merged to main as `9fa8b6965ad42e9a3e8bdc1daf23d6d16b68f403`; PR #59 and #60 correct Settings API unwrapping for setup, pairing and status.
+- Added Telegram `getWebhookInfo` helper and require the registered URL to exactly match the expected production webhook before returning setup success. Setup returns only safe status fields (verified flag, URL, pending count, max connections, bot username); no credentials or internal Telegram IP.
+- Production Supabase query confirms all four Telegram tables exist with RLS enabled; service_role SELECT/INSERT/UPDATE allowed; anon/authenticated SELECT denied. Migration ledger has no separate 0051 entry despite tables existing; do not blindly reapply.
+- Owner confirmed existing BotFather token and separate webhook secret are saved in Cloudflare. Production deployment still needs independent confirmation. No webhook call, pairing, or real message test performed by this change.
+- Current Telegram capability: private text chat, shared conversation storage, /status, /briefing, /research, /pause, /resume, durable briefing delivery. Full website tool runtime, voice notes, file attachments and inline approvals remain unimplemented.
+- Branch: `feat/telegram-webhook-verification`, based on `9fa8b6965ad42e9a3e8bdc1daf23d6d16b68f403`.
+- Next: run CI/typecheck; merge only after checks pass and owner authorization. After Cloudflare deploy, run webhook setup and verify owner pairing, real message round trip and unauthorized sender rejection.
+
+---
+
 # Telegram status response-shape follow-up — 2026-12-15
 
 - After PR #59 merged, continued auditing every Telegram Settings API consumer.
