@@ -9,7 +9,7 @@
 - daily_briefing is already a supported internal job. It reads owner tasks, approval requests, recent jobs and Operations Centre events, then asks the configured AI provider to prepare a concise report.
 - The Operations Centre already has a daily routine form that accepts a 24-hour time and sets the timezone to Africa/Lagos; it can create a daily_briefing schedule without a new scheduling UI. The owner still needs to create/enable the routine and confirm the preferred time.
 - Completed jobs currently create an in-app notification_events record only. There is no active WhatsApp sender, push sender or telephone-call provider.
-- The current browser voice controls use the device/browser microphone and speech synthesis while the Assistant page is open. They are not background calling.
+- The browser voice controls use device/browser speech recognition and synthesis while the Assistant page is open. Recognition transcripts remain in the compose box for owner review before sending; the owner can cancel capture, stop spoken replies, and disable speech output. These controls are not background calling or a server-side voice service.
 
 ## Recommended morning workflow
 
@@ -36,7 +36,7 @@ The implementation uses:
 - durable delivery receipts for daily briefing messages with bounded retries;
 - /help, /status, /briefing, /research, /pause and /resume commands.
 
-The first release supports private text conversation and research-scan queueing. It does not yet expose the website's full tool suite, voice transcription, audio replies or file handling. See `docs/TELEGRAM_BOT_SETUP.md` for the step-by-step setup.
+The first release supports private text conversation and research-scan queueing. It does not yet expose the website's full tool suite, Telegram voice transcription, Telegram audio replies or file handling. Browser speech controls are separate and run only while the Assistant page is open. See `docs/TELEGRAM_BOT_SETUP.md` for the step-by-step setup.
 
 Official references:
 - https://core.telegram.org/bots/api
