@@ -106,7 +106,7 @@ GiGo includes an opt-in Decodo adapter for public-page metadata collection. Add 
 
 ## CI and one-file SQL bundle
 
-GitHub Actions runs TypeScript typecheck, the Node test suite, browser JavaScript syntax checks and exact migration-bundle parity checks on development branches. After adding a migration, run `npm run db:bundle` to rebuild `supabase/GIGO_ONE_FILE_SETUP.sql`; run `npm run db:bundle:check` to verify that canonical migrations 0010-0055 and the two timestamped security/performance migrations are embedded exactly once and in order. Keep every individual migration file: those files remain canonical.
+GitHub Actions runs TypeScript typecheck, the Node test suite, browser JavaScript syntax checks and exact migration-bundle parity checks on development branches. After adding a migration, run `npm run db:bundle` to rebuild `supabase/GIGO_ONE_FILE_SETUP.sql`; run `npm run db:bundle:check` to verify that canonical migrations 0010-0056 and the two timestamped security/performance migrations are embedded exactly once and in order. Keep every individual migration file: those files remain canonical.
 
 ## License and deployment
 
