@@ -12,7 +12,7 @@ const TELEGRAM_READ_TOOLS = [
   { type: "function", function: { name: "workspace_research_list", description: "Read the owner's saved research briefs and evidence review state. Read-only.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "workspace_products_list", description: "Read the owner's Product Studio drafts and current status. Read-only.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "workspace_analytics_snapshot", description: "Read aggregate counts for the owner's projects, tasks, jobs, research briefs and products. Does not infer revenue or profit. Read-only.", parameters: { type: "object", properties: {}, additionalProperties: false } } }
-] as const;
+];
 
 const READ_ONLY_TABLES: Record<string, { table: string; select: string }> = {
   workspace_projects_list: { table: "projects", select: "id,name,description,status,created_at,updated_at" },
