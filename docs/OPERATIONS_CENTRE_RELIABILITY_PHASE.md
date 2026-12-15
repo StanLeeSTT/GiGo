@@ -1,8 +1,8 @@
 # Operations Centre Reliability Phase
 
-Status: implementation in progress on feature branch; no production behavior changes or migration application.
+Status: implementation merged to main at `d0703f80f0f6fbd2129a96361678240f454e99cb`; production activation remains pending. Migration 0056 has not been applied and no Worker deployment has been performed.
 
-Baseline reviewed: `main` at `6a334e099afe8f81e96ec747db33dcdbea7e792b` (2026-12-15), including planning/orchestration, reviewed research claims and integration readiness.
+Baseline reviewed: `main` at `d0703f80f0f6fbd2129a96361678240f454e99cb` (2026-12-15), including planning/orchestration, reviewed research claims, integration readiness, scheduler health and browser voice improvements.
 
 ## Existing implementation verified
 
