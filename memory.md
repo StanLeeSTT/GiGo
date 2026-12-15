@@ -2971,17 +2971,29 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - No secrets, webhook registration, Supabase schema/data, or financial operations were changed by the merge.
 
 
-# Assistant tool-call budget hardening — 2026-12-13
+# AI Brain context retrieval v1 — 2026-12-13
 
-- Independent branch `fix/assistant-tool-call-batch-limit`; PR #43: https://github.com/StanLeeSTT/GiGo/pull/43. Based on current main; separate from PR #40 scheduler reliability and PR #42 context retrieval.
-- Fixed a tool-transcript reliability defect: the model's assistant message declared every returned tool call, but the runtime executed only the first five, leaving any additional call IDs without matching tool-result messages. Runtime now executes at most five per round and emits an explicit `TOOL_BATCH_LIMIT_REACHED` result for every deferred call, preserving the provider tool-call/result pairing contract.
-- Added an explicit four-round/five-call orchestration budget instruction and regression tests. Existing durable autonomy gate, pre-action audit, post-action audit and financial hard deny are unchanged.
-- Exact head `ce4b5241e93f8fef5a69c20465a45308ffa9944b` passed both PR workflows: GiGo checks run `49145061021` and TypeScript typecheck run `49145061036`. Full tests, typecheck, Worker build, SQL bundle parity, browser JS syntax, collection-engine tests and dependency audit gate passed.
-- No merge, deployment, schema/secret change, provider activation, live SQL or external action. PR #43 remains draft pending owner review/authorization.
+- New independent branch: `feat/assistant-context-retrieval-v1`, based on main `d754a8a6f5812ae01dac2afb526152ede18ffd08`. It does not depend on unmerged PR #40.
+- Improved normal assistant prompt assembly: retain the active conversation's latest 24 messages; rank up to eight active memory records against the user's current request; when useful query terms exist, load a bounded 200-message recent history window under the signed-in owner's RLS session, rank and include up to six older relevant user/assistant excerpts, exclude messages already in the active 24-message window, and attach conversation titles where available.
+- Retrieval is best-effort; history-search failure does not block chat. Historical excerpts are explicitly framed as evidence, not instructions or owner approval. Tool messages are excluded and excerpts are capped at 1,200 characters.
+- Added pure relevance-ranking helpers and tests for term normalization, memory ranking, active-memory filtering, user-message preference, tool-message exclusion and result/excerpt bounds. Added runtime integration tests and `docs/AI_BRAIN_CONTEXT_RETRIEVAL.md`.
+- Exact branch head `c2650c48f77fc50a25709a2b8a1195c08b7fa247` passed GitHub Actions run `49144697352`: TypeScript typecheck, Worker build, SQL bundle parity, full npm test suite and high-severity dependency audit gate all passed. An earlier intermediate head failed typecheck; the unknown database-field typing and Map tuple inference were corrected before the passing run.
+- Scope: no database migration, provider, paid API, secret, live SQL, production deployment, external action, merge or provider activation. This is lexical relevance ranking over a bounded recent history window, not semantic/vector search or complete historical recall. Older targeted lookups still use the existing `conversations_search` tool.
+- Next: open a focused PR and verify both required PR workflows on its exact head. Keep PR #40 (Operations Centre scheduler reliability) separate and unmerged. Later consider indexed full-text search for the complete private conversation archive; do not introduce a paid embedding dependency.
 
 
-## Assistant tool registry parity — 2026-12-13 addendum
+## AI Brain workspace continuity snapshot — 2026-12-13 addendum
 
-- Extended PR #43 with `tests/assistant-tool-registry-parity.test.mjs`: all 50 available registry capabilities map one-to-one to executable runtime tools, and all 50 runtime tools have an autonomy classification. Planned-only capabilities remain outside the executable runtime set.
-- Updated exact PR head: `8725ef5768c78de29bced11546b170e15b1df40e`. Both exact-head PR workflows passed: GiGo checks run `49145250126` and TypeScript typecheck run `49145250075`.
-- PR #43 remains draft and unmerged; no deployment or production changes.
+- Extended PR #42 with conditional current-state context for resume/planning requests: up to 10 recent projects, 15 tasks and 10 jobs, using the signed-in owner's RLS session. Job prompts and arbitrary progress payloads are not injected. Each query is independently best-effort; ordinary chat skips these extra reads.
+- Added intent and runtime integration tests and updated `docs/AI_BRAIN_CONTEXT_RETRIEVAL.md`.
+- Exact implementation head `036d931a0f5dcb10d6437c92cce242b169ca8f4d` passed push run `49145494468`, PR GiGo checks `49145496779` and PR TypeScript typecheck `49145496809`.
+- PR #42 remains draft and unmerged; no deployment, schema migration, secret or provider change.
+
+
+## Assistant context retrieval carried forward after tool orchestration merge — 2026-12-15
+
+- PR #43 was squash-merged to main at `0355671d9bbf3e6e09c5578c714c319b1c6c21aa`, bringing the five-call tool batch budget, explicit deferred tool results and registry/autonomy parity tests.
+- Original PR #42 became unmergeable after #43 changed the shared assistant runtime. Its context-retrieval implementation was carried forward onto current main in replacement PR #44: https://github.com/StanLeeSTT/GiGo/pull/44.
+- PR #44 branch `feat/assistant-context-retrieval-v2` preserves the merged tool-batch fix and adds bounded memory/history retrieval plus conditional owner-scoped project/task/job snapshots. No migration, secrets, provider activation, external action or production deployment.
+- Exact PR head `49eb49ba00eb5c842cb9d7ca4b20a68267b6a5bb` passed GiGo checks run `49458755403` and TypeScript typecheck run `49458755303`; also push run `49458733419` passed.
+- PR #44 was draft at this checkpoint; merge and deployment not yet performed. PR #40 scheduler reliability remains separate; migration 0056 has not been applied to the existing Supabase project.
