@@ -1,4 +1,4 @@
-import { callAIModel, type ProviderEnv, type ProviderResult } from "../assistant/providers";
+import { callAIModel, type ProviderEnv, type ProviderResult } from "../assistant/providers.ts";
 
 type Row = Record<string, unknown>;
 type ToolCall = { id?: string; type?: string; function?: { name?: string; arguments?: string } };
