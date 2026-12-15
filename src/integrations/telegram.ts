@@ -47,10 +47,19 @@ export function parseTelegramPrivateMessage(value: unknown): TelegramPrivateMess
   };
 }
 
+function cleanTelegramInline(value: string): string {
+  return value
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1 ($2)")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1")
+    .replace(/\*(.+?)\*/g, "$1").replace(/_(.+?)_/g, "$1").replace(/~~(.+?)~~/g, "$1")
+    .replace(/^\*+|\*+$/g, "").replace(/^_+|_+$/g, "");
+}
+
 export function formatTelegramText(input: string): string {
   const lines = String(input ?? "").replace(/\r\n?/g, "\n").split("\n");
   const output: string[] = [];
-  const cells = (line: string) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+  const cells = (line: string) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cleanTelegramInline(cell.trim()));
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (/^\s*(?:`{3,}|~~~+)/.test(line) || /^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line)) continue;
@@ -63,12 +72,8 @@ export function formatTelegramText(input: string): string {
       }
       continue;
     }
-    const clean = line.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^\s*>\s?/, "")
-      .replace(/^\s*[-+*]\s+/, "• ")
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1 ($2)")
-      .replace(/`([^`]+)`/g, "$1")
-      .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1")
-      .replace(/\*(.+?)\*/g, "$1").replace(/_(.+?)_/g, "$1").replace(/~~(.+?)~~/g, "$1");
+    const clean = cleanTelegramInline(line.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^\s*>\s?/, "")
+      .replace(/^\s*[-+*]\s+/, "• "));
     if (!/^\s*\|?\s*:?-{3,}/.test(clean)) output.push(clean);
   }
   return output.join("\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
