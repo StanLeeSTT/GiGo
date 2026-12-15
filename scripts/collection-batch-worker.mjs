@@ -7,7 +7,9 @@ import { createCollectionWorkerStore } from "../src/collection/store.ts";
 import { registerCollectionAdapter } from "../src/collection/adapters.ts";
 import { runCollectionWorkerBatch } from "../src/collection/worker.ts";
 import { createDecodoAdapter } from "../src/collection/decodo.ts";
-import { createApifyAdapter } from "../src/collection/apify.ts";\nimport { createSearxngAdapter } from "../src/collection/searxng.ts";\nimport { createYouTubeAdapter } from "../src/collection/youtube.ts";
+import { createApifyAdapter } from "../src/collection/apify.ts";
+import { createSearxngAdapter } from "../src/collection/searxng.ts";
+import { createYouTubeAdapter } from "../src/collection/youtube.ts";
 
 const USER_AGENT = "GiGoSafeCollector/0.1";
 const MAX_HTML_BYTES = 512 * 1024;
@@ -92,7 +94,8 @@ function parseRobotsGroups(robotsText) {
   const groups = [];
   let agents = [], rules = [];
   const flush = () => { if (agents.length) groups.push({ agents, rules }); agents = []; rules = []; };
-  for (const raw of robotsText.split(/\r?\n/)) {
+  for (const raw of robotsText.split(/\r?
+/)) {
     const line = raw.split("#", 1)[0].trim();
     if (!line) continue;
     const colon = line.indexOf(":");
@@ -359,7 +362,8 @@ export async function runHealthCheck() {
   if (!results.some(result => result.status === "healthy")) {
     throw new Error("No registered collection provider passed health verification. Register a provider and configure its matching GitHub Actions secret first.");
   }
-  process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "\n");
+  process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "
+");
   return { health_check: "passed", providers: results, jobs_claimed: 0 };
 }
 /**
@@ -469,9 +473,11 @@ export async function runBatchFromEnvironment() {
   registerAvailableAdapters();
   const store=createCollectionWorkerStore({supabaseUrl,serviceKey});
   const result=await runCollectionWorkerBatch(store,{limit:1,leaseSeconds:120});
-  process.stdout.write(JSON.stringify(result)+"\n"); return result;
+  process.stdout.write(JSON.stringify(result)+"
+"); return result;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   const task = process.argv.includes("--health-check") ? runHealthCheck : runBatchFromEnvironment;
-  task().catch(error=>{process.stderr.write("Collection batch failed: "+String(error?.message??"Unknown error").slice(0,300)+"\n");process.exitCode=1;});
+  task().catch(error=>{process.stderr.write("Collection batch failed: "+String(error?.message??"Unknown error").slice(0,300)+"
+");process.exitCode=1;});
 }
