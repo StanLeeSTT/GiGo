@@ -66,11 +66,13 @@ async function executeReadTool(name: string, args: Row, ownerId: string, loadOwn
   const bounded = { returned_records: rows.length, limit, may_be_truncated: rows.length >= limit };
   if (name === "workspace_tasks_list" && args.status !== undefined) {
     if (typeof args.status !== "string" || !["todo", "in_progress", "blocked", "done", "cancelled"].includes(args.status)) return { error: "Invalid task status filter." };
-    return { tasks: rows.filter(row => row.status === args.status), ...bounded };
+    const tasks = rows.filter(row => row.status === args.status);
+    return { tasks, returned_records: tasks.length, scanned_records: rows.length, limit, may_be_truncated: rows.length >= limit };
   }
   if (name === "workspace_jobs_list" && args.status !== undefined) {
     if (typeof args.status !== "string" || !["pending", "processing", "completed", "failed", "paused", "waiting_for_quota", "waiting_for_worker", "awaiting_approval", "cancelled"].includes(args.status)) return { error: "Invalid job status filter." };
-    return { jobs: rows.filter(row => row.status === args.status), ...bounded, note: "Queue state only; pending does not mean execution has started." };
+    const jobs = rows.filter(row => row.status === args.status);
+    return { jobs, returned_records: jobs.length, scanned_records: rows.length, limit, may_be_truncated: rows.length >= limit, note: "Queue state only; pending does not mean execution has started." };
   }
   const key = name.replace("workspace_", "").replace("_list", "");
   return { [key]: rows, ...bounded };
