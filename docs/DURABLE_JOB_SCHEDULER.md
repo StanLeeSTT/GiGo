@@ -66,7 +66,7 @@ The Operations Centre derives four states:
 
 A missing or unapplied migration will appear as an unavailable health probe, not as a healthy scheduler. A missing Worker credential is reported as not configured. The one-minute Cron declaration alone is never treated as runtime evidence.
 
-Migration 0056 is source-only on the current feature branch and has not been applied to the live Supabase project. Do not run the historical one-file setup bundle against the existing database. Apply the standalone migration once, only after explicit owner approval and a live schema check.
+Migration 0056 is committed on main but has not been applied to the live Supabase project. Do not run the historical one-file setup bundle against the existing database. Apply the standalone migration once, only after explicit owner approval and a live schema check.
 
 ## Reliability regression coverage
 
