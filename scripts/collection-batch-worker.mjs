@@ -243,7 +243,7 @@ const PROVIDER_HEALTH_CONFIG = {
   },
   apify: {
     checkVersion: "apify-web-scraper-v1",
-    credentialEnv: "APIFY_API_TOKEN",
+    credentialEnv: "APIFY_API_TOKEN", capabilities: ["web_fetch"],
     configuration: { adapter_key: "apify", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "bearer_secret", credential_ref: "APIFY_API_TOKEN" }
   },
   decodo: { checkVersion: "decodo-web-data-api-v1", credentialEnv: "DECODO_API_KEY", capabilities: ["web_fetch"], configuration: { adapter_key: "decodo", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "bearer_secret", credential_ref: "DECODO_API_KEY" } },
@@ -374,8 +374,7 @@ export async function runHealthCheck() {
   if (!results.some(result => result.status === "healthy")) {
     throw new Error("No registered collection provider passed health verification. Register a provider and configure its matching GitHub Actions secret first.");
   }
-  process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "
-");
+  process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "\\n");
   return { health_check: "passed", providers: results, jobs_claimed: 0 };
 }
 /**
