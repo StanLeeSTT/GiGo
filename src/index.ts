@@ -1919,7 +1919,7 @@ export default {
         await sendTelegramMessage(env.TELEGRAM_BOT_TOKEN, message.chatId, reply);
         await completeReceipt("completed");
         return json({ ok: true }, 200, headers);
-      } catch {
+      } catch (error) {
         if (receiptCreated && receiptOwnerId) {
           await serviceRest(env, "/rest/v1/telegram_update_receipts?update_id=eq." + message.updateId + "&user_id=eq." + encodeURIComponent(receiptOwnerId), "PATCH", { status: "failed", error_code: "PROCESSING_FAILED", processed_at: new Date().toISOString() }).catch(() => undefined);
         }
