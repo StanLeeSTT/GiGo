@@ -10,8 +10,6 @@ import { createDecodoAdapter } from "../src/collection/decodo.ts";
 import { createApifyAdapter } from "../src/collection/apify.ts";
 import { createSearxngAdapter } from "../src/collection/searxng.ts";
 import { createYouTubeAdapter } from "../src/collection/youtube.ts";
-import { createSearxngAdapter } from "../src/collection/searxng.ts";
-import { createYouTubeAdapter } from "../src/collection/youtube.ts";
 
 const USER_AGENT = "GiGoSafeCollector/0.1";
 const MAX_HTML_BYTES = 512 * 1024;
