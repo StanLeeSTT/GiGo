@@ -60,5 +60,5 @@ test("Settings displays integration readiness and module capability counts", () 
   assert.match(settings, /id="readiness-integrations"/);
   assert.match(settings, /id="readiness-modules"/);
   assert.match(settingsClient, /\/api\/v1\/assistant\/readiness/);
-  assert.match(settingsClient, /configured is not live verification/i);
+  assert.match(settingsClient, /Configuration is not live verification/i);
 });
