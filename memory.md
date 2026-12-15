@@ -2969,3 +2969,19 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Production deployment has NOT been performed. This merge authorization did not authorize deployment. Cloudflare Worker production remains to be deployed only after separate explicit owner approval.
 - Next production validation after deployment: signed `account.updated` should return 204 without a ledger write; supported payment events retain strict account binding. Do not regard the `payment.succeeded` test-button mismatch as solved. Genuine sandbox payment evidence is still required to verify end-to-end payment ingestion.
 - No secrets, webhook registration, Supabase schema/data, or financial operations were changed by the merge.
+
+
+# Assistant tool-call budget hardening — 2026-12-13
+
+- Independent branch `fix/assistant-tool-call-batch-limit`; PR #43: https://github.com/StanLeeSTT/GiGo/pull/43. Based on current main; separate from PR #40 scheduler reliability and PR #42 context retrieval.
+- Fixed a tool-transcript reliability defect: the model's assistant message declared every returned tool call, but the runtime executed only the first five, leaving any additional call IDs without matching tool-result messages. Runtime now executes at most five per round and emits an explicit `TOOL_BATCH_LIMIT_REACHED` result for every deferred call, preserving the provider tool-call/result pairing contract.
+- Added an explicit four-round/five-call orchestration budget instruction and regression tests. Existing durable autonomy gate, pre-action audit, post-action audit and financial hard deny are unchanged.
+- Exact head `ce4b5241e93f8fef5a69c20465a45308ffa9944b` passed both PR workflows: GiGo checks run `49145061021` and TypeScript typecheck run `49145061036`. Full tests, typecheck, Worker build, SQL bundle parity, browser JS syntax, collection-engine tests and dependency audit gate passed.
+- No merge, deployment, schema/secret change, provider activation, live SQL or external action. PR #43 remains draft pending owner review/authorization.
+
+
+## Assistant tool registry parity — 2026-12-13 addendum
+
+- Extended PR #43 with `tests/assistant-tool-registry-parity.test.mjs`: all 50 available registry capabilities map one-to-one to executable runtime tools, and all 50 runtime tools have an autonomy classification. Planned-only capabilities remain outside the executable runtime set.
+- Updated exact PR head: `8725ef5768c78de29bced11546b170e15b1df40e`. Both exact-head PR workflows passed: GiGo checks run `49145250126` and TypeScript typecheck run `49145250075`.
+- PR #43 remains draft and unmerged; no deployment or production changes.

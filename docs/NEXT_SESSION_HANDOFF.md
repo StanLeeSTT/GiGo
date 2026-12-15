@@ -1277,3 +1277,19 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Production deployment has NOT been performed. This merge authorization did not authorize deployment. Cloudflare Worker production remains to be deployed only after separate explicit owner approval.
 - Next production validation after deployment: signed `account.updated` should return 204 without a ledger write; supported payment events retain strict account binding. Do not regard the `payment.succeeded` test-button mismatch as solved. Genuine sandbox payment evidence is still required to verify end-to-end payment ingestion.
 - No secrets, webhook registration, Supabase schema/data, or financial operations were changed by the merge.
+
+
+## Assistant tool-call budget hardening — 2026-12-13
+
+- PR #43: https://github.com/StanLeeSTT/GiGo/pull/43 on `fix/assistant-tool-call-batch-limit`, separate from PR #40 and PR #42.
+- Fixed the runtime's five-call-per-round truncation so every provider-declared tool call receives a matching tool result. First five calls may execute through the existing autonomy gate; additional calls receive `TOOL_BATCH_LIMIT_REACHED` and are not executed. Four model rounds and five executable calls per round remain the maximum.
+- Added regression tests. Existing approval, audit and financial hard-deny logic unchanged.
+- Exact PR head `ce4b5241e93f8fef5a69c20465a45308ffa9944b` passed GiGo checks run `49145061021` and TypeScript typecheck run `49145061036`; all steps concluded success.
+- No merge/deployment or production changes. Next: owner review/authorization; continue assistant planning and tool-selection audit separately.
+
+
+## Assistant tool registry parity — 2026-12-13 addendum
+
+- PR #43 now also verifies one-to-one parity across the 50 available capability-registry entries, 50 runtime tool definitions and autonomy classifications. Planned-only tools are not treated as executable.
+- Latest tested PR head: `8725ef5768c78de29bced11546b170e15b1df40e`; GiGo checks `49145250126` and TypeScript typecheck `49145250075` both passed.
+- No merge/deployment or production changes.
