@@ -48,7 +48,7 @@ test("Telegram sender pre-splits long replies, labels every part, and preserves 
   assert.equal(sent.length, 3);
   assert.ok(sent.every(item => item.body.text.length <= 3900));
   assert.ok(sent.every((item, index) => item.body.text.startsWith("Part " + (index + 1) + " of " + sent.length + nl)));
-  const restored = sent.map(item => item.body.text.replace(/^Part \\d+ of \\d+\\n/, "")).join("");
+  const restored = sent.map(item => item.body.text.slice(item.body.text.indexOf(nl) + nl.length)).join("");
   assert.equal(restored, source);
   assert.ok(sent.every(item => item.body.disable_web_page_preview === true));
   assert.equal(sent[0].url, "https://api.telegram.org/botbot-secret/sendMessage");
