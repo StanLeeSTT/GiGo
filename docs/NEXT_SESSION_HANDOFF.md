@@ -1304,3 +1304,14 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - PR #44 branch `feat/assistant-context-retrieval-v2` preserves the merged tool-batch fix and adds bounded memory/history retrieval plus conditional owner-scoped project/task/job snapshots. No migration, secrets, provider activation, external action or production deployment.
 - Exact PR head `49eb49ba00eb5c842cb9d7ca4b20a68267b6a5bb` passed GiGo checks run `49458755403` and TypeScript typecheck run `49458755303`; also push run `49458733419` passed.
 - PR #44 was draft at this checkpoint; merge and deployment not yet performed. PR #40 scheduler reliability remains separate; migration 0056 has not been applied to the existing Supabase project.
+
+
+# Assistant intelligence foundation merge — 2026-12-15
+
+- PR #43 `fix(assistant): bound tool-call batches without dangling calls` squash-merged at `0355671d9bbf3e6e09c5578c714c319b1c6c21aa`. Exact-head GiGo checks `49145341905` and TypeScript typecheck `49145341980` passed. It caps executable tool calls at five per round, supplies explicit deferred results for every additional declared call, and tests parity across 50 available registry tools/runtime definitions/autonomy classifications.
+- Original PR #42 became unmergeable after #43 changed the same runtime file. Its complete context-retrieval feature was carried forward to PR #44, then squash-merged at `49c468fafc040abf6653a7511922e59d80b74549`. Exact final PR head `b9f998b6b0f9968582fdc436441a2b1ef4236501` passed GiGo checks `49458755403`, TypeScript typecheck `49458755303`, and push checks `49458747821` (push run ID recorded as `49458747821` in GitHub Actions).
+- Context retrieval now ranks active saved memories, searches a bounded 200-message recent history window for up to six relevant older excerpts, labels history as evidence not instructions/approval, and for resume/planning intents loads up to 10 projects, 15 tasks and 10 jobs. Workspace reads use the signed-in owner's RLS session and are best-effort; no arbitrary job prompts/progress payloads are injected.
+- Original PR #42 was closed as superseded by PR #44; no code was discarded.
+- Current main merge head: `49c468fafc040abf6653a7511922e59d80b74549`. No production deployment, migration, secret/provider change or external side effect was performed by these merges.
+- PR #40 Operations Centre scheduler heartbeat/reliability remains open and separate. Migration 0056 remains source-only and unapplied to the existing Supabase project; Cloudflare production version not confirmed as containing these new merges.
+- Next: build the planning/task orchestration layer, then module handoffs, evidence verification, scheduler/daily briefing, voice UX and integration readiness as separately tested increments. Do not claim the new code is live in production until Cloudflare deployment is confirmed.
