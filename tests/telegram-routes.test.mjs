@@ -68,9 +68,9 @@ test("Telegram Settings consumes the already-unwrapped API response for setup an
 });
 
 test("Telegram Settings status consumes the unwrapped connection and delivery response", () => {
-  assert.match(sharedJs, /return p\\.data;/);
-  assert.match(settingsJs, /const connection=data\\.connection;/);
-  assert.match(settingsJs, /Array\\.isArray\\(data\\.recent_deliveries\\)\\?data\\.recent_deliveries:\\[\\]/);
-  assert.doesNotMatch(settingsJs, /data\\.data\\?\\.connection/);
-  assert.doesNotMatch(settingsJs, /data\\.data\\?\\.recent_deliveries/);
+  assert.match(sharedJs, /return p\.data;/);
+  assert.match(settingsJs, /const connection=data\.connection;/);
+  assert.ok(settingsJs.includes("Array.isArray(data.recent_deliveries)?data.recent_deliveries:[]"));
+  assert.doesNotMatch(settingsJs, /data\.data\?\.connection/);
+  assert.doesNotMatch(settingsJs, /data\.data\?\.recent_deliveries/);
 });
