@@ -533,7 +533,7 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
       if (!["pending","processing","completed","failed","paused","waiting_for_quota","waiting_for_worker","awaiting_approval","cancelled"].includes(String(args.status))) return { error: "Invalid job status." };
       params.set("status", "eq." + String(args.status));
     }
-    return { jobs: await db(env, token, "/rest/v1/jobs?" + params.toString()) as Row[], execution_note: "The durable queue is available; the background executor is not active yet." };
+    return { jobs: await db(env, token, "/rest/v1/jobs?" + params.toString()) as Row[], execution_note: "Queue state only. Check Operations Centre scheduler health and persisted job status before assuming execution; pending means work has not started." };
   }
   if (name === "jobs_create") {
     const types = ["research_scan","business_review","daily_briefing","lead_review","custom"];
@@ -542,7 +542,7 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
     if (!types.includes(jobType) || !taskPrompt || taskPrompt.length > 5000) return { error: "Choose a supported job category and provide a task prompt of 1–5,000 characters." };
     const key = crypto.randomUUID();
     const rows = await db(env, token, "/rest/v1/jobs?select=id,job_type,status,input,run_after,created_at", "POST", { user_id: ownerId, job_type: jobType, input: { task_prompt: taskPrompt }, status: "pending", progress: {}, checkpoint: {}, attempts: 0, run_after: new Date().toISOString(), idempotency_key: key }) as Row[];
-    return { created: rows?.[0] ?? null, note: "Job saved as pending. The background runner has not been deployed, so no work has started." };
+    return { created: rows?.[0] ?? null, note: "Job saved as pending. Execution depends on the deployed scheduler, its database setup and server-side credential. Check Operations Centre health and the persisted job status; queueing does not mean work has started." };
   }
   if (name === "jobs_cancel") {
     if (!validUuid(args.id)) return { error: "A valid job ID is required." };
