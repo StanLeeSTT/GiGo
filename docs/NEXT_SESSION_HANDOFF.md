@@ -1,3 +1,15 @@
+# Telegram Settings response-unwrapping fix — 2026-12-15
+
+- Investigated the production Settings screenshot showing `Cannot read properties of undefined (reading 'bot_username')` after the earlier missing-secret error disappeared.
+- Confirmed `GIGO_API.request()` in `public/shared.js` returns `p.data` (the API envelope is already unwrapped). The Telegram setup endpoint returns `{ data: { configured, webhook_url, bot_username } }`; Settings incorrectly read `data.data.bot_username`. The pairing endpoint has the same response shape, but Settings incorrectly assigned `const item = data.data`.
+- Corrected both consumers in `public/settings.js` to read `data.bot_username` and use `data` as the pairing item.
+- Added a regression test proving the shared API client's unwrapping contract and both Telegram Settings handlers' expected response access. Existing Telegram route/security and Telegram API helper tests remain in place.
+- Branch: `fix/telegram-settings-response-unwrapping`, based on main `c829015d3ac30de502d741d99a3461f47e541e79`.
+- No bot token, webhook secret, Cloudflare setting, Telegram webhook, Supabase record, production deployment, or external message was changed. This code fix does not itself prove whether the earlier webhook registration completed; verify Telegram `getWebhookInfo` after the fix is deployed.
+- Next: run full CI/typecheck/build/browser syntax checks on the final PR head. Do not merge/deploy until the owner authorizes. After deployment, configure webhook once, create pairing code, pair the owner's private Telegram account, and verify a real message round trip plus unauthorized-user rejection.
+
+---
+
 # Merge confirmation — 2026-12-10 (Whop account-binding diagnostics)
 
 - PR #36 `fix(whop): expose redacted account-binding diagnostics` was squash-merged to `main` at `ba4304e95b35ad0de1434e0751bbdc764a5488d9`.
