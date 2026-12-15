@@ -52,3 +52,16 @@ test("Telegram credentials and owner connection records stay server-side", () =>
   assert.ok(settingsJs.includes("/api/v1/integrations/telegram/webhook/setup"));
   assert.ok(settingsJs.includes("/api/v1/integrations/telegram"));
 });
+
+test("Telegram Settings consumes the already-unwrapped API response for setup and pairing", () => {
+  const shared = readFileSync(new URL("../public/shared.js", import.meta.url), "utf8");
+  // GIGO_API.request returns the envelope's data property, not the full envelope.
+  assert.match(shared, /return p\.data;/);
+  assert.match(settingsJs, /data\.bot_username\s*\|\|\s*"your bot"/);
+  assert.match(settingsJs, /const item\s*=\s*data;/);
+  assert.doesNotMatch(settingsJs, /data\.data\.bot_username/);
+  assert.doesNotMatch(settingsJs, /const item\s*=\s*data\.data\s*;/);
+  // Pairing must continue to build the deep link from the same unwrapped object.
+  assert.match(settingsJs, /item\.pairing_code/);
+  assert.match(settingsJs, /item\.bot_username/);
+});

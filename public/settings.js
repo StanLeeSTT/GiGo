@@ -157,7 +157,7 @@ if(telegramWebhookSetup)telegramWebhookSetup.addEventListener("click",async()=>{
   telegramWebhookSetup.disabled=true;telegramStatus.textContent="Registering GiGo's secure Telegram webhook…";
   try{
     const data=await api.request("/api/v1/integrations/telegram/webhook/setup",{method:"POST",body:JSON.stringify({})});
-    telegramStatus.textContent="Telegram webhook configured for @"+(data.data.bot_username||"your bot")+". You can now create a one-time pairing code.";
+    telegramStatus.textContent="Telegram webhook configured for @"+(data.bot_username||"your bot")+". You can now create a one-time pairing code.";
   }catch(error){telegramStatus.textContent="Webhook setup failed: "+error.message;}
   finally{telegramWebhookSetup.disabled=false;}
 });
@@ -166,7 +166,7 @@ if(telegramPair)telegramPair.addEventListener("click",async()=>{
   telegramPair.disabled=true;telegramPairing.hidden=false;telegramPairing.textContent="Creating secure pairing code…";
   try{
     const data=await api.request("/api/v1/integrations/telegram",{method:"POST",body:JSON.stringify({})});
-    const item=data.data;
+    const item=data;
     telegramPairing.textContent="Pairing code: "+item.pairing_code+" · Expires: "+new Date(item.expires_at).toLocaleTimeString()+". In your Telegram bot's private chat, send /start followed by this code.";
     if(item.bot_username){
       const link=document.createElement("a");link.href="https://t.me/"+encodeURIComponent(item.bot_username)+"?start="+encodeURIComponent(item.pairing_code);link.target="_blank";link.rel="noopener noreferrer";link.textContent=" Open your GiGo Telegram bot";telegramPairing.appendChild(link);
