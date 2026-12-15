@@ -1,4 +1,74 @@
-const api=window.GIGO_API,form=document.querySelector("#assistant-form"),input=document.querySelector("#assistant-input"),feed=document.querySelector("#assistant-feed"),status=document.querySelector("#assistant-status"),voiceBtn=document.querySelector("#voice-button"),speakToggle=document.querySelector("#speak-toggle"),historyToggle=document.querySelector("#history-toggle"),historyPanel=document.querySelector("#conversation-history"),historyRefresh=document.querySelector("#history-refresh"),conversationList=document.querySelector("#conversation-list");let conversation=null,listening=false,recognition=null;function bubble(text,kind="assistant"){const el=document.createElement("div");el.className="chat-bubble "+kind;el.textContent=text;feed.appendChild(el);feed.scrollTop=feed.scrollHeight;return el;}function speak(text){if(!("speechSynthesis" in window)||!speakToggle.checked)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=1;const voices=speechSynthesis.getVoices();const preferred=voices.find(v=>/^en(-|_)/i.test(v.lang)&&/natural|google|microsoft/i.test(v.name))||voices.find(v=>/^en/i.test(v.lang));if(preferred)u.voice=preferred;speechSynthesis.speak(u);}async function send(text){if(!text.trim())return;bubble(text,"user");const wait=bubble("GiGo is thinking…","thinking");status.textContent="Processing your request";document.querySelector(".assistant-hero")?.classList.add("is-processing");document.querySelector(".jarvis-console")?.classList.add("is-active");document.querySelector("#console-state").textContent="PROCESSING";document.querySelector("#reactor-caption").textContent="ANALYSING REQUEST · ROUTING INTELLIGENCE";try{const result=await api.request("/api/v1/assistant/chat",{method:"POST",body:JSON.stringify({message:text,conversation_id:conversation})});conversation=result.conversation_id;wait.remove();bubble(result.message);const trace=document.querySelector("#tool-activity");const traceCount=document.querySelector("#tool-count");const consoleState=document.querySelector("#console-state");const reactorCaption=document.querySelector("#reactor-caption");if(trace){trace.innerHTML="";const calls=Array.isArray(result.tool_activity)?result.tool_activity:[];if(traceCount)traceCount.textContent=calls.length+" operation"+(calls.length===1?"":"s");if(!calls.length){trace.textContent="No tools were needed for this response. GiGo answered directly.";}calls.forEach(call=>{const row=document.createElement("div");row.className="trace-item";const dot=document.createElement("i");dot.className="trace-dot "+(call.status==="failed"?"failed":"done");const label=document.createElement("span");label.textContent=String(call.name||"workspace_tool").replace(/_/g," ");const resultLabel=document.createElement("small");resultLabel.textContent=call.status==="failed"?"FAILED":"COMPLETE";row.append(dot,label,resultLabel);trace.appendChild(row);});}if(consoleState)consoleState.textContent="OPERATIONS COMPLETE";if(reactorCaption)reactorCaption.textContent="INTELLIGENCE CORE · RESPONSE READY";const providerLabel=document.querySelector("#trace-provider");if(providerLabel)providerLabel.textContent=(result.provider||"AI")+" · "+(result.model||"");status.textContent="Connected · "+(result.provider||"AI provider")+" · "+(result.model||"")+(result.key_id?" · key "+result.key_id:"");speak(result.message);}catch(e){wait.textContent=e.message;status.textContent="Assistant unavailable";document.querySelector("#console-state").textContent="CONNECTION ERROR";}finally{document.querySelector(".assistant-hero")?.classList.remove("is-processing");document.querySelector(".jarvis-console")?.classList.remove("is-active");}}form.addEventListener("submit",e=>{e.preventDefault();const value=input.value.trim();input.value="";send(value);});function setupSpeech(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){voiceBtn.disabled=true;voiceBtn.textContent="Voice input unavailable";status.textContent="Speech recognition is not available in this browser. Try Chrome on Android or use text chat.";return;}recognition=new SR();recognition.lang=navigator.language||"en-NG";recognition.interimResults=true;recognition.continuous=false;let finalText="";recognition.onstart=()=>{listening=true;voiceBtn.classList.add("listening");voiceBtn.textContent="Listening… tap to stop";status.textContent="Listening to your voice";};recognition.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t;else interim+=t;}input.value=(finalText+" "+interim).trim();};recognition.onerror=e=>status.textContent="Speech recognition: "+e.error;recognition.onend=()=>{listening=false;voiceBtn.classList.remove("listening");voiceBtn.textContent="Start voice conversation";const spoken=finalText.trim();finalText="";if(spoken)send(spoken);};voiceBtn.addEventListener("click",()=>{if(listening)recognition.stop();else{finalText="";input.value="";try{recognition.start();}catch{status.textContent="Microphone is busy. Try again.";}}});}setupSpeech();api.request("/api/v1/assistant/providers").then(p=>{status.textContent=p.configured?"AI pool ready · "+p.providers.length+" providers":"AI provider pool not configured yet";}).catch(()=>status.textContent="Sign in to use GiGo.");document.querySelector("#clear-chat").addEventListener("click",()=>{feed.innerHTML='<div class="chat-bubble assistant">Hello. I am GiGo. Start by telling me what you want to accomplish.</div>';conversation=null;window.speechSynthesis?.cancel();});
+const api=window.GIGO_API,form=document.querySelector("#assistant-form"),input=document.querySelector("#assistant-input"),feed=document.querySelector("#assistant-feed"),status=document.querySelector("#assistant-status"),voiceBtn=document.querySelector("#voice-button"),voiceCancelBtn=document.querySelector("#voice-cancel"),stopSpeechBtn=document.querySelector("#stop-speech"),speakToggle=document.querySelector("#speak-toggle"),historyToggle=document.querySelector("#history-toggle"),historyPanel=document.querySelector("#conversation-history"),historyRefresh=document.querySelector("#history-refresh"),conversationList=document.querySelector("#conversation-list");let conversation=null,listening=false,recognition=null;const sendButton=form.querySelector('button[type="submit"]');function bubble(text,kind="assistant"){const el=document.createElement("div");el.className="chat-bubble "+kind;el.textContent=text;feed.appendChild(el);feed.scrollTop=feed.scrollHeight;return el;}function speak(text){
+ if(!("speechSynthesis" in window)||!speakToggle.checked||!text.trim())return;
+ speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang=navigator.language||"en-NG";
+ utterance.rate=1;
+ utterance.pitch=1;
+ const voices=speechSynthesis.getVoices();
+ const locale=utterance.lang.toLowerCase();
+ const preferred=voices.find(v=>v.lang.toLowerCase()===locale)||voices.find(v=>v.lang.toLowerCase().startsWith(locale.split("-")[0]))||voices.find(v=>/^en(-|_)/i.test(v.lang));
+ if(preferred)utterance.voice=preferred;
+ if(stopSpeechBtn)stopSpeechBtn.disabled=false;
+ utterance.onend=()=>{if(stopSpeechBtn)stopSpeechBtn.disabled=true;};
+ utterance.onerror=()=>{if(stopSpeechBtn)stopSpeechBtn.disabled=true;};
+ speechSynthesis.speak(utterance);
+}
+async function send(text){if(!text.trim())return;bubble(text,"user");const wait=bubble("GiGo is thinking…","thinking");status.textContent="Processing your request";document.querySelector(".assistant-hero")?.classList.add("is-processing");document.querySelector(".jarvis-console")?.classList.add("is-active");document.querySelector("#console-state").textContent="PROCESSING";document.querySelector("#reactor-caption").textContent="ANALYSING REQUEST · ROUTING INTELLIGENCE";try{const result=await api.request("/api/v1/assistant/chat",{method:"POST",body:JSON.stringify({message:text,conversation_id:conversation})});conversation=result.conversation_id;wait.remove();bubble(result.message);const trace=document.querySelector("#tool-activity");const traceCount=document.querySelector("#tool-count");const consoleState=document.querySelector("#console-state");const reactorCaption=document.querySelector("#reactor-caption");if(trace){trace.innerHTML="";const calls=Array.isArray(result.tool_activity)?result.tool_activity:[];if(traceCount)traceCount.textContent=calls.length+" operation"+(calls.length===1?"":"s");if(!calls.length){trace.textContent="No tools were needed for this response. GiGo answered directly.";}calls.forEach(call=>{const row=document.createElement("div");row.className="trace-item";const dot=document.createElement("i");dot.className="trace-dot "+(call.status==="failed"?"failed":"done");const label=document.createElement("span");label.textContent=String(call.name||"workspace_tool").replace(/_/g," ");const resultLabel=document.createElement("small");resultLabel.textContent=call.status==="failed"?"FAILED":"COMPLETE";row.append(dot,label,resultLabel);trace.appendChild(row);});}if(consoleState)consoleState.textContent="OPERATIONS COMPLETE";if(reactorCaption)reactorCaption.textContent="INTELLIGENCE CORE · RESPONSE READY";const providerLabel=document.querySelector("#trace-provider");if(providerLabel)providerLabel.textContent=(result.provider||"AI")+" · "+(result.model||"");status.textContent="Connected · "+(result.provider||"AI provider")+" · "+(result.model||"")+(result.key_id?" · key "+result.key_id:"");speak(result.message);}catch(e){wait.textContent=e.message;status.textContent="Assistant unavailable";document.querySelector("#console-state").textContent="CONNECTION ERROR";}finally{document.querySelector(".assistant-hero")?.classList.remove("is-processing");document.querySelector(".jarvis-console")?.classList.remove("is-active");}}form.addEventListener("submit",e=>{e.preventDefault();const value=input.value.trim();input.value="";send(value);});function setupSpeech(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){
+  voiceBtn.disabled=true;voiceBtn.textContent="Voice input unavailable";
+  status.textContent="Speech recognition is not available in this browser. Try a supported browser or use text chat.";
+  if(voiceCancelBtn)voiceCancelBtn.hidden=true;
+  return;
+ }
+ recognition=new SR();
+ recognition.lang=navigator.language||"en-NG";
+ recognition.interimResults=true;
+ recognition.continuous=false;
+ recognition.maxAlternatives=1;
+ let finalText="",cancelled=false;
+ recognition.onstart=()=>{
+  listening=true;cancelled=false;finalText="";if(sendButton)sendButton.disabled=true;
+  voiceBtn.classList.add("listening");voiceBtn.textContent="Stop listening";
+  if(voiceCancelBtn)voiceCancelBtn.hidden=false;
+  status.textContent="Listening. Your transcript will be shown for review before sending.";
+ };
+ recognition.onresult=e=>{
+  let interim="";
+  for(let i=e.resultIndex;i<e.results.length;i++){
+   const transcript=e.results[i][0].transcript;
+   if(e.results[i].isFinal)finalText+=transcript;
+   else interim+=transcript;
+  }
+  input.value=(finalText+" "+interim).trim();
+ };
+ recognition.onerror=e=>{
+  if(e.error==="aborted")return;
+  status.textContent="Speech recognition: "+e.error+". You can edit the text or use the keyboard.";
+ };
+ recognition.onend=()=>{
+  listening=false;if(sendButton)sendButton.disabled=false;voiceBtn.classList.remove("listening");voiceBtn.textContent="Start voice input";
+  if(voiceCancelBtn)voiceCancelBtn.hidden=true;
+  if(!cancelled&&input.value.trim())status.textContent="Transcript ready. Review or edit it, then tap Send.";
+  else if(!cancelled)status.textContent="No speech captured. Try again or use text chat.";
+ };
+ voiceBtn.addEventListener("click",()=>{
+  if(listening){recognition.stop();return;}
+  finalText="";cancelled=false;input.value="";
+  try{recognition.start();}
+  catch{status.textContent="Microphone is busy or unavailable. Check browser permission and try again.";}
+ });
+ if(voiceCancelBtn)voiceCancelBtn.addEventListener("click",()=>{
+  if(!listening)return;
+  cancelled=true;finalText="";input.value="";
+  try{recognition.abort();}catch{}
+  status.textContent="Voice input cancelled.";
+ });
+}
+setupSpeech();
+if(stopSpeechBtn)stopSpeechBtn.addEventListener("click",()=>{window.speechSynthesis?.cancel();stopSpeechBtn.disabled=true;status.textContent="Speech stopped.";});
+speakToggle.addEventListener("change",()=>{if(!speakToggle.checked){window.speechSynthesis?.cancel();if(stopSpeechBtn)stopSpeechBtn.disabled=true;}});api.request("/api/v1/assistant/providers").then(p=>{status.textContent=p.configured?"AI pool ready · "+p.providers.length+" providers":"AI provider pool not configured yet";}).catch(()=>status.textContent="Sign in to use GiGo.");document.querySelector("#clear-chat").addEventListener("click",()=>{feed.innerHTML='<div class="chat-bubble assistant">Hello. I am GiGo. Start by telling me what you want to accomplish.</div>';conversation=null;window.speechSynthesis?.cancel();});
 
 
 async function restoreConversation(id){
