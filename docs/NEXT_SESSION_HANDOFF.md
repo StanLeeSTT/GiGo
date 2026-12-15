@@ -1342,3 +1342,12 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Snapshot distinguishes configuration presence from live provider health, webhook delivery, scheduler execution and workflow verification. It never returns secret values and triggers no paid/provider probes.
 - Outbound delivery remains disabled; financial execution hard-denied. No migration, provider activation, secret mutation or external action.
 - Fresh branch CI required before merge; deployment and live Supabase readiness remain separate.
+
+
+## Operations Centre scheduler heartbeat v3 — 2026-12-15
+
+- Fresh branch `feat/operations-centre-reliability-v3` is based on current main after PR #54 (integration readiness) merged at `6a334e099afe8f81e96ec747db33dcdbea7e792b`. It preserves the merged research-claim guard and readiness endpoint while transplanting scheduler runtime health.
+- Includes migration `0056_scheduler_runtime_heartbeat.sql`, canonical one-file bundle through 0056, worker heartbeat persistence, authenticated `GET /api/v1/operations/health`, health derivation, Operations Centre UI and scheduler/bundle regression tests.
+- Daily briefing is already an implemented internal job category and the existing schedule form supports daily routines in `Africa/Lagos`; no default routine is silently enabled. Owner must create/enable a daily briefing at the chosen time.
+- Health is based on server-side credential presence, successful private heartbeat-table probe and recent persisted tick. Cron declaration alone is not proof of execution.
+- Migration 0056 is source-only and NOT applied to live Supabase. Do not deploy as healthy until migration 0056 is separately applied and Worker has server-side Supabase credential. No live SQL, secret mutation, merge or deployment.
