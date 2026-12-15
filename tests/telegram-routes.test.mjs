@@ -34,8 +34,10 @@ test("Telegram bot commands remain bounded and owner-scoped", () => {
   }
   assert.ok(worker.includes('user_id: ownerId, job_type: "research_scan"'));
   assert.ok(worker.includes("assistant_conversation_id"));
-  assert.ok(worker.includes("The only implemented Telegram capabilities are:"));
-  assert.ok(worker.includes("Never claim any capability outside this exact implemented list."));
+  assert.ok(worker.includes("restricted owner-scoped READ-ONLY workspace tools"));
+  assert.ok(worker.includes("These tools cannot create, update, cancel or delete records."));
+  assert.ok(worker.includes("runTelegramAssistantTurn"));
+  assert.ok(worker.includes("ownerRows(env, table, select, userId, limit)"));
   assert.ok(worker.includes('channel: "telegram"'));
   assert.ok(worker.includes("telegram_update_receipts"));
   assert.ok(worker.includes("notifications_enabled: enabled"));
