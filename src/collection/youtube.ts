@@ -38,7 +38,7 @@ export function createYouTubeAdapter(apiKey: string, fetcher: typeof fetch = fet
       let items = 0;
       if (!completed) {
         // search.list has its own 100-request/day default bucket; never paginate implicitly.
-        await context.reserveProviderUsage(1);
+        await context.reserveProviderUsage(100);
         const searchUrl = new URL(API + "/search");
         searchUrl.searchParams.set("part", "snippet");
         searchUrl.searchParams.set("type", "channel");
