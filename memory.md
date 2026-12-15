@@ -3008,3 +3008,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Current main merge head: `49c468fafc040abf6653a7511922e59d80b74549`. No production deployment, migration, secret/provider change or external side effect was performed by these merges.
 - PR #40 Operations Centre scheduler heartbeat/reliability remains open and separate. Migration 0056 remains source-only and unapplied to the existing Supabase project; Cloudflare production version not confirmed as containing these new merges.
 - Next: build the planning/task orchestration layer, then module handoffs, evidence verification, scheduler/daily briefing, voice UX and integration readiness as separately tested increments. Do not claim the new code is live in production until Cloudflare deployment is confirmed.
+
+
+## Assistant planning and module handoff v1 — 2026-12-15
+
+- Branch `feat/assistant-work-planning-v1`, PR #45 (planned): structured planning/task orchestration and cross-module handoff playbooks.
+- Runtime playbook now requires inspecting existing projects/tasks/jobs, deduplicating, defining ordered tasks/dependencies/acceptance checks, using only supported task fields, not inventing deadlines, and persisting tasks only when the owner asks to track/organise/execute work.
+- Cross-module guidance defines evidence-aware handoffs from Research to opportunity validation, Product Studio, Offers, Marketing/Creative, Launch preparation and Analytics; partner/CRM records remain evidence-backed and do-not-contact constrained.
+- Corrected stale assistant job-tool messaging: pending jobs are not claimed as started; runtime now directs GiGo to check scheduler health and persisted job status rather than claiming the runner is absent or definitely active.
+- Updated `docs/GIGO_AUTONOMOUS_OPERATING_MANUAL.md`; added runtime-selection and stale-job-claim regression tests.
+- No schema migration, external action, provider activation, secret change, Supabase mutation, merge or deployment. Existing task schema has no first-class dependency column; dependency references remain descriptive until a deliberate migration adds that feature.
