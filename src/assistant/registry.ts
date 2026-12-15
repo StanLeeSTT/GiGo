@@ -62,7 +62,8 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   { id:"learning.create_plan", module:"Learning & Accountability", description:"Create an internal learning plan.", state:"available", method:"POST", endpoint:"/api/v1/projects", approval:"none" },
   { id:"learning.list_milestones", module:"Learning & Accountability", description:"List study milestones for a learning plan.", state:"available", method:"GET", endpoint:"/api/v1/tasks", approval:"none" },
   { id:"learning.add_milestone", module:"Learning & Accountability", description:"Add an internal study milestone.", state:"available", method:"POST", endpoint:"/api/v1/tasks", approval:"none" },
-  { id:"learning.update_milestone", module:"Learning & Accountability", description:"Update a study milestone status.", state:"available", method:"PATCH", endpoint:"/api/v1/tasks", approval:"none" }
+  { id:"learning.update_milestone", module:"Learning & Accountability", description:"Update a study milestone status.", state:"available", method:"PATCH", endpoint:"/api/v1/tasks", approval:"none" },
+  { id:"integrations.readiness", module:"Integrations & Capability Discovery", description:"Read safe configuration presence for AI providers, scheduler, Whop, Telegram and collection adapters; never exposes secrets or claims verification.", state:"available", method:"GET", endpoint:"/api/v1/assistant/readiness", approval:"none" },
 ];
 export function getAssistantCapabilities() {
   return {
