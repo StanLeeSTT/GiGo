@@ -55,6 +55,6 @@ test("cross-module playbook defines evidence-aware handoffs without authorizing 
 });
 
 test("planning and cross-module requests select their matching playbooks at runtime", () => {
-  assert.match(getOperatingPlaybook("Break this goal into tasks and dependencies"), /PLANNING \/ TASK ORCHESTRATION/);
+  assert.match(getOperatingPlaybook("Plan this goal and break down the tasks"), /PLANNING \/ TASK ORCHESTRATION/);
   assert.match(getOperatingPlaybook("Coordinate this end-to-end business workflow across modules"), /MODULE COORDINATION/);
 });
