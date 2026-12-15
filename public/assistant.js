@@ -1,4 +1,4 @@
-const api=window.GIGO_API,form=document.querySelector("#assistant-form"),input=document.querySelector("#assistant-input"),feed=document.querySelector("#assistant-feed"),status=document.querySelector("#assistant-status"),voiceBtn=document.querySelector("#voice-button"),voiceCancelBtn=document.querySelector("#voice-cancel"),stopSpeechBtn=document.querySelector("#stop-speech"),speakToggle=document.querySelector("#speak-toggle"),historyToggle=document.querySelector("#history-toggle"),historyPanel=document.querySelector("#conversation-history"),historyRefresh=document.querySelector("#history-refresh"),conversationList=document.querySelector("#conversation-list");let conversation=null,listening=false,recognition=null;function bubble(text,kind="assistant"){const el=document.createElement("div");el.className="chat-bubble "+kind;el.textContent=text;feed.appendChild(el);feed.scrollTop=feed.scrollHeight;return el;}function speak(text){
+const api=window.GIGO_API,form=document.querySelector("#assistant-form"),input=document.querySelector("#assistant-input"),feed=document.querySelector("#assistant-feed"),status=document.querySelector("#assistant-status"),voiceBtn=document.querySelector("#voice-button"),voiceCancelBtn=document.querySelector("#voice-cancel"),stopSpeechBtn=document.querySelector("#stop-speech"),speakToggle=document.querySelector("#speak-toggle"),historyToggle=document.querySelector("#history-toggle"),historyPanel=document.querySelector("#conversation-history"),historyRefresh=document.querySelector("#history-refresh"),conversationList=document.querySelector("#conversation-list");let conversation=null,listening=false,recognition=null;const sendButton=form.querySelector('button[type="submit"]');function bubble(text,kind="assistant"){const el=document.createElement("div");el.className="chat-bubble "+kind;el.textContent=text;feed.appendChild(el);feed.scrollTop=feed.scrollHeight;return el;}function speak(text){
  if(!("speechSynthesis" in window)||!speakToggle.checked||!text.trim())return;
  speechSynthesis.cancel();
  const utterance=new SpeechSynthesisUtterance(text);
@@ -29,7 +29,7 @@ async function send(text){if(!text.trim())return;bubble(text,"user");const wait=
  recognition.maxAlternatives=1;
  let finalText="",cancelled=false;
  recognition.onstart=()=>{
-  listening=true;cancelled=false;finalText="";
+  listening=true;cancelled=false;finalText="";if(sendButton)sendButton.disabled=true;
   voiceBtn.classList.add("listening");voiceBtn.textContent="Stop listening";
   if(voiceCancelBtn)voiceCancelBtn.hidden=false;
   status.textContent="Listening. Your transcript will be shown for review before sending.";
@@ -48,7 +48,7 @@ async function send(text){if(!text.trim())return;bubble(text,"user");const wait=
   status.textContent="Speech recognition: "+e.error+". You can edit the text or use the keyboard.";
  };
  recognition.onend=()=>{
-  listening=false;voiceBtn.classList.remove("listening");voiceBtn.textContent="Start voice input";
+  listening=false;if(sendButton)sendButton.disabled=false;voiceBtn.classList.remove("listening");voiceBtn.textContent="Start voice input";
   if(voiceCancelBtn)voiceCancelBtn.hidden=true;
   if(!cancelled&&input.value.trim())status.textContent="Transcript ready. Review or edit it, then tap Send.";
   else if(!cancelled)status.textContent="No speech captured. Try again or use text chat.";
@@ -67,7 +67,8 @@ async function send(text){if(!text.trim())return;bubble(text,"user");const wait=
  });
 }
 setupSpeech();
-if(stopSpeechBtn)stopSpeechBtn.addEventListener("click",()=>{window.speechSynthesis?.cancel();stopSpeechBtn.disabled=true;status.textContent="Speech stopped.";});api.request("/api/v1/assistant/providers").then(p=>{status.textContent=p.configured?"AI pool ready · "+p.providers.length+" providers":"AI provider pool not configured yet";}).catch(()=>status.textContent="Sign in to use GiGo.");document.querySelector("#clear-chat").addEventListener("click",()=>{feed.innerHTML='<div class="chat-bubble assistant">Hello. I am GiGo. Start by telling me what you want to accomplish.</div>';conversation=null;window.speechSynthesis?.cancel();});
+if(stopSpeechBtn)stopSpeechBtn.addEventListener("click",()=>{window.speechSynthesis?.cancel();stopSpeechBtn.disabled=true;status.textContent="Speech stopped.";});
+speakToggle.addEventListener("change",()=>{if(!speakToggle.checked){window.speechSynthesis?.cancel();if(stopSpeechBtn)stopSpeechBtn.disabled=true;}});api.request("/api/v1/assistant/providers").then(p=>{status.textContent=p.configured?"AI pool ready · "+p.providers.length+" providers":"AI provider pool not configured yet";}).catch(()=>status.textContent="Sign in to use GiGo.");document.querySelector("#clear-chat").addEventListener("click",()=>{feed.innerHTML='<div class="chat-bubble assistant">Hello. I am GiGo. Start by telling me what you want to accomplish.</div>';conversation=null;window.speechSynthesis?.cancel();});
 
 
 async function restoreConversation(id){
