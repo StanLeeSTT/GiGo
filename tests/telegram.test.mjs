@@ -45,7 +45,7 @@ test("Telegram sender pre-splits long replies, labels every part, and preserves 
     sent.push({ url, init, body: JSON.parse(init.body) });
     return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { status: 200 });
   });
-  assert.ok(sent.length >= 2);
+  assert.equal(sent.length, 3);
   assert.ok(sent.every(item => item.body.text.length <= 3900));
   assert.ok(sent.every((item, index) => item.body.text.startsWith("Part " + (index + 1) + " of " + sent.length + nl)));
   const restored = sent.map(item => item.body.text.replace(/^Part \\d+ of \\d+\\n/, "")).join("");
