@@ -2988,3 +2988,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Added intent and runtime integration tests and updated `docs/AI_BRAIN_CONTEXT_RETRIEVAL.md`.
 - Exact implementation head `036d931a0f5dcb10d6437c92cce242b169ca8f4d` passed push run `49145494468`, PR GiGo checks `49145496779` and PR TypeScript typecheck `49145496809`.
 - PR #42 remains draft and unmerged; no deployment, schema migration, secret or provider change.
+
+
+## Assistant context retrieval carried forward after tool orchestration merge — 2026-12-15
+
+- PR #43 was squash-merged to main at `0355671d9bbf3e6e09c5578c714c319b1c6c21aa`, bringing the five-call tool batch budget, explicit deferred tool results and registry/autonomy parity tests.
+- Original PR #42 became unmergeable after #43 changed the shared assistant runtime. Its context-retrieval implementation was carried forward onto current main in replacement PR #44: https://github.com/StanLeeSTT/GiGo/pull/44.
+- PR #44 branch `feat/assistant-context-retrieval-v2` preserves the merged tool-batch fix and adds bounded memory/history retrieval plus conditional owner-scoped project/task/job snapshots. No migration, secrets, provider activation, external action or production deployment.
+- Exact PR head `49eb49ba00eb5c842cb9d7ca4b20a68267b6a5bb` passed GiGo checks run `49458755403` and TypeScript typecheck run `49458755303`; also push run `49458733419` passed.
+- PR #44 was draft at this checkpoint; merge and deployment not yet performed. PR #40 scheduler reliability remains separate; migration 0056 has not been applied to the existing Supabase project.
