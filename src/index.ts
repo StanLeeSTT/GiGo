@@ -249,7 +249,7 @@ async function handleResource(request: Request, env: Env, headers: Headers, reso
     if (!input) return json({ error: { code: "INVALID_BODY", message: "A valid JSON body is required." } }, 400, headers);
     const issue = validateResourceBody(resource, input, method === "PATCH");
     if (issue) return json({ error: { code: "INVALID_BODY", message: issue } }, 400, headers);
-    if (resource === "research_claims" && method === "POST" && input.verification_status !== undefined && input.verification_status !== "unverified") {
+    if (resource === "research_claims" && method === "POST" && input.verification_status !== undefined && ["supported", "mixed", "contradicted"].includes(input.verification_status)) {
       return json({ error: { code: "CLAIM_MUST_START_UNVERIFIED", message: "New claims must start as unverified. Link and review evidence passages before assigning a verification status." } }, 409, headers);
     }
     if (resource === "research_claims" && method === "PATCH" && typeof input.verification_status === "string" && input.verification_status !== "unverified") {
