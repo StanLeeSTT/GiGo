@@ -1,3 +1,17 @@
+# Evidence-backed creator discovery v1 — 2026-12-15
+
+- Working branch: `feat/evidence-backed-creator-discovery-v1`, based on main `c89b307b936410272ea8461bd2d10e2183e0aa80`.
+- Added bounded `creator_search` and `youtube_creator_discovery` actor contracts, SearXNG JSON search adapter, and official YouTube Data API v3 channel-discovery adapter.
+- SearXNG results are stored as public search evidence only. Search snippets are leads, never proof of audience metrics. YouTube channel statistics include field/source/observation provenance; recent average views, engagement rates, business email and competing-offer status remain unknown until separately evidenced.
+- Added onboarding metadata for SearXNG and YouTube, runner secret wiring, provider health checks, and migration `0057_creator_discovery_provider_health.sql` to extend the service-role-only health gate. Migration is in branch only; not applied to Supabase.
+- YouTube search is intentionally bounded to one `search.list` call (100-unit separate daily bucket) plus one `channels.list` call (1 unit); no automatic pagination. The health check uses a single `channels.list` request (1 unit) and should be run only after the owner configures the API key.
+- SearXNG requires the user's actual private HTTPS base URL; no URL has been guessed. `SEARXNG_API_TOKEN` is optional and stays server-side.
+- Existing Apify/Decodo adapters and quota reservations remain intact. No paid-provider request, external outreach, production deployment, secret mutation, or Supabase migration was performed.
+- Current limitations before declaring the full discovery pipeline complete: verify runner syntax/tests/CI; apply migration 0057 after review; register/health-check configured providers; add/verify public profile enrichment and recent-video sampling; connect evidence-backed creator records to Partner Studio with deduplication, deterministic scoring and hard blockers; expose workflow in website and Telegram; test a real bounded run.
+- Next: complete tests and exact-head CI; review and open a draft PR. Do not merge/deploy or consume provider quotas until separately authorized. Ask owner for the SearXNG base URL only when configuration steps are ready; do not ask for credentials in chat.
+ 
+---
+
 # Telegram read-only assistant tools v1 — 2026-12-15
 
 - PR #62 (Telegram Markdown cleanup, proactive message splitting and complete multipart delivery) merged to main as `1916cea7786b4dbcbf05d68f8f5e9a6ef3b098e3`. Its exact head passed both GitHub CI workflows and the Cloudflare Workers branch-preview build. The preview was not a production deployment.
