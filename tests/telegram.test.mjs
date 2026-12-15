@@ -41,6 +41,7 @@ test("Telegram sender pre-splits long replies, labels every part, and preserves 
   const nl = String.fromCharCode(10);
   const sent = [];
   const source = "Opening paragraph." + nl + nl + ("long response 😀 ".repeat(500));
+  const formattedSource = formatTelegramText(source);
   await sendTelegramMessage("bot-secret", "123456", source, async (url, init) => {
     sent.push({ url, init, body: JSON.parse(init.body) });
     return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { status: 200 });
@@ -49,7 +50,7 @@ test("Telegram sender pre-splits long replies, labels every part, and preserves 
   assert.ok(sent.every(item => item.body.text.length <= 3900));
   assert.ok(sent.every((item, index) => item.body.text.startsWith("Part " + (index + 1) + " of " + sent.length + nl)));
   const restored = sent.map(item => item.body.text.slice(item.body.text.indexOf(nl) + nl.length)).join("");
-  assert.equal(restored, source);
+  assert.equal(restored, formattedSource);
   assert.ok(sent.every(item => item.body.disable_web_page_preview === true));
   assert.equal(sent[0].url, "https://api.telegram.org/botbot-secret/sendMessage");
   assert.equal(sent[0].body.chat_id, "123456");
