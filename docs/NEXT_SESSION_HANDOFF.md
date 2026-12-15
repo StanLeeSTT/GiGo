@@ -1389,3 +1389,12 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 4. Owner creates/enables a daily briefing schedule at the preferred Africa/Lagos time; verify the durable job completes and the in-app report is saved.
 5. Test browser voice on the owner's supported browser/device. Verify Whop, Telegram and other integrations separately using their owner-scoped checks; readiness snapshot alone is not proof.
 6. Keep Whop account-mismatch investigation separate; do not mark Whop payment/webhook integration verified until a signed real test delivery is confirmed.
+
+
+## Daily/weekly schedule validation repair — 2026-12-15
+
+- User reported that saving a Daily routine failed with the message: Daily and weekly times must use 24-hour HH:MM format. The Operations Centre browser code accepts a value such as 07:00, so the server response identified the Worker validator as the failing layer.
+- Root cause in src/index.ts: the regex literal was written with double-escaped digit tokens (\\\\d), matching a literal backslash and d instead of numeric digits. Corrected to a single regex digit escape for hour/minute validation. Valid 24-hour values remain constrained to 00:00–23:59.
+- Added a regression assertion in tests/operations-schedule-ui.test.mjs to guard the Worker regex against reintroducing the double-escape.
+- Branch: fix/daily-weekly-schedule-time-regex, based on main 609a7baa0e2a2fa7e9c27747651d20dc00f7e550. No production deployment, merge, Supabase mutation, or routine creation was performed. The user must test after the approved production release.
+- Next: run and inspect both required CI workflows on the exact PR head; obtain explicit authorization before merge/deploy; after release, owner saves the daily briefing and confirms it appears enabled, then verify dispatch/execution separately from heartbeat.
