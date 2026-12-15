@@ -3026,3 +3026,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - New claims must start as `unverified`. Affirmative statuses require explicit owner review of linked passages: relevant support only for supported, relevant contradiction only for contradicted, both for mixed. Unreviewed/irrelevant/disputed passages do not count. The gate is not automated fact-checking or source-authority verification.
 - Adds the API consistency guard, exact-passage review controls in Research UI, pure logic/API/UI tests and operating-manual guidance. No schema migration or live database change.
 - Next: run fresh branch CI, merge only after checks pass; do not claim production deployment until verified separately.
+
+
+## Integration readiness and capability discovery v3 — 2026-12-15
+
+- Fresh branch `feat/integration-readiness-discovery-v3` is based on current main after PR #50 (research claim verification) merged at `2e60fd80f408ae73d95d7ea7ac245a1640e99fbf`. It explicitly preserves the research-claim API guard while adding the readiness endpoint.
+- Adds owner-authenticated `GET /api/v1/assistant/readiness`, read-only `integrations_readiness` assistant tool, Settings dashboard, module/tool counts and registered collection adapter summary.
+- Snapshot distinguishes configuration presence from live provider health, webhook delivery, scheduler execution and workflow verification. It never returns secret values and triggers no paid/provider probes.
+- Outbound delivery remains disabled; financial execution hard-denied. No migration, provider activation, secret mutation or external action.
+- Fresh branch CI required before merge; deployment and live Supabase readiness remain separate.
