@@ -102,3 +102,20 @@ test("Telegram assistant refuses an invalid owner identity before calling tools"
   }), /owner identity is invalid/i);
   assert.equal(called, false);
 });
+
+test("Telegram bounds oversized read-only tool results without emitting malformed JSON", async () => {
+  let round = 0;
+  const callModel = async (_env, messages) => {
+    round++;
+    if (round === 1) return modelResult({ tool_calls: [{ type: "function", function: { name: "workspace_projects_list", arguments: "{}" } }] });
+    const toolMessage = messages.find(message => message.role === "tool");
+    const payload = JSON.parse(toolMessage.content);
+    assert.equal(payload.truncated, true);
+    assert.ok(payload.preview.length <= 9000);
+    return modelResult({ content: "I found projects, with some details shortened for context." });
+  };
+  const result = await runTelegramAssistantTurn({}, [], ownerId, async () => [
+    { id: "large", name: "Large project", description: "x".repeat(15000), status: "active" }
+  ], callModel);
+  assert.match(result.reply, /details shortened/i);
+});
