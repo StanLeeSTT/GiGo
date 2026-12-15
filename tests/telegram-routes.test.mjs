@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const worker = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
 const settings = readFileSync(new URL("../public/settings.html", import.meta.url), "utf8");
 const settingsJs = readFileSync(new URL("../public/settings.js", import.meta.url), "utf8");
+const sharedJs = readFileSync(new URL("../public/shared.js", import.meta.url), "utf8");
 const telegram = readFileSync(new URL("../src/integrations/telegram.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/0051_telegram_owner_connection.sql", import.meta.url), "utf8");
 
@@ -64,4 +65,12 @@ test("Telegram Settings consumes the already-unwrapped API response for setup an
   // Pairing must continue to build the deep link from the same unwrapped object.
   assert.match(settingsJs, /item\.pairing_code/);
   assert.match(settingsJs, /item\.bot_username/);
+});
+
+test("Telegram Settings status consumes the unwrapped connection and delivery response", () => {
+  assert.match(sharedJs, /return p\.data;/);
+  assert.match(settingsJs, /const connection=data\.connection;/);
+  assert.ok(settingsJs.includes("Array.isArray(data.recent_deliveries)?data.recent_deliveries:[]"));
+  assert.doesNotMatch(settingsJs, /data\.data\?\.connection/);
+  assert.doesNotMatch(settingsJs, /data\.data\?\.recent_deliveries/);
 });

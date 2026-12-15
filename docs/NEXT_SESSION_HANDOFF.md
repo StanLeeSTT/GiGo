@@ -1,3 +1,15 @@
+# Telegram status response-shape follow-up — 2026-12-15
+
+- After PR #59 merged, continued auditing every Telegram Settings API consumer.
+- Found `loadTelegramStatus()` still read `data.data.connection` and `data.data.recent_deliveries`, although `GIGO_API.request()` unwraps the API envelope and returns `p.data`.
+- Corrected status rendering to read `data.connection` and `data.recent_deliveries`.
+- Added regression assertions for the status handler response shape.
+- No secrets, Telegram API calls, pairing records, webhook configuration, or production deployment changed.
+- Branch: `fix/telegram-status-response-shape`, based on merge commit `89b5858dca929da9644914a28dfb434d9bfcf3e3`.
+- Next: run CI/typecheck, open PR, merge only after checks pass; deploy only with explicit authorization. Then verify live webhook status, pairing, message round trip, and unauthorized-user rejection.
+
+---
+
 # Telegram Settings response-unwrapping fix — 2026-12-15
 
 - Investigated the production Settings screenshot showing `Cannot read properties of undefined (reading 'bot_username')` after the earlier missing-secret error disappeared.
