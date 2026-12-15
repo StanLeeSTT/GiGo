@@ -41,7 +41,8 @@ test("Telegram assistant runs an owner-scoped read-only task query and returns t
     const result = JSON.parse(toolMessage.content);
     assert.equal(result.tasks.length, 1);
     assert.equal(result.tasks[0].id, "task-1");
-    assert.equal(result.returned_records, 2);
+    assert.equal(result.returned_records, 1);
+    assert.equal(result.scanned_records, 2);
     assert.equal(result.limit, 200);
     assert.equal(result.may_be_truncated, false);
     return modelResult({ content: "You have one matching open task: Finish GiGo." });
