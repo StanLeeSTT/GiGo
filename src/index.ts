@@ -16,7 +16,7 @@ import { creativeImageObjectKey, decodeGeneratedJpeg, FREE_IMAGE_MODEL, FREE_IMA
 import { handleWhopWebhookRoute } from "./integrations/whop-webhook";
 import { handleWhopManagementRequest } from "./integrations/whop-management";
 import { dispatchCollectionBatch } from "./collection/dispatch";
-import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
+import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, getTelegramWebhookInfo, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
 export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -1720,7 +1720,18 @@ export default {
         const username = await getTelegramBotUsername(env.TELEGRAM_BOT_TOKEN);
         await configureTelegramCommands(env.TELEGRAM_BOT_TOKEN);
         const configuredUrl = await configureTelegramWebhook(env.TELEGRAM_BOT_TOKEN, webhookUrl, env.TELEGRAM_WEBHOOK_SECRET);
-        return json({ data: { configured: true, webhook_url: configuredUrl, bot_username: username } }, 200, headers);
+        const webhookInfo = await getTelegramWebhookInfo(env.TELEGRAM_BOT_TOKEN);
+        if (configuredUrl !== webhookUrl || webhookInfo.url !== webhookUrl) {
+          throw new Error("Telegram did not confirm the expected GiGo webhook URL.");
+        }
+        return json({ data: {
+          configured: true,
+          webhook_url: webhookInfo.url,
+          webhook_verified: true,
+          pending_update_count: webhookInfo.pending_update_count,
+          max_connections: webhookInfo.max_connections,
+          bot_username: username
+        } }, 200, headers);
       } catch (error) {
         return json({ error: { code: "TELEGRAM_WEBHOOK_SETUP_FAILED", message: error instanceof Error ? error.message : "Telegram webhook setup failed." } }, 502, headers);
       }
