@@ -29,9 +29,9 @@ test("Telegram update parser accepts only text from a private non-bot chat", () 
 
 test("Telegram formatter removes Markdown and converts tables into readable records", () => {
   const nl = String.fromCharCode(10);
-  const input = ["**Title**", "", "## Heading", "| Name | Status |", "|---|---|", "| Task | Open |", "- Next step", "> Note", "---"].join(nl);
+  const input = ["**Title**", "", "## Heading", "| Name | Priority* |", "|---|---|", "| Task | **High** |, "- Next step", "> Note", "---"].join(nl);
   const result = formatTelegramText(input);
-  assert.equal(result, ["Title", "", "Heading", "• Name: Task", "  Status: Open", "• Next step", "Note"].join(nl));
+  assert.equal(result, ["Title", "", "Heading", "• Name: Task", "  Priority: High", "• Next step", "Note"].join(nl));
   assert.equal(result.includes("**"), false);
   assert.equal(result.includes("|---"), false);
   assert.equal(result.includes("# Heading"), false);
