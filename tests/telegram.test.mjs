@@ -37,22 +37,32 @@ test("Telegram formatter removes Markdown and converts tables into readable reco
   assert.equal(result.includes("# Heading"), false);
 });
 
-test("Telegram sender splits and delivers the entire response sequentially", async () => {
+test("Telegram sender pre-splits long replies, labels every part, and preserves all text", async () => {
   const nl = String.fromCharCode(10);
   const sent = [];
-  const source = "Opening paragraph." + nl + nl + "long response ".repeat(700);
+  const source = "Opening paragraph." + nl + nl + ("long response 😀 ".repeat(700));
   await sendTelegramMessage("bot-secret", "123456", source, async (url, init) => {
     sent.push({ url, init, body: JSON.parse(init.body) });
     return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { status: 200 });
   });
-  assert.ok(sent.length > 1);
-  assert.equal(sent[0].url, "https://api.telegram.org/botbot-secret/sendMessage");
-  assert.equal(sent[0].init.method, "POST");
-  assert.equal(sent[0].body.chat_id, "123456");
+  assert.ok(sent.length >= 2);
   assert.ok(sent.every(item => Array.from(item.body.text).length <= 3900));
-  const compact = value => value.replaceAll(" ", "").replaceAll(nl, "");
-  assert.equal(compact(sent.map(item => item.body.text).join("")), compact(source));
+  assert.ok(sent.every((item, index) => item.body.text.startsWith("Part " + (index + 1) + " of " + sent.length + nl)));
+  const restored = sent.map(item => item.body.text.replace(/^Part \\d+ of \\d+\\n/, "")).join("");
+  assert.equal(restored, source);
   assert.ok(sent.every(item => item.body.disable_web_page_preview === true));
+  assert.equal(sent[0].url, "https://api.telegram.org/botbot-secret/sendMessage");
+  assert.equal(sent[0].body.chat_id, "123456");
+});
+
+test("Telegram sender leaves short messages as one unlabelled message", async () => {
+  const sent = [];
+  await sendTelegramMessage("bot-secret", "123456", "Short reply", async (_url, init) => {
+    sent.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "Short reply");
 });
 
 test("Telegram sender reports the failed part and stops rather than truncating", async () => {
