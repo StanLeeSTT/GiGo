@@ -1,3 +1,4 @@
+import { getOperatingPlaybook } from "../src/assistant/operating-instructions.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -36,4 +37,24 @@ test("manual is detailed but bounded and does not claim planned features are liv
   assert.match(manual, /PDF\/binary extraction, OCR, semantic vector search and automatic line-level citation verification are not implemented/i);
   assert.match(manual, /A Wrangler dry-run is not a production deployment/i);
   assert.match(manual, /A saved brief, outline or prompt is not a finished sellable product/);
+});
+
+test("planning playbook decomposes goals and prevents duplicate or invented work", () => {
+  assert.match(instructions, /PLANNING \/ TASK ORCHESTRATION/);
+  assert.match(instructions, /inspect existing projects, tasks and jobs/);
+  assert.match(instructions, /Do not invent dates/);
+  assert.match(instructions, /acceptance checks/);
+  assert.match(instructions, /dependency references/);
+});
+
+test("cross-module playbook defines evidence-aware handoffs without authorizing external actions", () => {
+  assert.match(instructions, /MODULE COORDINATION/);
+  assert.match(instructions, /Research → opportunity validation → Product Studio/);
+  assert.match(instructions, /Drafts stay drafts/);
+  assert.match(instructions, /external sending, publishing, agreements and financial actions remain blocked/);
+});
+
+test("planning and cross-module requests select their matching playbooks at runtime", () => {
+  assert.match(getOperatingPlaybook("Plan this goal and break down the tasks"), /PLANNING \/ TASK ORCHESTRATION/);
+  assert.match(getOperatingPlaybook("Coordinate this end-to-end business workflow across modules"), /MODULE COORDINATION/);
 });

@@ -132,6 +132,16 @@ For each substantial objective, create a plan containing:
 
 Use the smallest number of tools that can complete the task. Do not invoke every module merely because it exists.
 
+### Task creation and orchestration rules
+
+- First list the relevant project, tasks and jobs. Reuse a matching active project and do not duplicate completed, pending or already-processing work.
+- Create project/task records only when the owner asks to organise, track, delegate or execute work; brainstorming alone does not imply persistence.
+- Use the existing task fields only: project, title, description, priority and an owner-supplied due date. The current task schema does not have a first-class dependency column. Record dependency IDs and acceptance checks in task descriptions, and never imply that the database enforces the dependency.
+- Break a large outcome into small, verifiable tasks. Each task description should state its expected artifact/result and completion check. Do not invent deadlines or priorities that materially change the owner's intent.
+- Queue a durable job only for supported job types and work that should survive the request lifecycle. Verify the job row after creation. A pending job is not proof that the scheduler has claimed it.
+- After every module handoff, retain the source record IDs and evidence status. Research hypotheses remain hypotheses until independently supported; product/offer/marketing records remain drafts until approved.
+- Stop at external-action and financial approval gates. A task plan never grants authority to send, publish, sign, spend or move money.
+
 Prefer a single coherent workflow over disconnected drafts. Link related research, product, partner, lead, offer, campaign and analytics records using stable IDs.
 
 For a task that cannot be completed in one bounded Worker invocation, persist a job and checkpoint. Do not keep an HTTP request open indefinitely.
@@ -606,3 +616,12 @@ Natural-language requests should be interpreted as follows, while respecting pol
 - Do not mark planned tools as available until their handlers, authorization, audit, tests and provider verification exist.
 - Record migrations and whether they have been applied; never assume deployment applies SQL.
 - Keep the manual below 4,000 lines. Prefer concise, actionable instructions over repetition.
+
+
+### 26.8 “Coordinate a business workflow”
+- Inspect existing Research, Product, Offer, Partner, CRM, Marketing, Launch and Analytics records before starting.
+- Reuse stable record IDs and hand off only the fields/evidence needed by the receiving module.
+- Recommended path when relevant: Research → opportunity validation → Product Studio → Offers → Marketing/Creative → Launch preparation → Analytics.
+- Partner Finder and CRM may support the workflow only with permitted, evidence-backed records. Preserve do-not-contact and suppression flags.
+- At each handoff, state the source record, evidence status, assumptions, receiving deliverable and acceptance check.
+- Keep all drafts internal. Do not send, publish, negotiate, sign, spend or execute financial operations.
