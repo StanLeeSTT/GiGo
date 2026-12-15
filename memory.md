@@ -1,3 +1,14 @@
+# Telegram proactive message sizing and numbered delivery — 2026-12-15
+
+- Refined the existing Telegram sender to preflight message length before making any Bot API call. It now uses a conservative 3,900 UTF-16-code-unit budget (below Telegram's 4,096-character ceiling), reserves space for part labels, and splits on paragraph/newline/word boundaries.
+- Multi-part responses are labelled "Part 1 of N", "Part 2 of N", etc.; short responses remain a single unlabelled message. All parts are sent sequentially and each Bot API response must confirm `ok: true`.
+- Splitting preserves every character, including whitespace and emoji surrogate pairs. This avoids truncation and avoids splitting an emoji between UTF-16 surrogate halves.
+- Regression test covers a three-part long reply with emoji, exact reassembly of all text, the per-message size budget, part numbering, and unchanged single-message behavior.
+- Still on PR #62 branch `fix/telegram-formatting-and-complete-delivery`; not merged/deployed. CI must pass on the latest head before considering merge. Do not deploy to Cloudflare without explicit user authorization.
+- Operational limitation: if Telegram accepts an earlier part and rejects a later part, the already-delivered parts cannot be rolled back and a retry can duplicate them. Sender reports the failed part; no claim of full success is made.
+
+---
+
 # Telegram response formatting and complete delivery — 2026-12-15
 
 - Owner transcript showed visible Markdown and tables plus long replies cut off mid-message.
