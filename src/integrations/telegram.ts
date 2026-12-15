@@ -79,17 +79,39 @@ export function formatTelegramText(input: string): string {
   return output.join("\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function splitTelegramText(text: string, limit = 3900): string[] {
-  let rest = Array.from(text); const chunks: string[] = [];
-  while (rest.length > limit) {
-    let cut = limit; const floor = Math.floor(limit * 0.55);
-    for (let i = limit - 1; i >= floor; i--) if (rest[i] === "\n" && rest[i - 1] === "\n") { cut = i; break; }
-    if (cut === limit) for (let i = limit - 1; i >= floor; i--) if (rest[i] === "\n") { cut = i + 1; break; }
-    if (cut === limit) for (let i = limit - 1; i >= floor; i--) if (/\s/.test(rest[i] ?? "")) { cut = i + 1; break; }
-    const part = rest.slice(0, cut).join("").trim(); if (part) chunks.push(part);
-    rest = rest.slice(cut); while (rest.length && /^\s$/.test(rest[0])) rest = rest.slice(1);
+const TELEGRAM_SAFE_MESSAGE_LIMIT = 3900;
+const TELEGRAM_PART_LABEL_RESERVE = 40;
+
+function splitTelegramText(text: string, limit = TELEGRAM_SAFE_MESSAGE_LIMIT): string[] {
+  if (text.length <= limit) return [text];
+  const bodyLimit = limit - TELEGRAM_PART_LABEL_RESERVE;
+  const chunks: string[] = [];
+  let remaining = text;
+  while (remaining.length > bodyLimit) {
+    const minimumCut = Math.floor(bodyLimit * 0.55);
+    let cut = remaining.lastIndexOf("\n\n", bodyLimit);
+    if (cut >= minimumCut) cut += 2;
+    else {
+      cut = remaining.lastIndexOf("\n", bodyLimit);
+      if (cut >= minimumCut) cut += 1;
+      else {
+        cut = bodyLimit;
+        for (let i = bodyLimit - 1; i >= minimumCut; i--) {
+          if (/\s/.test(remaining[i] ?? "")) { cut = i + 1; break; }
+        }
+      }
+    }
+    // Never split a UTF-16 surrogate pair (emoji and other supplementary characters).
+    const previous = remaining.charCodeAt(cut - 1);
+    const next = remaining.charCodeAt(cut);
+    if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) cut--;
+    if (cut <= 0) throw new Error("Telegram could not find a safe message boundary.");
+    chunks.push(remaining.slice(0, cut));
+    remaining = remaining.slice(cut);
   }
-  const last = rest.join("").trim(); if (last) chunks.push(last); return chunks;
+  chunks.push(remaining);
+  const total = chunks.length;
+  return chunks.map((chunk, index) => "Part " + (index + 1) + " of " + total + "\n" + chunk);
 }
 
 export async function sendTelegramMessage(botToken: string, chatId: string, text: string, fetcher: typeof fetch = fetch): Promise<void> {
