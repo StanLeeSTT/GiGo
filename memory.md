@@ -3018,3 +3018,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Corrected stale assistant job-tool messaging: pending jobs are not claimed as started; runtime now directs GiGo to check scheduler health and persisted job status rather than claiming the runner is absent or definitely active.
 - Updated `docs/GIGO_AUTONOMOUS_OPERATING_MANUAL.md`; added runtime-selection and stale-job-claim regression tests.
 - No schema migration, external action, provider activation, secret change, Supabase mutation, merge or deployment. Existing task schema has no first-class dependency column; dependency references remain descriptive until a deliberate migration adds that feature.
+
+
+## Integration readiness and capability discovery v2 — 2026-12-15
+
+- Fresh branch `feat/integration-readiness-discovery-v2` is based on current main after PR #45; supersedes stale PR #48 branch. Preserved PR #45 planning/orchestration runtime and operating instructions while adding readiness discovery.
+- Adds owner-authenticated `GET /api/v1/assistant/readiness`, read-only `integrations_readiness` assistant tool, Settings dashboard, safe configuration snapshot, module/capability counts and registered collection adapter summary.
+- Snapshot distinguishes credentials/configuration presence from live provider health, webhook delivery, scheduler execution and workflow verification. Secret values are never returned and no paid/provider probes run.
+- Outbound delivery remains disabled; financial execution hard-denied. No migration, provider activation, secret mutation or external action.
+- Fresh branch CI required before merge; deployment and live Supabase readiness remain separate.
