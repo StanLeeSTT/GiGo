@@ -41,26 +41,26 @@ async function executeReadTool(name: string, args: Row, ownerId: string, loadOwn
       return counts;
     }, {});
     return {
-      projects: { total: tables[0].length, by_status: countBy(tables[0]) },
-      tasks: { total: tables[1].length, by_status: countBy(tables[1]), overdue: tables[1].filter(row => {
+      projects: { returned_records: tables[0].length, by_status: countBy(tables[0]) },
+      tasks: { returned_records: tables[1].length, by_status: countBy(tables[1]), overdue: tables[1].filter(row => {
         const due = typeof row.due_at === "string" ? Date.parse(row.due_at) : NaN;
         return Number.isFinite(due) && due < Date.now() && row.status !== "done" && row.status !== "cancelled";
       }).length },
-      jobs: { total: tables[2].length, by_status: countBy(tables[2]) },
-      research_briefs: { total: tables[3].length, by_status: countBy(tables[3]) },
-      products: { total: tables[4].length, by_status: countBy(tables[4]) },
+      jobs: { returned_records: tables[2].length, by_status: countBy(tables[2]) },
+      research_briefs: { returned_records: tables[3].length, by_status: countBy(tables[3]) },
+      products: { returned_records: tables[4].length, by_status: countBy(tables[4]) },
       note: "Counts reflect the returned owner-scoped records and do not represent revenue or profit."
     };
   }
   const definition = READ_ONLY_TABLES[name];
   if (!definition) return { error: "This action is not available in Telegram. Only owner-scoped read-only workspace tools are enabled." };
   const rows = await loadOwnerRows(definition.table, definition.select, ownerId, name === "workspace_tasks_list" ? 200 : 30);
-  if (name === "workspace_tasks_list" && typeof args.status === "string") {
-    if (!["todo", "in_progress", "blocked", "done", "cancelled"].includes(args.status)) return { error: "Invalid task status filter." };
+  if (name === "workspace_tasks_list" && args.status !== undefined) {
+    if (typeof args.status !== "string" || !["todo", "in_progress", "blocked", "done", "cancelled"].includes(args.status)) return { error: "Invalid task status filter." };
     return { tasks: rows.filter(row => row.status === args.status) };
   }
-  if (name === "workspace_jobs_list" && typeof args.status === "string") {
-    if (!["pending", "processing", "completed", "failed", "paused", "waiting_for_quota", "waiting_for_worker", "awaiting_approval", "cancelled"].includes(args.status)) return { error: "Invalid job status filter." };
+  if (name === "workspace_jobs_list" && args.status !== undefined) {
+    if (typeof args.status !== "string" || !["pending", "processing", "completed", "failed", "paused", "waiting_for_quota", "waiting_for_worker", "awaiting_approval", "cancelled"].includes(args.status)) return { error: "Invalid job status filter." };
     return { jobs: rows.filter(row => row.status === args.status), note: "Queue state only; pending does not mean execution has started." };
   }
   const key = name.replace("workspace_", "").replace("_list", "");
