@@ -1,3 +1,25 @@
+# Telegram proactive message sizing and numbered delivery — 2026-12-15
+
+- Refined the existing Telegram sender to preflight message length before making any Bot API call. It now uses a conservative 3,900 UTF-16-code-unit budget (below Telegram's 4,096-character ceiling), reserves space for part labels, and splits on paragraph/newline/word boundaries.
+- Multi-part responses are labelled "Part 1 of N", "Part 2 of N", etc.; short responses remain a single unlabelled message. All parts are sent sequentially and each Bot API response must confirm `ok: true`.
+- Splitting preserves every character, including whitespace and emoji surrogate pairs. This avoids truncation and avoids splitting an emoji between UTF-16 surrogate halves.
+- Regression test covers a three-part long reply with emoji, exact reassembly of all text, the per-message size budget, part numbering, and unchanged single-message behavior.
+- Still on PR #62 branch `fix/telegram-formatting-and-complete-delivery`; not merged/deployed. CI must pass on the latest head before considering merge. Do not deploy to Cloudflare without explicit user authorization.
+- Operational limitation: if Telegram accepts an earlier part and rejects a later part, the already-delivered parts cannot be rolled back and a retry can duplicate them. Sender reports the failed part; no claim of full success is made.
+
+---
+
+# Telegram response formatting and complete delivery — 2026-12-15
+
+- Owner transcript showed visible Markdown and tables plus long replies cut off mid-message.
+- Root cause: Telegram sender sliced every reply to the first 4,000 characters and silently discarded the rest; Markdown was sent unformatted.
+- Branch `fix/telegram-formatting-and-complete-delivery`, based on main `067b4f8a8984b5a360ae0d0464bfc2ab45cbcd3b`.
+- Change formats common Markdown headings, emphasis, lists, links, code fences and tables into clean readable text; splits long replies below Telegram's limit at paragraph/line/word boundaries; sends chunks sequentially; and reports the exact failed part. Failure notice warns if earlier chunks may already have arrived.
+- Added tests for Markdown/table cleanup, complete multipart delivery, size bounds and later-part failure. No credentials, webhook settings, pairing records, Supabase data/schema or live Telegram messages changed. Not merged/deployed.
+- Limitation: earlier chunks may be duplicated if Telegram accepted them but a later chunk failed; sendMessage has no idempotency key. Test long briefing and long normal reply after authorized deployment.
+
+---
+
 # Telegram webhook verification follow-up — 2026-12-15
 
 - PR #60 merged to main as `9fa8b6965ad42e9a3e8bdc1daf23d6d16b68f403`; PR #59 and #60 correct Settings API unwrapping for setup, pairing and status.

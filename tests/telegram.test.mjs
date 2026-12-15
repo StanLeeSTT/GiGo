@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, getTelegramWebhookInfo, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "../src/integrations/telegram.ts";
+import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, getTelegramWebhookInfo, formatTelegramText, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "../src/integrations/telegram.ts";
 
 test("Telegram webhook secret comparison requires a configured exact match", () => {
   assert.equal(verifyTelegramWebhookSecret("secret-token", "secret-token"), true);
@@ -27,17 +27,52 @@ test("Telegram update parser accepts only text from a private non-bot chat", () 
   assert.equal(parseTelegramPrivateMessage({ update_id: 45, message: { voice: {}, from: { id: 2 }, chat: { id: 2, type: "private" } } }), null);
 });
 
-test("Telegram message sender uses HTTPS, plain text and bounds the payload", async () => {
-  let seen;
-  await sendTelegramMessage("bot-secret", "123456", "A".repeat(5000), async (url, init) => {
-    seen = { url, init, body: JSON.parse(init.body) };
+test("Telegram formatter removes Markdown and converts tables into readable records", () => {
+  const nl = String.fromCharCode(10);
+  const input = ["**Title**", "", "## Heading", "| Name | Priority* |", "|---|---|", "| Task | **High** |", "- Next step", "> Note", "---"].join(nl);
+  const result = formatTelegramText(input);
+  assert.equal(result, ["Title", "", "Heading", "• Name: Task", "  Priority: High", "• Next step", "Note"].join(nl));
+  assert.equal(result.includes("**"), false);
+  assert.equal(result.includes("|---"), false);
+  assert.equal(result.includes("# Heading"), false);
+});
+
+test("Telegram sender pre-splits long replies, labels every part, and preserves all text", async () => {
+  const nl = String.fromCharCode(10);
+  const sent = [];
+  const source = "Opening paragraph." + nl + nl + ("long response 😀 ".repeat(500));
+  const formattedSource = formatTelegramText(source);
+  await sendTelegramMessage("bot-secret", "123456", source, async (url, init) => {
+    sent.push({ url, init, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { status: 200 });
+  });
+  assert.equal(sent.length, 3);
+  assert.ok(sent.every(item => item.body.text.length <= 3900));
+  assert.ok(sent.every((item, index) => item.body.text.startsWith("Part " + (index + 1) + " of " + sent.length + nl)));
+  const restored = sent.map(item => item.body.text.slice(item.body.text.indexOf(nl) + nl.length)).join("");
+  assert.equal(restored, formattedSource);
+  assert.ok(sent.every(item => item.body.disable_web_page_preview === true));
+  assert.equal(sent[0].url, "https://api.telegram.org/botbot-secret/sendMessage");
+  assert.equal(sent[0].body.chat_id, "123456");
+});
+
+test("Telegram sender leaves short messages as one unlabelled message", async () => {
+  const sent = [];
+  await sendTelegramMessage("bot-secret", "123456", "Short reply", async (_url, init) => {
+    sent.push(JSON.parse(init.body));
     return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
   });
-  assert.equal(seen.url, "https://api.telegram.org/botbot-secret/sendMessage");
-  assert.equal(seen.init.method, "POST");
-  assert.equal(seen.body.chat_id, "123456");
-  assert.equal(seen.body.text.length, 4000);
-  assert.equal(seen.body.disable_web_page_preview, true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "Short reply");
+});
+
+test("Telegram sender reports the failed part and stops rather than truncating", async () => {
+  let calls = 0;
+  await assert.rejects(() => sendTelegramMessage("token", "123", "A".repeat(5000), async () => {
+    calls++;
+    return new Response(JSON.stringify({ ok: calls === 1 }), { status: 200 });
+  }), /part 2 of 2/);
+  assert.equal(calls, 2);
 });
 
 test("Telegram sender refuses invalid destination and unconfirmed deliveries", async () => {
