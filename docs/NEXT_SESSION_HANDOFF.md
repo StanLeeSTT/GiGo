@@ -1325,3 +1325,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Corrected stale assistant job-tool messaging: pending jobs are not claimed as started; runtime now directs GiGo to check scheduler health and persisted job status rather than claiming the runner is absent or definitely active.
 - Updated `docs/GIGO_AUTONOMOUS_OPERATING_MANUAL.md`; added runtime-selection and stale-job-claim regression tests.
 - No schema migration, external action, provider activation, secret change, Supabase mutation, merge or deployment. Existing task schema has no first-class dependency column; dependency references remain descriptive until a deliberate migration adds that feature.
+
+
+## Research claim verification guard v2 — 2026-12-15
+
+- Fresh branch `feat/research-claim-verification-guard-v2` is based on current main after PR #45 merged at `01ddc3975bb2672df777778aa69ec4df9bd70ac3`. Supersedes stale PR #46 branch.
+- New claims must start as `unverified`. Affirmative statuses require explicit owner review of linked passages: relevant support only for supported, relevant contradiction only for contradicted, both for mixed. Unreviewed/irrelevant/disputed passages do not count. The gate is not automated fact-checking or source-authority verification.
+- Adds the API consistency guard, exact-passage review controls in Research UI, pure logic/API/UI tests and operating-manual guidance. No schema migration or live database change.
+- Next: run fresh branch CI, merge only after checks pass; do not claim production deployment until verified separately.
