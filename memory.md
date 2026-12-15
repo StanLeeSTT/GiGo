@@ -3008,3 +3008,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Current main merge head: `49c468fafc040abf6653a7511922e59d80b74549`. No production deployment, migration, secret/provider change or external side effect was performed by these merges.
 - PR #40 Operations Centre scheduler heartbeat/reliability remains open and separate. Migration 0056 remains source-only and unapplied to the existing Supabase project; Cloudflare production version not confirmed as containing these new merges.
 - Next: build the planning/task orchestration layer, then module handoffs, evidence verification, scheduler/daily briefing, voice UX and integration readiness as separately tested increments. Do not claim the new code is live in production until Cloudflare deployment is confirmed.
+
+
+## Integration readiness and capability discovery v1 — 2026-12-15
+
+- Branch `feat/integration-readiness-discovery-v1`; planned PR #48. Adds an owner-authenticated `/api/v1/assistant/readiness` endpoint, a read-only `integrations_readiness` assistant tool and a Settings readiness dashboard.
+- Snapshot reports safe configuration-presence flags for AI providers, scheduler credentials, Whop management/webhooks, Telegram, Maxun and collection dispatch; it explicitly distinguishes configured from verified/live. It never returns secret values.
+- Capability summary reports available/planned tool counts and module-level counts; registered collection adapters are shown separately from the broader provider catalogue.
+- Outbound delivery remains disabled and financial execution hard-denied. No paid probes or external verification requests are triggered by the snapshot.
+- Added readiness helper tests for configuration-vs-verification semantics, secret non-disclosure, registry/autonomy parity and Settings display. No schema migration, provider activation, secret change, merge or deployment.
