@@ -82,7 +82,7 @@ test("YouTube adapter uses official search and channel statistics with explicit 
   });
   const result = await adapter.execute(getCollectionActor("youtube_creator_discovery"), { query: "automation", max_results: 5, region_code: "NG" }, ctx.value);
   assert.deepEqual(calls, ["/youtube/v3/search", "/youtube/v3/channels"]);
-  assert.deepEqual(ctx.reservations, [1, 1]);
+  assert.deepEqual(ctx.reservations, [100, 1]);
   assert.equal(result.counters.items, 1);
   const record = ctx.emitted[0].record;
   assert.equal(record.subscriber_count, "42000");
