@@ -69,3 +69,10 @@ test("GiGo operating prompt enforces single-owner always-on and product-factory 
   assert.ok(runtime.includes("website and any approved Telegram bot must share the same configured owner identity"));
   assert.ok(runtime.includes("Deduplicate by event and date, respect quiet hours and pause settings"));
 });
+
+test("durable job tool does not claim pending jobs are already executing", () => {
+  assert.match(runtime, /Queue an internal GiGo task for background execution/);
+  assert.match(runtime, /pending does not mean started/);
+  assert.match(runtime, /Queue state only/);
+  assert.doesNotMatch(runtime, /background executor is not active yet|background runner has not been deployed/);
+});
