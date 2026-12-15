@@ -37,3 +37,18 @@ test("manual is detailed but bounded and does not claim planned features are liv
   assert.match(manual, /A Wrangler dry-run is not a production deployment/i);
   assert.match(manual, /A saved brief, outline or prompt is not a finished sellable product/);
 });
+
+test("planning playbook decomposes goals and prevents duplicate or invented work", () => {
+  assert.match(instructions, /PLANNING \/ TASK ORCHESTRATION/);
+  assert.match(instructions, /inspect existing projects, tasks and jobs/);
+  assert.match(instructions, /Never invent dates/);
+  assert.match(instructions, /acceptance checks/);
+  assert.match(instructions, /dependency references/);
+});
+
+test("cross-module playbook defines evidence-aware handoffs without authorizing external actions", () => {
+  assert.match(instructions, /MODULE COORDINATION/);
+  assert.match(instructions, /Research → opportunity validation → Product Studio/);
+  assert.match(instructions, /Drafts stay drafts/);
+  assert.match(instructions, /external sending, publishing, agreements and financial actions remain blocked/);
+});
