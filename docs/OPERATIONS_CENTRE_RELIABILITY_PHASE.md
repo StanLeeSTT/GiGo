@@ -117,3 +117,11 @@ The branch now includes regression tests for the existing scheduler's atomic dis
 - Live Supabase read-only check: `public.scheduler_heartbeat` does not exist; enabled schedules = 0; processing jobs = 0. No live SQL mutation was run.
 - PR #40 remains open, draft and unmerged. No Worker deployment or production migration. The heartbeat migration remains unapplied. Whop remains parked and unchanged.
 - Known verification boundary: SQL tests assert source invariants, not real concurrent database load or Cloudflare Cron execution. After separate explicit approval, the release path is standalone migration 0056, then Worker deployment, then confirm the first persisted heartbeat and health API before enabling any schedules. Do not run the historical one-file setup bundle against the existing Supabase project.
+
+
+## Operations Centre scheduler heartbeat carried onto current main — 2026-12-15
+
+- Replacement branch `feat/operations-centre-reliability-v2` carries the scheduler heartbeat and health endpoint from original PR #40 onto current main after the assistant intelligence merges. Original PR #40 remains a stale draft and will be superseded once the replacement is verified.
+- Includes migration `0056_scheduler_runtime_heartbeat.sql`, canonical one-file bundle regeneration through migration 0056, worker heartbeat persistence, authenticated `GET /api/v1/operations/health`, health-state derivation, Operations Centre UI and tests.
+- Health is derived only from server-side credential presence, a successful private heartbeat-table probe and a recent persisted tick. Cron declaration alone is never treated as proof of execution.
+- Migration 0056 is source-only and NOT applied to the live Supabase project. This branch must not be deployed as a fully healthy scheduler until migration 0056 is separately applied and the Worker has its server-side Supabase credential. No live SQL, secret mutation, merge or deployment.
