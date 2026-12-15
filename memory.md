@@ -3008,3 +3008,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Current main merge head: `49c468fafc040abf6653a7511922e59d80b74549`. No production deployment, migration, secret/provider change or external side effect was performed by these merges.
 - PR #40 Operations Centre scheduler heartbeat/reliability remains open and separate. Migration 0056 remains source-only and unapplied to the existing Supabase project; Cloudflare production version not confirmed as containing these new merges.
 - Next: build the planning/task orchestration layer, then module handoffs, evidence verification, scheduler/daily briefing, voice UX and integration readiness as separately tested increments. Do not claim the new code is live in production until Cloudflare deployment is confirmed.
+
+
+## Browser voice UX v1 — 2026-12-15
+
+- Branch `feat/assistant-browser-voice-ux-v1`; planned PR #47. Improves the existing zero-cost browser speech interface only; no telephony provider or server-side speech API.
+- Voice recognition now leaves the transcript in the compose box for review/editing; it never auto-sends on recognition end. Send is disabled while the microphone is actively listening. Owner can cancel recognition and clear the draft.
+- Spoken replies support an explicit Stop speaking control, language-aware voice selection and immediate cancellation when Speak replies is turned off.
+- UI copy documents that browser voice is foreground-only and unavailable when the Assistant page is closed. Added browser voice regression tests and updated the daily briefing/voice plan.
+- No secrets, provider activation, telephony, paid service, schema migration, merge or deployment.
