@@ -1,6 +1,7 @@
 import { callAIModel } from "./assistant/providers";
 import { getAssistantCapabilities } from "./assistant/registry";
 import { handleAssistantChat } from "./assistant/runtime";
+import { buildIntegrationReadiness } from "./assistant/readiness";
 import { providerPoolStatus } from "./assistant/providers";
 import { handleMaxunRequest } from "./integrations/maxun";
 import { listCollectionProviders, getCollectionProviderVerificationSummary } from "./collection/registry";
@@ -1154,6 +1155,44 @@ async function handleCollectionRead(request: Request, env: Env, headers: Headers
     return json({ error: { code: "COLLECTION_STORAGE_UNAVAILABLE", message: "Could not read collection data. Confirm the database migration and authentication configuration." } }, 502, headers);
   }
 }
+
+async function handleAssistantReadiness(request: Request, env: Env, headers: Headers): Promise<Response> {
+  if (request.method !== "GET") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is supported." } }, 405, headers);
+  const token = bearerToken(request);
+  if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to view integration readiness." } }, 401, headers);
+  try {
+    const userId = await verifiedUserId(token, env);
+    if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
+    let aiProviderPoolConfigured = false;
+    let aiProviderCount = 0;
+    let aiConfigurationError = false;
+    try {
+      const pool = providerPoolStatus(env);
+      aiProviderPoolConfigured = pool.configured;
+      aiProviderCount = Array.isArray(pool.providers) ? pool.providers.length : 0;
+    } catch { aiConfigurationError = true; }
+    const capabilities = getAssistantCapabilities();
+    const modules = capabilities.modules.map(module => ({
+      name: module.name,
+      available_tools: module.tools.filter(tool => tool.state === "available").length,
+      planned_tools: module.tools.filter(tool => tool.state === "planned").length
+    }));
+    return json({ data: {
+      readiness: buildIntegrationReadiness(env, aiProviderPoolConfigured),
+      ai_configuration_error: aiConfigurationError,
+      ai_provider_count: aiProviderCount,
+      capability_summary: capabilities.summary,
+      modules,
+      collection: {
+        registered_adapters: listRegisteredCollectionAdapters(),
+        provider_verification_catalogue: getCollectionProviderVerificationSummary()
+      }
+    } }, 200, headers);
+  } catch {
+    return json({ error: { code: "AUTH_PROVIDER_UNAVAILABLE", message: "Could not verify your account." } }, 502, headers);
+  }
+}
+
 
 async function handleCapabilities(request: Request, env: Env, headers: Headers): Promise<Response> {
   const token = bearerToken(request);
@@ -2769,6 +2808,8 @@ export default {
     if (url.pathname === "/api/v1/assistant/history/import") return handleChatGPTHistoryImport(request, env, headers);
 
     if (request.method === "GET" && url.pathname === "/api/v1/assistant/capabilities") return handleCapabilities(request, env, headers);
+
+    if (url.pathname === "/api/v1/assistant/readiness") return handleAssistantReadiness(request, env, headers);
 
     if (request.method === "GET" && url.pathname === "/api/v1/assistant/providers") {
       // This endpoint exposes configuration metadata only (provider names, model IDs,
