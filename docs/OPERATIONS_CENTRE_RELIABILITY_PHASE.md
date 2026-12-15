@@ -2,7 +2,7 @@
 
 Status: implementation in progress on feature branch; no production behavior changes or migration application.
 
-Baseline reviewed: `main` at `d754a8a6f5812ae01dac2afb526152ede18ffd08` (2026-12-13).
+Baseline reviewed: `main` at `6a334e099afe8f81e96ec747db33dcdbea7e792b` (2026-12-15), including planning/orchestration, reviewed research claims and integration readiness.
 
 ## Existing implementation verified
 
