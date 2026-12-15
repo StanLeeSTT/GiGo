@@ -110,6 +110,36 @@ export async function configureTelegramWebhook(
   return typeof result?.url === "string" ? result.url : parsed.href;
 }
 
+export interface TelegramWebhookInfo {
+  url: string;
+  pending_update_count: number;
+  has_custom_certificate: boolean;
+  max_connections: number | null;
+}
+
+export async function getTelegramWebhookInfo(botToken: string, fetcher: typeof fetch = fetch): Promise<TelegramWebhookInfo> {
+  if (!botToken.trim()) throw new Error("Telegram bot token is not configured.");
+  const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/getWebhookInfo", {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error("Telegram webhook verification failed with HTTP " + response.status + ".");
+  let payload: unknown;
+  try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable webhook status."); }
+  if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true) {
+    throw new Error("Telegram did not confirm webhook status.");
+  }
+  const result = (payload as { result?: Record<string, unknown> }).result;
+  if (!result || typeof result.url !== "string" || !Number.isSafeInteger(result.pending_update_count)
+    || typeof result.has_custom_certificate !== "boolean") throw new Error("Telegram returned an incomplete webhook status.");
+  return {
+    url: result.url,
+    pending_update_count: Number(result.pending_update_count),
+    has_custom_certificate: result.has_custom_certificate,
+    max_connections: Number.isSafeInteger(result.max_connections) ? Number(result.max_connections) : null
+  };
+}
+
 export async function getTelegramBotUsername(
   botToken: string,
   fetcher: typeof fetch = fetch
