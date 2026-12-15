@@ -12,6 +12,7 @@ test("Telegram exposes only the explicit read-only workspace tool allowlist", ()
     "workspace_jobs_list",
     "workspace_research_list",
     "workspace_products_list",
+    "workspace_partner_candidates_list",
     "workspace_analytics_snapshot"
   ]);
   assert.ok(getTelegramReadOnlyToolNames().every(name => name.endsWith("_list") || name === "workspace_analytics_snapshot"));
@@ -122,4 +123,31 @@ test("Telegram bounds oversized read-only tool results without emitting malforme
     { id: "large", name: "Large project", description: "x".repeat(15000), status: "active" }
   ], callModel);
   assert.match(result.reply, /details shortened/i);
+});
+
+test("Telegram partner tool only reads saved candidates and preserves unknown metrics", async () => {
+  let requested = null;
+  let round = 0;
+  const callModel = async (_env, messages, tools) => {
+    round++;
+    if (round === 1) {
+      assert.ok(tools.some(tool => tool.function.name === "workspace_partner_candidates_list"));
+      return modelResult({ tool_calls: [{ id: "partner_list", function: { name: "workspace_partner_candidates_list", arguments: "{}" } }] });
+    }
+    const toolMessage = messages.find(message => message.role === "tool" && message.tool_call_id === "partner_list");
+    const result = JSON.parse(toolMessage.content);
+    assert.equal(result.partner_candidates[0].name, "Creator Example");
+    assert.equal(result.partner_candidates[0].follower_count, null);
+    assert.equal(result.partner_candidates[0].average_views, null);
+    assert.equal(result.partner_candidates[0].evidence[0], "https://example.com/profile");
+    return modelResult({ content: "This saved candidate has no recorded audience metrics, so it is not yet qualified." });
+  };
+  const result = await runTelegramAssistantTurn({}, [], ownerId, async (table, select, userId, limit) => {
+    requested = { table, select, userId, limit };
+    return [{ id: "c1", name: "Creator Example", platform: "YouTube", profile_url: "https://example.com/profile", follower_count: null, average_views: null, evidence: ["https://example.com/profile"], status: "researching" }];
+  }, callModel);
+  assert.equal(requested.table, "partner_candidates");
+  assert.equal(requested.userId, ownerId);
+  assert.equal(requested.limit, 30);
+  assert.match(result.reply, /not yet qualified/i);
 });
