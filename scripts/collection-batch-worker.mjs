@@ -238,7 +238,7 @@ export function registerSafeHttpBatchAdapter() {
 }
 const PROVIDER_HEALTH_CONFIG = {
   gigo_safe_http_batch: {
-    checkVersion: "safe-http-batch-v1",
+    checkVersion: "safe-http-batch-v1", capabilities: ["web_fetch"],
     configuration: { adapter_key: "gigo_safe_http_batch", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "none" }
   },
   apify: {
