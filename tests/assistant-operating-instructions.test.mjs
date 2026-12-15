@@ -42,7 +42,7 @@ test("manual is detailed but bounded and does not claim planned features are liv
 test("planning playbook decomposes goals and prevents duplicate or invented work", () => {
   assert.match(instructions, /PLANNING \/ TASK ORCHESTRATION/);
   assert.match(instructions, /inspect existing projects, tasks and jobs/);
-  assert.match(instructions, /Never invent dates/);
+  assert.match(instructions, /Do not invent dates/);
   assert.match(instructions, /acceptance checks/);
   assert.match(instructions, /dependency references/);
 });
