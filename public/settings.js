@@ -1,4 +1,17 @@
 const api=window.GIGO_API,box=document.querySelector("#provider-status");
+const readinessStatus=document.querySelector("#readiness-status"),readinessIntegrations=document.querySelector("#readiness-integrations"),readinessModules=document.querySelector("#readiness-modules");
+if(readinessStatus&&readinessIntegrations&&readinessModules){
+ api.request("/api/v1/assistant/readiness").then(result=>{
+  const data=result.data||{},summary=data.capability_summary||{},readiness=data.readiness||{};
+  readinessStatus.textContent=String(summary.available_tools??0)+" available tools · "+String(summary.planned_tools??0)+" planned tools · "+String(data.ai_provider_count??0)+" configured AI providers. Configuration is not live verification.";
+  const rows=Array.isArray(readiness.integrations)?readiness.integrations:[];
+  readinessIntegrations.innerHTML=rows.map(item=>'<article class="data-card"><div><strong>'+api.esc(item.label)+'</strong><p>'+api.esc(item.detail)+'</p><small>Verification: '+api.esc(item.verification)+'</small></div><span class="status-pill">'+api.esc(item.status)+'</span></article>').join("")||'<div class="empty-card">No integration readiness data returned.</div>';
+  const modules=Array.isArray(data.modules)?data.modules:[];
+  readinessModules.innerHTML=modules.map(item=>'<article class="data-card"><div><strong>'+api.esc(item.name)+'</strong><p>'+api.esc(item.available_tools)+' available · '+api.esc(item.planned_tools)+' planned</p></div></article>').join("")||'<div class="empty-card">No assistant modules returned.</div>';
+ }).catch(error=>{readinessStatus.textContent="Readiness snapshot unavailable: "+error.message;});
+}
+
+
 api.request("/api/v1/assistant/providers").then(data=>{if(!data.configured){box.innerHTML='<div class="empty-card">No eligible free AI provider configured yet.</div>';return;}box.innerHTML=data.providers.map(p=>`<article class="data-card"><div><h3>${api.esc(p.provider)}</h3><p>${p.key_count} configured key(s) · Models: ${p.models.map(api.esc).join(", ")}</p><p>Key IDs: ${p.key_ids.map(api.esc).join(", ")}</p></div><span class="status-pill">Configured</span></article>`).join("");}).catch(e=>box.textContent=e.message);
 
 const signatureInput=document.querySelector("#message-signature"),signatureButton=document.querySelector("#save-message-signature"),signatureStatus=document.querySelector("#signature-status");

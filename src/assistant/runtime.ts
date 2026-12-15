@@ -3,6 +3,7 @@ import { getAssistantCapabilities } from "./registry";
 import { getOperatingPlaybook } from "./operating-instructions";
 import { callAIModel, providerPoolStatus } from "./providers";
 import { contextTerms, rankConversationContext, rankMemoryContext, shouldLoadWorkspaceContext } from "./context-retrieval";
+import { buildIntegrationReadiness } from "./readiness";
 
 export interface AssistantRuntimeEnv {
   SUPABASE_URL?: string;
@@ -18,6 +19,16 @@ export interface AssistantRuntimeEnv {
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_AI_TOKEN?: string;
   CLOUDFLARE_AI_MODEL?: string;
+  ALLOWED_ORIGINS?: string;
+  GITHUB_COLLECTION_DISPATCH_TOKEN?: string;
+  MAXUN_BASE_URL?: string;
+  MAXUN_API_KEY?: string;
+  WHOP_API_KEY?: string;
+  WHOP_WEBHOOK_SECRET?: string;
+  WHOP_OWNER_USER_ID?: string;
+  WHOP_ACCOUNT_ID?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_WEBHOOK_SECRET?: string;
 }
 
 type Row = Record<string, unknown>;
@@ -81,6 +92,7 @@ const TOOL_DEFINITIONS = [
   { type: "function", function: { name: "jobs_list", description: "List the owner's durable GiGo job queue, including pending, processing and completed jobs.", parameters: { type: "object", properties: { status: { type: "string", enum: ["pending","processing","completed","failed","paused","waiting_for_quota","waiting_for_worker","awaiting_approval","cancelled"] } }, additionalProperties: false } } },
   { type: "function", function: { name: "jobs_create", description: "Queue an internal GiGo task for background execution. Actual processing depends on the deployed scheduler, database setup and server-side credential; pending does not mean started. Never use it to send messages, publish, contact people, spend money or make commitments.", parameters: { type: "object", properties: { job_type: { type: "string", enum: ["research_scan","business_review","daily_briefing","lead_review","custom"] }, task_prompt: { type: "string", minLength: 1, maxLength: 5000 } }, required: ["job_type","task_prompt"], additionalProperties: false } } },
   { type: "function", function: { name: "jobs_cancel", description: "Cancel one pending or paused GiGo job owned by the user. This cannot stop a task that is already executing.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false } } },
+  { type: "function", function: { name: "integrations_readiness", description: "Read safe integration configuration and capability readiness flags. Reports configuration presence only, never secret values; configured does not mean verified or live.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "projects_list", description: "List the owner's projects.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "projects_create", description: "Create a project in the owner's GiGo workspace.", parameters: { type: "object", properties: { name: { type: "string", minLength: 1, maxLength: 160 }, description: { type: ["string", "null"], maxLength: 5000 } }, required: ["name"], additionalProperties: false } } },
   { type: "function", function: { name: "tasks_list", description: "List the owner's tasks. Optionally filter by project_id or status.", parameters: { type: "object", properties: { project_id: { type: "string" }, status: { type: "string", enum: ["todo", "in_progress", "blocked", "done", "cancelled"] } }, additionalProperties: false } } },
@@ -106,6 +118,11 @@ function validUuid(value: unknown): value is string {
 }
 
 async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, token: string, ownerId: string, excludedMessageId?: string): Promise<Row> {
+  if (name === "integrations_readiness") {
+    let aiProviderPoolConfigured = false;
+    try { aiProviderPoolConfigured = providerPoolStatus(env).configured; } catch { aiProviderPoolConfigured = false; }
+    return { readiness: buildIntegrationReadiness(env, aiProviderPoolConfigured) as unknown as Row };
+  }
   if (name === "research_list") {
     return { research: await db(env, token, "/rest/v1/research_runs?select=id,title,research_question,market_scope,status,summary,created_at,updated_at&order=updated_at.desc&limit=100") as Row[] };
   }

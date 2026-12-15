@@ -24,6 +24,7 @@ export const DEFAULT_AUTONOMY_POLICY: AutonomyPolicy = {
 };
 
 const TOOL_ACTIONS: Readonly<Record<string, ToolActionClass>> = {
+  integrations_readiness: "observe",
   research_list: "observe",
   research_create: "draft",
   research_discover_sources: "analyse",
