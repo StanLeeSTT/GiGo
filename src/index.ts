@@ -249,20 +249,6 @@ async function handleResource(request: Request, env: Env, headers: Headers, reso
     if (!input) return json({ error: { code: "INVALID_BODY", message: "A valid JSON body is required." } }, 400, headers);
     const issue = validateResourceBody(resource, input, method === "PATCH");
     if (issue) return json({ error: { code: "INVALID_BODY", message: issue } }, 400, headers);
-    if (resource === "research_claims" && method === "POST" && input.verification_status !== undefined && ["supported", "mixed", "contradicted"].includes(input.verification_status)) {
-      return json({ error: { code: "CLAIM_MUST_START_UNVERIFIED", message: "New claims must start as unverified. Link and review evidence passages before assigning a verification status." } }, 409, headers);
-    }
-    if (resource === "research_claims" && method === "PATCH" && typeof input.verification_status === "string" && input.verification_status !== "unverified") {
-      try {
-        const evidence = await loadClaimEvidenceReviews(env, token, id!);
-        const assessment = evaluateClaimVerification(input.verification_status as "supported" | "mixed" | "contradicted" | "insufficient_evidence", evidence);
-        if (!assessment.allowed) {
-          return json({ error: { code: "CLAIM_EVIDENCE_REQUIREMENT", message: assessment.reason, supporting_passages: assessment.supporting_passages, contradicting_passages: assessment.contradicting_passages } }, 409, headers);
-        }
-      } catch {
-        return json({ error: { code: "CLAIM_EVIDENCE_LOOKUP_FAILED", message: "GiGo could not verify the linked passage review state. No claim status was changed; retry after research storage is available." } }, 502, headers);
-      }
-    }
     body = { ...input };
     if (method === "POST") body.user_id = ownerId;
     if (resource === "tasks" && "status" in body) body.completed_at = body.status === "done" ? new Date().toISOString() : null;
@@ -777,6 +763,20 @@ async function handleResearchResource(request: Request, env: Env, headers: Heade
     if (resource === "research_opportunities" && input.status !== undefined && !["discovered","investigating","validated","rejected","pursuing"].includes(String(input.status))) return json({ error: { code: "INVALID_STATUS", message: "Invalid opportunity status." } }, 400, headers);
     for (const key of ["research_source_id","claim_id","passage_id"]) if (input[key] !== undefined && !/^[0-9a-f-]{36}$/i.test(String(input[key]))) return json({ error: { code: "INVALID_ID", message: "A valid " + key + " is required." } }, 400, headers);
     if (resource !== "research_runs" && input.research_run_id !== undefined && !/^[0-9a-f-]{36}$/i.test(String(input.research_run_id))) return json({ error: { code: "INVALID_ID", message: "A valid research_run_id is required." } }, 400, headers);
+    if (resource === "research_claims" && method === "POST" && input.verification_status !== undefined && input.verification_status !== "unverified") {
+      return json({ error: { code: "CLAIM_MUST_START_UNVERIFIED", message: "New claims must start as unverified. Link and review evidence passages before assigning a verification status." } }, 409, headers);
+    }
+    if (resource === "research_claims" && method === "PATCH" && typeof input.verification_status === "string" && ["supported", "mixed", "contradicted"].includes(input.verification_status)) {
+      try {
+        const evidence = await loadClaimEvidenceReviews(env, token, id!);
+        const assessment = evaluateClaimVerification(input.verification_status as "supported" | "mixed" | "contradicted", evidence);
+        if (!assessment.allowed) {
+          return json({ error: { code: "CLAIM_EVIDENCE_REQUIREMENT", message: assessment.reason, supporting_passages: assessment.supporting_passages, contradicting_passages: assessment.contradicting_passages } }, 409, headers);
+        }
+      } catch {
+        return json({ error: { code: "CLAIM_EVIDENCE_LOOKUP_FAILED", message: "GiGo could not verify the linked passage review state. No claim status was changed; retry after research storage is available." } }, 502, headers);
+      }
+    }
     body = { ...input };
     if (method === "POST") body.user_id = ownerId;
     if (method === "PATCH") endpoint += "&id=eq." + encodeURIComponent(id!);
