@@ -1315,3 +1315,12 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Current main merge head: `49c468fafc040abf6653a7511922e59d80b74549`. No production deployment, migration, secret/provider change or external side effect was performed by these merges.
 - PR #40 Operations Centre scheduler heartbeat/reliability remains open and separate. Migration 0056 remains source-only and unapplied to the existing Supabase project; Cloudflare production version not confirmed as containing these new merges.
 - Next: build the planning/task orchestration layer, then module handoffs, evidence verification, scheduler/daily briefing, voice UX and integration readiness as separately tested increments. Do not claim the new code is live in production until Cloudflare deployment is confirmed.
+
+
+## Research claim verification guard v1 — 2026-12-15
+
+- Branch `feat/research-claim-verification-guard-v1`; planned PR #46. Adds an evidence-review consistency gate to the Research API and UI without a schema migration.
+- New claims must start as `unverified`. To mark a claim `supported`, at least one linked passage must be owner-reviewed as `relevant` with a supports relationship and no relevant contradicting passage. `contradicted` requires relevant contradiction and no relevant support. `mixed` requires both. Unreviewed/irrelevant/disputed passages do not count. `insufficient_evidence` remains available.
+- Research UI now lets the owner mark exact passages unreviewed/relevant/irrelevant/disputed before changing a claim's verification status. This is a consistency gate over owner review, not automated fact-checking or proof of source authority.
+- Added pure-rule tests, API invariant tests and UI coverage; updated the autonomous operating manual.
+- No Supabase migration, production SQL, external action, secret/provider change, merge or deployment. RLS remains the underlying owner boundary; verification guard is enforced by the GiGo API route.
