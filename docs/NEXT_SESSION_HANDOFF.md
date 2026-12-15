@@ -1315,3 +1315,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Current main merge head: `49c468fafc040abf6653a7511922e59d80b74549`. No production deployment, migration, secret/provider change or external side effect was performed by these merges.
 - PR #40 Operations Centre scheduler heartbeat/reliability remains open and separate. Migration 0056 remains source-only and unapplied to the existing Supabase project; Cloudflare production version not confirmed as containing these new merges.
 - Next: build the planning/task orchestration layer, then module handoffs, evidence verification, scheduler/daily briefing, voice UX and integration readiness as separately tested increments. Do not claim the new code is live in production until Cloudflare deployment is confirmed.
+
+
+## Operations Centre scheduler heartbeat carried onto current main — 2026-12-15
+
+- Replacement branch `feat/operations-centre-reliability-v2` carries the scheduler heartbeat and health endpoint from original PR #40 onto current main after the assistant intelligence merges. Original PR #40 remains a stale draft and will be superseded once the replacement is verified.
+- Includes migration `0056_scheduler_runtime_heartbeat.sql`, canonical one-file bundle regeneration through migration 0056, worker heartbeat persistence, authenticated `GET /api/v1/operations/health`, health-state derivation, Operations Centre UI and tests.
+- Health is derived only from server-side credential presence, a successful private heartbeat-table probe and a recent persisted tick. Cron declaration alone is never treated as proof of execution.
+- Migration 0056 is source-only and NOT applied to the live Supabase project. This branch must not be deployed as a fully healthy scheduler until migration 0056 is separately applied and the Worker has its server-side Supabase credential. No live SQL, secret mutation, merge or deployment.
