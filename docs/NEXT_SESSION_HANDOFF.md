@@ -1,3 +1,14 @@
+# Telegram response formatting and complete delivery — 2026-12-15
+
+- Owner transcript showed visible Markdown and tables plus long replies cut off mid-message.
+- Root cause: Telegram sender sliced every reply to the first 4,000 characters and silently discarded the rest; Markdown was sent unformatted.
+- Branch `fix/telegram-formatting-and-complete-delivery`, based on main `067b4f8a8984b5a360ae0d0464bfc2ab45cbcd3b`.
+- Change formats common Markdown headings, emphasis, lists, links, code fences and tables into clean readable text; splits long replies below Telegram's limit at paragraph/line/word boundaries; sends chunks sequentially; and reports the exact failed part. Failure notice warns if earlier chunks may already have arrived.
+- Added tests for Markdown/table cleanup, complete multipart delivery, size bounds and later-part failure. No credentials, webhook settings, pairing records, Supabase data/schema or live Telegram messages changed. Not merged/deployed.
+- Limitation: earlier chunks may be duplicated if Telegram accepted them but a later chunk failed; sendMessage has no idempotency key. Test long briefing and long normal reply after authorized deployment.
+
+---
+
 # Telegram webhook verification follow-up — 2026-12-15
 
 - PR #60 merged to main as `9fa8b6965ad42e9a3e8bdc1daf23d6d16b68f403`; PR #59 and #60 correct Settings API unwrapping for setup, pairing and status.
