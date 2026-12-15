@@ -35,7 +35,7 @@ test("Telegram assistant runs an owner-scoped read-only task query and returns t
       assert.ok(tools.some(tool => tool.function.name === "workspace_tasks_list"));
       return modelResult({ tool_calls: [{ id: "call_tasks", type: "function", function: { name: "workspace_tasks_list", arguments: JSON.stringify({ status: "todo" }) } }] });
     }
-    assert.equal(withTools, false);
+    assert.equal(withTools, true);
     const toolMessage = messages.find(message => message.role === "tool" && message.tool_call_id === "call_tasks");
     assert.ok(toolMessage);
     const result = JSON.parse(toolMessage.content);
