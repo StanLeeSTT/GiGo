@@ -35,4 +35,7 @@ jobs:
           SEARXNG_BASE_URL: ${{ secrets.SEARXNG_BASE_URL }}
           SEARXNG_API_TOKEN: ${{ secrets.SEARXNG_API_TOKEN }}
           YOUTUBE_DATA_API_KEY: ${{ secrets.YOUTUBE_DATA_API_KEY }}
+          SEARXNG_BASE_URL: ${{ secrets.SEARXNG_BASE_URL }}
+          SEARXNG_API_TOKEN: ${{ secrets.SEARXNG_API_TOKEN }}
+          YOUTUBE_DATA_API_KEY: ${{ secrets.YOUTUBE_DATA_API_KEY }}
         run: node --experimental-strip-types scripts/collection-batch-worker.mjs
