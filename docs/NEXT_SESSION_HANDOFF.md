@@ -1342,3 +1342,12 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Snapshot distinguishes configuration presence from live provider health, webhook delivery, scheduler execution and workflow verification. It never returns secret values and triggers no paid/provider probes.
 - Outbound delivery remains disabled; financial execution hard-denied. No migration, provider activation, secret mutation or external action.
 - Fresh branch CI required before merge; deployment and live Supabase readiness remain separate.
+
+
+## Browser voice UX v4 — 2026-12-15
+
+- Fresh branch `feat/assistant-browser-voice-ux-v4` is based on current main after PR #54 (integration readiness) merged at `6a334e099afe8f81e96ec747db33dcdbea7e792b`. Supersedes stale PR #53 branch.
+- Browser speech recognition leaves editable transcript for owner review; no auto-send. Send is disabled during active capture. Owner can cancel capture/clear draft, stop speech output, and disable speech output to cancel playback.
+- Language-aware browser voice selection and foreground-only limitations are documented. Browser-native APIs only; no paid speech API, telephony, background calling or server-side voice.
+- Added browser voice regression tests. No schema, secret, provider, outbound or external action.
+- Fresh branch CI required before merge; production deployment is separate.
