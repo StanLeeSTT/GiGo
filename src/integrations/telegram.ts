@@ -47,29 +47,62 @@ export function parseTelegramPrivateMessage(value: unknown): TelegramPrivateMess
   };
 }
 
-export async function sendTelegramMessage(
-  botToken: string,
-  chatId: string,
-  text: string,
-  fetcher: typeof fetch = fetch
-): Promise<void> {
-  if (!botToken.trim() || !/^-?\d{1,24}$/.test(chatId) || !text.trim()) {
-    throw new Error("Telegram message configuration is invalid.");
+export function formatTelegramText(input: string): string {
+  const lines = String(input ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const output: string[] = [];
+  const cells = (line: string) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*(?:`{3,}|~~~+)/.test(line) || /^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line)) continue;
+    if (line.trim().startsWith("|") && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) {
+      const headers = cells(line); i++;
+      while (i + 1 < lines.length && lines[i + 1].trim().startsWith("|")) {
+        const values = cells(lines[++i]);
+        const fields = headers.map((header, n) => values[n] ? header + ": " + values[n] : "").filter(Boolean);
+        if (fields.length) output.push("• " + fields.join("\n  "));
+      }
+      continue;
+    }
+    const clean = line.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^\s*>\s?/, "")
+      .replace(/^\s*[-+*]\s+/, "• ")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1 ($2)")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1")
+      .replace(/\*(.+?)\*/g, "$1").replace(/_(.+?)_/g, "$1").replace(/~~(.+?)~~/g, "$1");
+    if (!/^\s*\|?\s*:?-{3,}/.test(clean)) output.push(clean);
   }
-  // Telegram's Bot API accepts up to 4096 characters for plain-text messages.
-  // Keep a little margin and never split a Unicode surrogate pair.
-  const safeText = Array.from(text.trim()).slice(0, 4000).join("");
-  const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/sendMessage", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text: safeText, disable_web_page_preview: true }),
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!response.ok) throw new Error("Telegram delivery failed with HTTP " + response.status + ".");
-  let payload: unknown;
-  try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable response."); }
-  if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true) {
-    throw new Error("Telegram did not confirm message delivery.");
+  return output.join("\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function splitTelegramText(text: string, limit = 3900): string[] {
+  let rest = Array.from(text); const chunks: string[] = [];
+  while (rest.length > limit) {
+    let cut = limit; const floor = Math.floor(limit * 0.55);
+    for (let i = limit - 1; i >= floor; i--) if (rest[i] === "\n" && rest[i - 1] === "\n") { cut = i; break; }
+    if (cut === limit) for (let i = limit - 1; i >= floor; i--) if (rest[i] === "\n") { cut = i + 1; break; }
+    if (cut === limit) for (let i = limit - 1; i >= floor; i--) if (/\s/.test(rest[i] ?? "")) { cut = i + 1; break; }
+    const part = rest.slice(0, cut).join("").trim(); if (part) chunks.push(part);
+    rest = rest.slice(cut); while (rest.length && /^\s$/.test(rest[0])) rest = rest.slice(1);
+  }
+  const last = rest.join("").trim(); if (last) chunks.push(last); return chunks;
+}
+
+export async function sendTelegramMessage(botToken: string, chatId: string, text: string, fetcher: typeof fetch = fetch): Promise<void> {
+  if (!botToken.trim() || !/^-?\d{1,24}$/.test(chatId) || !text.trim()) throw new Error("Telegram message configuration is invalid.");
+  const formatted = formatTelegramText(text);
+  if (!formatted) throw new Error("Telegram message is empty after formatting.");
+  const chunks = splitTelegramText(formatted);
+  for (let index = 0; index < chunks.length; index++) {
+    const response = await fetcher("https://api.telegram.org/bot" + botToken.trim() + "/sendMessage", {
+      method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: chunks[index], disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error("Telegram delivery failed on part " + (index + 1) + " of " + chunks.length + " with HTTP " + response.status + ".");
+    let payload: unknown;
+    try { payload = await response.json(); } catch { throw new Error("Telegram returned an unreadable response for part " + (index + 1) + "."); }
+    if (!payload || typeof payload !== "object" || (payload as { ok?: unknown }).ok !== true)
+      throw new Error("Telegram did not confirm delivery of part " + (index + 1) + " of " + chunks.length + ".");
   }
 }
 
