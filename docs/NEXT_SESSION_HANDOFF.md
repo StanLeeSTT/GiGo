@@ -1,3 +1,16 @@
+# Creator discovery continuation — 2026-12-16
+
+- Current PR #64 head before this documentation checkpoint: `4657d7b28fa323fae43c2f1fb259ab5bcad08862`; PR remains draft/open and unmerged. Base is current `main` at `c89b307b936410272ea8461bd2d10e2183e0aa80`.
+- Owner confirmed the Google API key is saved and API-restricted to YouTube Data API v3 only; Application restrictions remain None for GitHub-hosted runners. The existing GitHub Actions secret `YOUTUBE_DATA_API_KEY` remains in use. No key value was shared. No health check or discovery call was run, so key validity and live quota access are not yet verified.
+- Exact head `3c0e09aef70027a8d7e584e9a78d69044794aec9` passed both PR workflows: GiGo checks run `49789205744` (typecheck, build, SQL bundle, npm tests, dependency audit) and TypeScript typecheck run `49789205727` (including collection engine tests). A separate push-associated collection-batch run `49789198584` reported failure, but the GitHub jobs endpoint returned no job details; its cause remains unverified.
+- Review found duplicate SearXNG/YouTube environment mappings in `.github/workflows/collection-batch.yml`. Removed duplicates and added regression assertions. Aligned YouTube actor schema/validation to a hard maximum of ten channels per run, matching `maxItems: 10`; added a rejection test for 11.
+- YouTube actor samples up to five recent public uploads per discovered channel, with per-video view/like/comment counts, publication time and provenance. It reserves 100 units for one `search.list`, 1 for `channels.list`, up to 10 for `playlistItems.list`, and 1 for aggregated `videos.list`: maximum 112 units per run. The 100-unit search call uses a separate quota bucket. No automatic pagination.
+- Updated `docs/YOUTUBE_DATA_API_SETUP.md` to explain recent-video enrichment and the 112-unit worst-case cap. Existing SearXNG search results remain leads only; no audience metrics are inferred.
+- Latest changes are not yet CI-verified; exact-head runs must be checked after this checkpoint commit. Migration `0057_creator_discovery_provider_health.sql` remains branch-only and unapplied. No providers were registered/promoted; no SearXNG URL/token was supplied; no live API/paid-provider request, production deployment, external outreach or Telegram message was performed.
+- Remaining work: exact-head CI and resolve/understand the collection-batch workflow failure; finish Partner Studio candidate ingestion, canonical deduplication, deterministic evidence-backed scoring/hard blockers, website and Telegram discovery workflows; inspect existing schema and permissions before adding migrations. Do not merge, apply production SQL, deploy, activate providers, or consume live quota without explicit owner authorization.
+
+---
+
 # Creator discovery CI checkpoint — 2026-12-15
 
 - PR #64: https://github.com/StanLeeSTT/GiGo/pull/64 (draft, not merged), branch `feat/evidence-backed-creator-discovery-v1`.
