@@ -18,6 +18,9 @@ test("trusted batch runner receives only configured provider secrets", () => {
   assert.equal(batchWorkflow.includes("GITHUB_COLLECTION_DISPATCH_TOKEN"), false);
   assert.ok(batchWorkflow.includes("vars.GIGO_COLLECTION_WORKER_ENABLED == 'true'"));
   assert.ok(batchWorkflow.includes("timeout-minutes: 5"));
+  assert.equal((batchWorkflow.match(/SEARXNG_BASE_URL:/g) ?? []).length, 1);
+  assert.equal((batchWorkflow.match(/SEARXNG_API_TOKEN:/g) ?? []).length, 1);
+  assert.equal((batchWorkflow.match(/YOUTUBE_DATA_API_KEY:/g) ?? []).length, 1);
 });
 
 test("provider health workflow supports the reviewed discovery branch and optional credentials", () => {
