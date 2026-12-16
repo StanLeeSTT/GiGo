@@ -2,7 +2,7 @@ const api=window.GIGO_API,box=document.querySelector("#provider-status");
 const readinessStatus=document.querySelector("#readiness-status"),readinessIntegrations=document.querySelector("#readiness-integrations"),readinessModules=document.querySelector("#readiness-modules");
 if(readinessStatus&&readinessIntegrations&&readinessModules){
  api.request("/api/v1/assistant/readiness").then(result=>{
-  const data=result.data||{},summary=data.capability_summary||{},readiness=data.readiness||{};
+  const data=result||{},summary=data.capability_summary||{},readiness=data.readiness||{};
   readinessStatus.textContent=String(summary.available_tools??0)+" available tools · "+String(summary.planned_tools??0)+" planned tools · "+String(data.ai_provider_count??0)+" configured AI providers. Configuration is not live verification.";
   const rows=Array.isArray(readiness.integrations)?readiness.integrations:[];
   readinessIntegrations.innerHTML=rows.map(item=>'<article class="data-card"><div><strong>'+api.esc(item.label)+'</strong><p>'+api.esc(item.detail)+'</p><small>Verification: '+api.esc(item.verification)+'</small></div><span class="status-pill">'+api.esc(item.status)+'</span></article>').join("")||'<div class="empty-card">No integration readiness data returned.</div>';
@@ -103,8 +103,8 @@ async function loadCollectionQuotas(){
   if(!quotaStatus||!quotaFields.decodo.limit||!quotaFields.apify.limit)return;
   try{
     const data=await api.request("/api/v1/collection/quotas");
-    const policies=Array.isArray(data.data?.policies)?data.data.policies:[];
-    const usage=Array.isArray(data.data?.usage)?data.data.usage:[];
+    const policies=Array.isArray(data.policies)?data.policies:[];
+    const usage=Array.isArray(data.usage)?data.usage:[];
     for(const key of ["decodo","apify"]){
       const field=quotaFields[key],policy=policies.find(row=>row.provider_key===key),used=usage.find(row=>row.provider_key===key);
       field.limit.value=String(policy?.monthly_request_limit??0);
