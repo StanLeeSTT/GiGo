@@ -29,3 +29,11 @@ test("provider quota policies default disabled and can only be reserved by the s
   assert.match(migration, /grant execute on function public\.gigo_reserve_collection_provider_usage\(uuid,uuid,integer\) to service_role/);
   assert.match(migration, /revoke all on function public\.gigo_reserve_collection_provider_usage\(uuid,uuid,integer\) from public,anon,authenticated/);
 });
+
+
+test("Settings reads quota policies and usage from the already-unwrapped API payload", () => {
+  const settingsClient = readFileSync(new URL("../public/settings.js", import.meta.url), "utf8");
+  assert.match(settingsClient, /Array\.isArray\(data\.policies\)\?data\.policies:\[\]/);
+  assert.match(settingsClient, /Array\.isArray\(data\.usage\)\?data\.usage:\[\]/);
+  assert.doesNotMatch(settingsClient, /data\.data\?\.policies|data\.data\?\.usage/);
+});
