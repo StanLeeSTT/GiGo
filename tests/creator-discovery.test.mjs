@@ -34,6 +34,7 @@ test("YouTube discovery actor validates query and region", () => {
   assert.equal(actor.validateInput({ query: "no-code automation", region_code: "NG", max_results: 10 }), true);
   assert.equal(actor.validateInput({ query: "ok", region_code: "nigeria" }), false);
   assert.equal(actor.validateInput({ query: "ok", unexpected: true }), false);
+  assert.equal(actor.validateInput({ query: "ok", max_results: 11 }), false);
 });
 
 test("SearXNG adapter records public search results as leads without inventing metrics", async () => {
