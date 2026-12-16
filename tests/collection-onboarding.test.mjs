@@ -49,8 +49,10 @@ test("SearXNG and YouTube registrations use fixed capability and credential cont
   const searxng = buildExternalCollectionProviderRegistration("owner-uuid", "searxng");
   assert.equal(searxng.provider_type, "search");
   assert.deepEqual(searxng.capabilities, ["web_search"]);
-  assert.equal(searxng.configuration.credential_ref, "SEARXNG_BASE_URL");
-  assert.equal(searxng.configuration.authentication, "optional_bearer_secret");
+  assert.equal(searxng.access_mode, "self_hosted");
+  assert.equal(searxng.configuration.network_policy, "runner_loopback_http");
+  assert.equal(searxng.configuration.authentication, "none");
+  assert.equal("credential_ref" in searxng.configuration, false);
   const youtube = buildExternalCollectionProviderRegistration("owner-uuid", "youtube_data_api");
   assert.equal(youtube.provider_type, "social_api");
   assert.deepEqual(youtube.capabilities, ["social_discovery", "social_metrics", "video_metadata", "lead_discovery"]);
