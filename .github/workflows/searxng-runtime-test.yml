@@ -40,20 +40,39 @@ jobs:
               - html
               - json
           EOF
-      - name: Start SearXNG bound to runner loopback only
+      - name: Validate private SearXNG configuration
         shell: bash
         run: |
           set -euo pipefail
-          docker pull searxng/searxng:latest
-          docker run --detach --name gigo-searxng --publish 127.0.0.1:8888:8080 --volume "$RUNNER_TEMP/searxng/settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng:latest
+          test -s "$RUNNER_TEMP/searxng/settings.yml" || { echo "::error title=WORKFLOW_CONFIGURATION::SearXNG settings file is missing or empty."; exit 1; }
+          grep -q 'formats:' "$RUNNER_TEMP/searxng/settings.yml" || { echo "::error title=WORKFLOW_CONFIGURATION::JSON output format is not enabled."; exit 1; }
+          grep -q -- '- json' "$RUNNER_TEMP/searxng/settings.yml" || { echo "::error title=WORKFLOW_CONFIGURATION::JSON output format is not configured."; exit 1; }
+          docker version >/dev/null || { echo "::error title=RUNNER_STARTUP::Docker is unavailable on this runner."; exit 1; }
+      - name: Pull and start private SearXNG on loopback
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! docker pull searxng/searxng:latest; then
+            echo "::error title=RUNNER_STARTUP::Could not pull the temporary SearXNG image."
+            exit 1
+          fi
+          if ! docker run --detach --name gigo-searxng --publish 127.0.0.1:8888:8080 --volume "$RUNNER_TEMP/searxng/settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng:latest; then
+            echo "::error title=RUNNER_STARTUP::Docker could not start the private SearXNG container."
+            exit 1
+          fi
+      - name: Wait for private SearXNG HTTP readiness
+        shell: bash
+        run: |
+          set -euo pipefail
           for attempt in $(seq 1 60); do
-            if curl --fail --silent http://127.0.0.1:8888/ >/dev/null; then
-              echo "SearXNG HTTP endpoint is ready."
+            if curl --fail --silent --show-error http://127.0.0.1:8888/ >/dev/null 2>&1; then
+              echo "SearXNG HTTP readiness passed."
               exit 0
             fi
             sleep 2
           done
-          docker logs gigo-searxng
+          docker logs gigo-searxng || true
+          echo "::error title=SEARXNG_READINESS::SearXNG did not become ready on runner loopback within 120 seconds."
           exit 1
       - name: Verify live JSON search response
         shell: bash
