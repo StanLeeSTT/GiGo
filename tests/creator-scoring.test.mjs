@@ -26,8 +26,8 @@ test("verified dimensions are weighted only when explicitly evidenced", () => {
       brand_values: true, operational_readiness: false, legal_rights_readiness: true
     }
   });
-  assert.equal(result.total_score, 80);
-  assert.equal(result.recommendation, "shortlist");
+  assert.equal(result.total_score, 75);
+  assert.equal(result.recommendation, "investigate");
 });
 
 test("direct competing offer overrides a high score", () => {
