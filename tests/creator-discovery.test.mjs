@@ -42,7 +42,7 @@ test("SearXNG adapter records public search results as leads without inventing m
   let called = "";
   const adapter = createSearxngAdapter("http://127.0.0.1:8888", async (url, init) => {
     called = String(url);
-    assert.equal(new Headers(init.headers).get("authorization"), "Bearer test-token");
+    assert.equal(new Headers(init.headers).get("authorization"), null);
     return Response.json({ results: [
       { url: "https://www.youtube.com/@samplecreator", title: "Sample creator", content: "Automation tutorials", engine: "google", position: 1 },
       { url: "http://unsafe.example.org/profile", title: "Unsafe" },
