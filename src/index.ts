@@ -2532,16 +2532,15 @@ export default {
         if (request.method === "GET" && url.pathname === "/api/v1/autonomy/audit") {
           const requested = Number(url.searchParams.get("limit") || 30);
           const limit = Number.isInteger(requested) ? Math.max(1, Math.min(100, requested)) : 30;
-          const query = new URLSearchParams({ select: "id,tool_name,action_class,decision,reason_code,policy_version,approval_id,target_ref,result_summary,created_at", user_id: "eq." + userId, order: "created_at.desc", limit: String(limit) });
-          const result = await fetch(new URL("/rest/v1/autonomy_audit_events?" + query.toString(), env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
-          if (!result.ok) return json({ error: { code: "AUTONOMY_AUDIT_READ_FAILED", message: "Could not read the audit history. Confirm migration 0037 is applied." } }, 502, headers);
-          return json({ data: { events: await result.json() } }, 200, headers);
+          // Migration 0037 intentionally revokes direct authenticated SELECT on the audit table.
+          // Verify the owner JWT first, then use the server-only key with an explicit owner filter.
+          const events = await ownerRows(env, "autonomy_audit_events", "id,tool_name,action_class,decision,reason_code,policy_version,approval_id,target_ref,result_summary,created_at", userId, limit);
+          return json({ data: { events } }, 200, headers);
         }
         if (request.method === "GET" && url.pathname === "/api/v1/autonomy/approvals") {
-          const query = new URLSearchParams({ select: "id,tool_name,action_class,target_ref,parameters_sha256,max_actions,used_actions,expires_at,approved_at,revoked_at", user_id: "eq." + userId, order: "created_at.desc", limit: "100" });
-          const result = await fetch(new URL("/rest/v1/autonomy_approvals?" + query.toString(), env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
-          if (!result.ok) return json({ error: { code: "AUTONOMY_APPROVAL_READ_FAILED", message: "Could not read approvals. Confirm migration 0037 is applied." } }, 502, headers);
-          return json({ data: { approvals: await result.json() } }, 200, headers);
+          // Approval rows are also server-only; never expose unfiltered service-role results.
+          const approvals = await ownerRows(env, "autonomy_approvals", "id,tool_name,action_class,target_ref,parameters_sha256,max_actions,used_actions,expires_at,approved_at,revoked_at", userId, 100);
+          return json({ data: { approvals } }, 200, headers);
         }
         if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use GET or POST as appropriate." } }, 405, headers);
         if (autonomyApprovalRevokeMatch) {

@@ -3410,10 +3410,30 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - `GiGo checks` run #1998 (`49863505980`): success. Real job created. Workflow YAML parse passed for every `.github/workflows/*.yml`; npm ci; dependency advisory report; SearXNG workflow YAML validation; TypeScript; Wrangler Worker build; canonical database bundle parity; full `npm test`; high-severity dependency audit gate; artifact upload all passed.
 - `TypeScript typecheck` run #1601 (`49863505701`): success. Real job created. Workflow YAML parse, dependency install, TypeScript, browser JavaScript syntax and full `npm test` all passed.
 - The first PR #70 attempt reproduced the same YAML plain-scalar error and created zero jobs. After changing both embedded Ruby commands to YAML block scalars, both workflows created real jobs and passed. This validates the root cause and repair.
-- PR #70 remains open and unmerged pending owner review. No production deployment, database mutation, migration or collection action was performed by this documentation/CI follow-up.
+- PR #70 was merged to main as `023c0b233a9828bf8a148a1f5f3f97bbab4d861d`. No production deployment, database mutation, migration or collection action was performed by this documentation/CI follow-up.
 
 
 ## PR #70 verification checkpoint
 - Workflow/source verification commit: `19c7291ba9df58666beaf63832f8096afc36edeb`; GitHub Actions run #1998 and #1601 both passed on this code/workflow content.
 - Later commits changed only audit, memory, handoff and production-readiness documentation. No workflow or application source changed after the passing CI runs.
-- PR #70 remains open and unmerged pending owner review. The current branch head is shown on the PR; no production deployment is associated with it.
+- PR #70 was merged to main as `023c0b233a9828bf8a148a1f5f3f97bbab4d861d`. The current branch head is shown on the PR; no production deployment is associated with it.
+
+
+## Owner enablement and Settings/audit follow-up — 2026-12-16
+- Owner confirmed that GiGo autonomy was unpaused and that `draft` plus `internal_execute` were enabled. Read-only Supabase verification confirms `is_paused=false`; `observe`, `analyse`, `draft`, and `internal_execute` are enabled; `external_execute` remains disabled and approval-gated. Financial execution remains hard-denied.
+- Read-only Supabase verification confirms the owner quota policies are saved and enabled: Decodo 8,000 requests/month; Apify 50 requests/month with a $0.0100 maximum cost per Actor run. Both currently show zero reserved requests. Provider records remain `configured`, with no health check timestamp; no provider health probe or collection batch was run.
+- The Settings UI has a response-envelope bug: `GIGO_API.request()` already returns `p.data`, but the readiness renderer reads `result.data` and the quota renderer reads `data.data`. This makes configured tools, modules and quotas appear as zero/empty. Fix is in branch `fix/settings-response-envelope-and-autonomy-audit`.
+- The autonomy audit UI error has a separate confirmed cause. Migration 0037 intentionally revokes authenticated SELECT on `autonomy_audit_events` and grants it to `service_role`; live privilege inspection confirms authenticated SELECT=false and service_role SELECT=true. The route incorrectly queried the audit table with the owner's authenticated JWT. The fix verifies the owner JWT first, then uses the server-only `ownerRows` helper with an explicit `user_id` filter for audit and approval records. No secret is returned to the browser.
+- Regression coverage added for Settings response shape and service-role owner-filtered audit access. Full CI and live authenticated route verification are pending.
+- The Supabase migration ledger currently reports six versions and does not include migration 0037 or the broader historical migration sequence, although the 0037 tables and RPC functions exist. Do not replay the historical setup bundle or manually insert ledger rows. Reconcile the complete migration history as a separate controlled database-maintenance task.
+- Runtime checks: daily briefing schedule is enabled (next run 2026-12-17 06:00 UTC / 07:00 Africa/Lagos); scheduler heartbeat at 2026-12-16 18:11:34 UTC succeeded. Telegram delivery receipt for the 2026-12-16 briefing is `sent`, one attempt, at 06:00:42 UTC. This proves that delivery, not merely pairing, worked for that briefing.
+- PR #69's dedicated SearXNG runtime run #30 passed live container startup, loopback readiness, JSON search results-array validation and cleanup. PR #70 was merged to main as `023c0b233a9828bf8a148a1f5f3f97bbab4d861d`.
+- No project/task creation test was executed via the owner's authenticated GiGo session from this connector session. Do not claim those UI tool calls have passed until they are tested from the signed-in GiGo Assistant. No collection, provider probe, paid request, outbound message, payment, migration or production deployment was performed.
+
+
+## PR #72 verification — 2026-12-16
+- PR #72 fixes Settings response-envelope handling for readiness and collection quotas, and routes autonomy audit/approval reads through owner-filtered server-side access after owner JWT verification.
+- Exact tested commit: `086c98099ee90825a7caa2bfedef08378d4a6410`.
+- `GiGo checks` run #2004 (`49868800606`): passed workflow YAML parsing, npm install, dependency advisory report, SearXNG YAML validation, TypeScript, Worker build, migration bundle parity, full `npm test`, and high-severity dependency audit gate.
+- `TypeScript typecheck` run #1606 (`49868800598`): passed workflow YAML parsing, npm install, TypeScript, browser JavaScript syntax and full `npm test`.
+- All jobs and steps completed successfully. PR #72 is awaiting merge at this checkpoint. No production deployment or provider collection activity was performed.
