@@ -1631,7 +1631,7 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Added evidence-led opportunity weights: demonstrated demand 20, evidence quality/corroboration 20, customer pain 15, low-cost feasibility 15, monetisation/unit economics 15, distribution 10, risk/compliance readiness 5. Missing dimensions must remain unknown; scores never override blockers.
 - Wired the niche guidance into the assistant's research playbook and added regression coverage in `tests/assistant-operating-instructions.test.mjs`.
 - Added `docs/RESEARCH_NICHE_PORTFOLIO.md` and expanded the autonomous operating manual.
-- Branch: `feat/research-niche-intelligence`. Changes are not merged or deployed. CI has not yet run for this branch.
+- Branch: `feat/research-niche-intelligence`. Changes are not merged or deployed. Exact-head CI passed after correcting the Node ESM import to include the `.ts` extension. Verified: typecheck, Worker build, migration-bundle parity, full test suite and collection-engine test workflow all completed successfully.
 - SearXNG remains unverified: the merged runtime workflow runs completed with failure and zero jobs, so no Docker startup or JSON search request has executed. Do not report runtime healthy.
 - No migration, provider request, collection job, external contact, paid action or production deployment was performed.
-- Next: run typecheck/tests and inspect exact-head CI; separately resolve GitHub Actions' zero-job workflow failure before treating SearXNG as usable.
+- Next: obtain owner authorization before merging PR #68. Continue the assistant capability-registry audit and resolve the separate SearXNG zero-job workflow failure; do not report SearXNG runtime healthy until a real container/search test passes.
