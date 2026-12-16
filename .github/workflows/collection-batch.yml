@@ -14,9 +14,9 @@ concurrency:
 
 jobs:
   collect:
-    if: (github.ref == 'refs/heads/feat/universal-collection-engine' || github.ref == 'refs/heads/feat/evidence-backed-creator-discovery-v1' || github.ref == 'refs/heads/main') && (github.event_name == 'workflow_dispatch' || vars.GIGO_COLLECTION_WORKER_ENABLED == 'true')
+    if: (github.ref == 'refs/heads/feat/universal-collection-engine' || github.ref == 'refs/heads/feat/evidence-backed-creator-discovery-v1' || github.ref == 'refs/heads/feat/ephemeral-searxng-runner' || github.ref == 'refs/heads/main') && (github.event_name == 'workflow_dispatch' || vars.GIGO_COLLECTION_WORKER_ENABLED == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout trusted collection branch
         uses: actions/checkout@v4
@@ -26,13 +26,39 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Start private ephemeral SearXNG
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/searxng"
+          export SEARXNG_SECRET_KEY="$(openssl rand -hex 32)"
+          cat > "$RUNNER_TEMP/searxng/settings.yml" <<'EOF'
+use_default_settings: true
+server:
+  secret_key: "${SEARXNG_SECRET_KEY}"
+  limiter: true
+  public_instance: false
+search:
+  formats:
+    - html
+    - json
+EOF
+          docker pull searxng/searxng:latest
+          docker run --detach --name gigo-searxng --publish 127.0.0.1:8888:8080 --volume "$RUNNER_TEMP/searxng/settings.yml:/etc/searxng/settings.yml:ro" --env SEARXNG_SETTINGS_PATH=/etc/searxng/settings.yml --env SEARXNG_SECRET="$SEARXNG_SECRET_KEY" searxng/searxng:latest
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error "http://127.0.0.1:8888/" >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          docker logs gigo-searxng
+          exit 1
       - name: Run one bounded collection batch
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
           DECODO_API_KEY: ${{ secrets.DECODO_API_KEY }}
-          SEARXNG_BASE_URL: ${{ secrets.SEARXNG_BASE_URL }}
-          SEARXNG_API_TOKEN: ${{ secrets.SEARXNG_API_TOKEN }}
           YOUTUBE_DATA_API_KEY: ${{ secrets.YOUTUBE_DATA_API_KEY }}
         run: node --experimental-strip-types scripts/collection-batch-worker.mjs
+      - name: Remove private SearXNG container
+        if: always()
+        run: docker rm --force gigo-searxng || true
