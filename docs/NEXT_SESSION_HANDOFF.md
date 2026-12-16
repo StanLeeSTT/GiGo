@@ -1,3 +1,15 @@
+# Partner Studio creator-import continuation — 2026-12-16
+
+- Added a pure evidence-aware assessment module and tests. Unknown dimensions are not fabricated; incomplete assessments remain `investigate` with a null total. Recent reach uses up to five public upload view counts and is only scored with at least three samples. Verified competing offers, fraud/impersonation or rights/safety blockers force `hard_stop`.
+- Added `assessYouTubeCollectionItem`, which maps only verified official-API YouTube channel collection items into the existing Partner Studio candidate fields and carries collection-item ID, source URL, observation time, access method, permission context and sampled video evidence. SearXNG search results and other unverified leads are rejected by this mapper.
+- Added owner-authenticated `POST /api/v1/collection/items/:id/partner-candidate`: it fetches the selected item under the signed-in user's RLS, rejects non-YouTube/non-channel/unverified items, checks for an existing candidate by profile URL, and creates a new Partner Studio candidate only after the owner explicitly requests the import. It never contacts the creator. New candidates are status `new`, flagged for review, and default to `investigate` until due diligence fills the remaining score dimensions.
+- No new SQL migration is needed for the import because existing `partner_candidates` fields already store metrics, score components, evidence and due diligence. No new uniqueness constraint was added; the route performs an owner-scoped duplicate check but concurrent duplicate requests remain a small race to close with a database constraint after duplicate-data audit.
+- CI for code head `9c887bf2267c5b84799afb45b87c2f53318069cf` was in progress at checkpoint (GiGo checks run `49792549024`, typecheck run `49792557290`); do not claim passing until completed. Docs updated in this commit will need their own exact-head CI confirmation.
+- PR #64 remains draft/open/unmerged. Migration 0057 remains unapplied. YouTube key is restricted and saved as owner-confirmed, but no API health check or quota-consuming live discovery has been run. No provider registration/promotion, production SQL, deployment, paid-provider use or outreach occurred.
+- Next: verify exact-head CI and fix failures; add UI action in Partner Studio to import a selected YouTube collection item; add Telegram read/review tool for candidate evidence; audit existing duplicate profile URLs before introducing a safe unique index; finish SearXNG configuration and cross-platform public evidence only when a private HTTPS endpoint is supplied. Ask for the SearXNG base URL (not token) when ready. No outreach without separate approval.
+
+---
+
 # Creator assessment continuation — 2026-12-16
 
 - Latest previously verified PR #64 head `7f12ec4f61121c9c4edcb48f4e5d73bc45d1940e`: push workflow and both PR workflows completed successfully. PR remains draft/open/unmerged; no production deployment.
