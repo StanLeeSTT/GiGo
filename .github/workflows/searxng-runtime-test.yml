@@ -39,7 +39,7 @@ jobs:
             formats:
               - html
               - json
-EOF
+          EOF
       - name: Start SearXNG bound to runner loopback only
         shell: bash
         run: |
