@@ -66,7 +66,7 @@ Google currently documents a default daily allocation of:
 - Most other list calls, including `channels.list` and `videos.list`: 1 quota unit per call.
 - The general daily quota bucket is 10,000 units.
 
-GiGo's current actor performs at most one channel search and one channel-details request per run. It does not automatically paginate. The health check uses one `channels.list` request. Avoid repeated manual health checks and broad searches. Quotas reset daily (Pacific Time) and Google can change allocations or require a quota review.
+GiGo's current actor is capped at ten channels per run. It performs at most one `search.list` request (100 units), one `channels.list` request (1 unit), up to ten `playlistItems.list` requests (1 unit each, one per channel), and one aggregated `videos.list` request (1 unit for up to 50 sampled videos). The worst-case bounded run is therefore 112 quota units, with the expensive search call using its separate 100-unit bucket. It does not automatically paginate. The health check uses one `channels.list` request. Avoid repeated manual health checks and broad searches. Quotas reset daily (Pacific Time) and Google can change allocations or require a quota review.
 
 See [official quota limits](https://developers.google.com/youtube/v3/determine_quota_cost) and [quota calculator](https://developers.google.com/youtube/v3/determine_quota_cost).
 
@@ -74,7 +74,7 @@ See [official quota limits](https://developers.google.com/youtube/v3/determine_q
 
 After PR review/merge, migration, provider registration and health check:
 1. Run one query such as `no-code automation` with `max_results=5`.
-2. Confirm the collection run completes and its dataset contains channel IDs, channel URLs, channel titles and official channel statistics.
+2. Confirm the collection run completes and its dataset contains channel IDs, channel URLs, channel titles, official channel statistics, and (where public) a sample of up to five recent uploads per channel with view/like/comment counts and observation timestamps.
 3. Confirm every metric has the source URL and observation timestamp.
 4. Confirm missing/hidden subscriber counts remain unknown, not zero.
 5. Do not treat channel subscriber count as recent average views, engagement, or proof of commercial fit. Those require separate recent-video evidence and review.
