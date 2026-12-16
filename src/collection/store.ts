@@ -78,7 +78,7 @@ export function createCollectionWorkerStore(config: CollectionWorkerStoreConfig)
   return {
     healthCheck() { return rpc<string>("gigo_collection_worker_health", {}); },
     promoteProviderHealth(providerId, checkVersion) {
-      if (!/^(safe-http-batch-v1|apify-web-scraper-v1|decodo-web-data-api-v1)$/.test(checkVersion)) {
+      if (!/^(safe-http-batch-v1|apify-web-scraper-v1|decodo-web-data-api-v1|searxng-json-v1|youtube-data-api-v1)$/.test(checkVersion)) {
         throw new Error("Unsupported collection provider health check.");
       }
       return rpc<boolean>("gigo_set_collection_provider_health", { p_provider_id: providerId, p_check_version: checkVersion });

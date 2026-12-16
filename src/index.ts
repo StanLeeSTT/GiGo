@@ -6,6 +6,7 @@ import { buildIntegrationReadiness } from "./assistant/readiness";
 import { providerPoolStatus } from "./assistant/providers";
 import { handleMaxunRequest } from "./integrations/maxun";
 import { listCollectionProviders, getCollectionProviderVerificationSummary } from "./collection/registry";
+import { assessYouTubeCollectionItem } from "./collection/creator-scoring";
 import { listCollectionActors, getCollectionActor } from "./collection/actors";
 import { planCollectionProviders, type ConnectedCollectionProvider } from "./collection/planner";
 import { listRegisteredCollectionAdapters } from "./collection/adapters";
@@ -2255,6 +2256,47 @@ export default {
         return json({ data: { id: insightReviewMatch[1], review_status: body.review_status, review_recorded: result === true } }, 200, headers);
       } catch {
         return json({ error: { code: "INSIGHT_REVIEW_FAILED", message: "Could not record the insight review." } }, 502, headers);
+      }
+    }
+
+    const creatorImportMatch = url.pathname.match(new RegExp("^/api/v1/collection/items/([0-9a-f-]{36})/partner-candidate$", "i"));
+    if (creatorImportMatch) {
+      if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is supported." } }, 405, headers);
+      if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
+      const token = bearerToken(request);
+      if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to import a creator candidate." } }, 401, headers);
+      try {
+        const ownerId = await verifiedUserId(token, env);
+        if (!ownerId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
+        const itemResponse = await fetch(new URL("/rest/v1/collection_items?select=id,source_url,source_platform,source_type,observed_at,access_method,permission_context,record&id=eq." + encodeURIComponent(creatorImportMatch[1]) + "&limit=1", env.SUPABASE_URL!), {
+          headers: { apikey: env.SUPABASE_ANON_KEY!, authorization: "Bearer " + token, accept: "application/json" },
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!itemResponse.ok) return json({ error: { code: "COLLECTION_ITEM_LOOKUP_FAILED", message: "Could not verify the selected collection item." } }, 502, headers);
+        const items = await itemResponse.json() as Array<Record<string, unknown>>;
+        if (!Array.isArray(items) || !items[0]) return json({ error: { code: "COLLECTION_ITEM_NOT_FOUND", message: "That collection item is not available in your workspace." } }, 404, headers);
+        const assessment = assessYouTubeCollectionItem(items[0] as unknown as Parameters<typeof assessYouTubeCollectionItem>[0]);
+        const duplicateResponse = await fetch(new URL("/rest/v1/partner_candidates?select=id,profile_url&profile_url=eq." + encodeURIComponent(assessment.profile_url) + "&limit=1", env.SUPABASE_URL!), {
+          headers: { apikey: env.SUPABASE_ANON_KEY!, authorization: "Bearer " + token, accept: "application/json" },
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!duplicateResponse.ok) return json({ error: { code: "PARTNER_DUPLICATE_CHECK_FAILED", message: "Could not check Partner Studio for an existing profile." } }, 502, headers);
+        const duplicates = await duplicateResponse.json() as Array<{ id: string }>;
+        if (Array.isArray(duplicates) && duplicates[0]) return json({ data: { already_exists: true, candidate_id: duplicates[0].id } }, 200, headers);
+        const insertResponse = await fetch(new URL("/rest/v1/partner_candidates?select=id,name,platform,profile_url,follower_count,average_views,total_score,recommendation,status,evidence,due_diligence", env.SUPABASE_URL!), {
+          method: "POST",
+          headers: { apikey: env.SUPABASE_ANON_KEY!, authorization: "Bearer " + token, "content-type": "application/json", accept: "application/json", prefer: "return=representation" },
+          body: JSON.stringify({ ...assessment, user_id: ownerId, status: "new" }),
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!insertResponse.ok) return json({ error: { code: "PARTNER_IMPORT_FAILED", message: "Could not save the creator candidate to Partner Studio." } }, 502, headers);
+        const created = await insertResponse.json();
+        return json({ data: { candidate: Array.isArray(created) ? created[0] ?? null : null, imported_from_collection_item: creatorImportMatch[1], review_required: true } }, 201, headers);
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("not a verified YouTube creator-channel record")) {
+          return json({ error: { code: "UNSUPPORTED_CREATOR_ITEM", message: "Only verified public YouTube channel records can be imported through this route. Search results remain leads." } }, 400, headers);
+        }
+        return json({ error: { code: "PARTNER_IMPORT_FAILED", message: "Could not import this creator candidate." } }, 502, headers);
       }
     }
 

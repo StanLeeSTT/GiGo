@@ -43,3 +43,19 @@ test("provider registration accepts only a one-key allowlisted request", () => {
   assert.equal(isCollectionProviderRegistrationRequest({ provider_key: "apify", status: "healthy" }), false);
   assert.equal(isCollectionProviderRegistrationRequest(null), false);
 });
+
+
+test("SearXNG and YouTube registrations use fixed capability and credential contracts", () => {
+  const searxng = buildExternalCollectionProviderRegistration("owner-uuid", "searxng");
+  assert.equal(searxng.provider_type, "search");
+  assert.deepEqual(searxng.capabilities, ["web_search"]);
+  assert.equal(searxng.configuration.credential_ref, "SEARXNG_BASE_URL");
+  assert.equal(searxng.configuration.authentication, "optional_bearer_secret");
+  const youtube = buildExternalCollectionProviderRegistration("owner-uuid", "youtube_data_api");
+  assert.equal(youtube.provider_type, "social_api");
+  assert.deepEqual(youtube.capabilities, ["social_discovery", "social_metrics", "video_metadata", "lead_discovery"]);
+  assert.equal(youtube.configuration.credential_ref, "YOUTUBE_DATA_API_KEY");
+  assert.equal(youtube.configuration.authentication, "api_key");
+  assert.equal(isCollectionProviderRegistrationRequest({ provider_key: "searxng" }), true);
+  assert.equal(isCollectionProviderRegistrationRequest({ provider_key: "youtube_data_api" }), true);
+});

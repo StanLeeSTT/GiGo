@@ -8,6 +8,8 @@ import { registerCollectionAdapter } from "../src/collection/adapters.ts";
 import { runCollectionWorkerBatch } from "../src/collection/worker.ts";
 import { createDecodoAdapter } from "../src/collection/decodo.ts";
 import { createApifyAdapter } from "../src/collection/apify.ts";
+import { createSearxngAdapter } from "../src/collection/searxng.ts";
+import { createYouTubeAdapter } from "../src/collection/youtube.ts";
 
 const USER_AGENT = "GiGoSafeCollector/0.1";
 const MAX_HTML_BYTES = 512 * 1024;
@@ -233,19 +235,17 @@ export function registerSafeHttpBatchAdapter() {
 }
 const PROVIDER_HEALTH_CONFIG = {
   gigo_safe_http_batch: {
-    checkVersion: "safe-http-batch-v1",
+    checkVersion: "safe-http-batch-v1", capabilities: ["web_fetch"],
     configuration: { adapter_key: "gigo_safe_http_batch", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "none" }
   },
   apify: {
     checkVersion: "apify-web-scraper-v1",
-    credentialEnv: "APIFY_API_TOKEN",
+    credentialEnv: "APIFY_API_TOKEN", capabilities: ["web_fetch"],
     configuration: { adapter_key: "apify", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "bearer_secret", credential_ref: "APIFY_API_TOKEN" }
   },
-  decodo: {
-    checkVersion: "decodo-web-data-api-v1",
-    credentialEnv: "DECODO_API_KEY",
-    configuration: { adapter_key: "decodo", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "bearer_secret", credential_ref: "DECODO_API_KEY" }
-  }
+  decodo: { checkVersion: "decodo-web-data-api-v1", credentialEnv: "DECODO_API_KEY", capabilities: ["web_fetch"], configuration: { adapter_key: "decodo", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "bearer_secret", credential_ref: "DECODO_API_KEY" } },
+  searxng: { checkVersion: "searxng-json-v1", credentialEnv: "SEARXNG_BASE_URL", capabilities: ["web_search"], configuration: { adapter_key: "searxng", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "configured_private_https_endpoint", authentication: "optional_bearer_secret", credential_ref: "SEARXNG_BASE_URL" } },
+  youtube_data_api: { checkVersion: "youtube-data-api-v1", credentialEnv: "YOUTUBE_DATA_API_KEY", capabilities: ["social_discovery", "social_metrics", "video_metadata", "lead_discovery"], configuration: { adapter_key: "youtube_data_api", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "google_official_api", authentication: "api_key", credential_ref: "YOUTUBE_DATA_API_KEY" } }
 };
 
 export async function findSingleProvider(supabaseUrl, serviceKey, providerKey, fetcher = fetch) {
@@ -264,7 +264,7 @@ export async function findSingleProvider(supabaseUrl, serviceKey, providerKey, f
   }
   if (!rows.length) return null;
   const row = rows[0], config = row.configuration ?? {}, expected = PROVIDER_HEALTH_CONFIG[providerKey];
-  if (!Array.isArray(row.capabilities) || !row.capabilities.includes("web_fetch")
+  if (!Array.isArray(row.capabilities) || !expected.capabilities.every(capability => row.capabilities.includes(capability))
       || Object.entries(expected.configuration).some(([key, value]) => config[key] !== value)) {
     throw new Error("Registered " + providerKey + " provider configuration does not match the reviewed runner.");
   }
@@ -336,7 +336,7 @@ export async function runHealthCheck() {
   } else {
     results.push({ provider_key: "gigo_safe_http_batch", status: "not_registered" });
   }
-  for (const providerKey of ["apify", "decodo"]) {
+  for (const providerKey of ["apify", "decodo", "searxng", "youtube_data_api"]) {
     const definition = PROVIDER_HEALTH_CONFIG[providerKey];
     const credential = process.env[definition.credentialEnv];
     if (!credential) {
@@ -349,7 +349,19 @@ export async function runHealthCheck() {
       continue;
     }
     if (providerKey === "apify") await verifyApifyCredential(credential);
-    else await verifyDecodoCredential(credential);
+    else if (providerKey === "decodo") await verifyDecodoCredential(credential);
+    else if (providerKey === "searxng") {
+      const endpoint = new URL("/search?q=GiGo+health+check&format=json", credential);
+      const response = await fetch(endpoint, { headers: { accept: "application/json", ...(process.env.SEARXNG_API_TOKEN ? { authorization: "Bearer " + process.env.SEARXNG_API_TOKEN } : {}) }, signal: AbortSignal.timeout(10000), redirect: "error" });
+      if (!response.ok) throw new Error("SearXNG health check failed with HTTP " + response.status + ".");
+      const payload = await response.json(); if (!payload || !Array.isArray(payload.results)) throw new Error("SearXNG health check returned invalid JSON.");
+    } else {
+      const endpoint = new URL("https://www.googleapis.com/youtube/v3/channels");
+      endpoint.searchParams.set("part", "id"); endpoint.searchParams.set("id", "UC_x5XG1OV2P6uZZ5FSM9Ttw"); endpoint.searchParams.set("key", credential);
+      const response = await fetch(endpoint, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10000), redirect: "error" });
+      if (!response.ok) throw new Error("YouTube Data API health check failed with HTTP " + response.status + ".");
+      const payload = await response.json(); if (!payload || !Array.isArray(payload.items)) throw new Error("YouTube Data API health check returned invalid JSON.");
+    }
     if (!await store.promoteProviderHealth(provider.id, definition.checkVersion)) {
       throw new Error(providerKey + " provider health promotion was rejected by database policy.");
     }
@@ -359,7 +371,7 @@ export async function runHealthCheck() {
   if (!results.some(result => result.status === "healthy")) {
     throw new Error("No registered collection provider passed health verification. Register a provider and configure its matching GitHub Actions secret first.");
   }
-  process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "\n");
+  process.stdout.write(JSON.stringify({ health_check: "passed", providers: results, jobs_claimed: 0 }) + "\\n");
   return { health_check: "passed", providers: results, jobs_claimed: 0 };
 }
 /**
@@ -462,6 +474,10 @@ function registerAvailableAdapters() {
   if (decodoKey) registerCollectionAdapter(createRobotsPreflightAdapter(createDecodoAdapter(decodoKey)));
   const apifyToken = process.env.APIFY_API_TOKEN;
   if (apifyToken) registerCollectionAdapter(createRobotsPreflightAdapter(createApifyAdapter({ apiToken: apifyToken })));
+  const searxngUrl = process.env.SEARXNG_BASE_URL;
+  if (searxngUrl) registerCollectionAdapter(createSearxngAdapter(searxngUrl, process.env.SEARXNG_API_TOKEN));
+  const youtubeKey = process.env.YOUTUBE_DATA_API_KEY;
+  if (youtubeKey) registerCollectionAdapter(createYouTubeAdapter(youtubeKey));
 }
 export async function runBatchFromEnvironment() {
   const supabaseUrl=process.env.SUPABASE_URL,serviceKey=process.env.SUPABASE_SECRET_KEY;
@@ -469,9 +485,9 @@ export async function runBatchFromEnvironment() {
   registerAvailableAdapters();
   const store=createCollectionWorkerStore({supabaseUrl,serviceKey});
   const result=await runCollectionWorkerBatch(store,{limit:1,leaseSeconds:120});
-  process.stdout.write(JSON.stringify(result)+"\n"); return result;
+  process.stdout.write(JSON.stringify(result)+"\\n"); return result;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   const task = process.argv.includes("--health-check") ? runHealthCheck : runBatchFromEnvironment;
-  task().catch(error=>{process.stderr.write("Collection batch failed: "+String(error?.message??"Unknown error").slice(0,300)+"\n");process.exitCode=1;});
+  task().catch(error=>{process.stderr.write("Collection batch failed: "+String(error?.message??"Unknown error").slice(0,300)+"\\n");process.exitCode=1;});
 }

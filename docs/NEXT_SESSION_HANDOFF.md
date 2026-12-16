@@ -1,3 +1,94 @@
+# Creator UI and provider quota checkpoint — 2026-12-16
+
+- Latest PR #64 head at checkpoint: `de4f9716409104e8c9c7f7032e1c98659c73ad65`; PR remains draft/open/unmerged. Latest CI for the earlier corrected scorer head `2c347d752f9edac70909e8c735bad3fc2b5cf93c` passed both PR checks. Subsequent Partner Studio UI commits through `f5cada747e34d0e60a540f4f99bbaa5a307d558a` had GiGo checks pass; TypeScript typecheck was still running when last checked. Exact-head CI for `de4f971` is pending.
+- Corrected subscriber-count parsing in `src/collection/creator-scoring.ts`: the previous escaped digit regex rejected valid numeric strings. The scorer test then passed in CI at `2c347d7`.
+- Added Partner Studio UI panel in `public/partners.html` and `public/partners.js` to list collection items, filter only official YouTube channel records, show bounded recent upload sample, and allow owner-triggered import to the existing API route. Search leads are filtered out; UI explicitly states import does not contact creators.
+- Added regression coverage in `tests/collection-ui.test.mjs` for creator discovery import and quota settings controls.
+- Existing Settings UI already has Decodo and Apify quota controls backed by `POST/GET /api/v1/collection/quotas`. Migration `0048_collection_provider_quota_ledger.sql` provides:
+  - Decodo: owner-enabled monthly hard request limit; each public URL scrape reserves one request before the external call.
+  - Apify: owner-enabled monthly Actor-run request limit plus required per-run USD hard ceiling passed as Apify `maxTotalChargeUsd`.
+  - Both policies default disabled and reservations are service-role-only under a live collection job lease. Quota exhaustion blocks the request.
+- Important billing nuance: Decodo's current guard is a monthly API-request ceiling, not a USD spend ceiling. It must not be described as a monthly dollar cap. Apify has a per-Actor-run USD cap but no aggregate monthly USD ledger in the current migration. If owner wants monetary ceilings beyond these guards, add a conservative budget reservation ledger after confirming provider billing units/usage reporting.
+- No quota values have been saved or enabled by this work. No live Decodo/Apify calls, health checks, paid-provider requests, production migration, merge or deployment occurred. Existing provider credentials are not verified merely because secrets were previously added.
+- Next: confirm exact-head CI; inspect/close any remaining tests; owner must choose Decodo monthly request cap and Apify monthly Actor-run cap plus max USD charge per run before saving. Then verify secrets exist without exposing them, provider health checks, and one minimal owner-approved live request each. Do not activate or spend without explicit approval. SearXNG private HTTPS base URL still needed for its configuration.
+
+---
+
+# Creator import CI correction — 2026-12-16
+
+- Partner Studio import route was added at `POST /api/v1/collection/items/:id/partner-candidate`. It requires a signed-in owner, reads the selected item through that owner's RLS, accepts only official YouTube channel records, checks for an existing profile URL, and creates a review-required candidate. It does not send outreach.
+- First CI for route commit `9c887bf2267c5b84799afb45b87c2f53318069cf` failed TypeScript at the route matcher because a slash-escaped regular expression was written with doubled backslashes. This was identified directly from the Actions job log and corrected in `922e1a1f73ba7a68b8885fc0d2cb4c1a906e241a` using a RegExp string. CI for the corrected code head is pending.
+- Assessment module and mapper are in `src/collection/creator-scoring.ts`; tests are in `tests/creator-scoring.test.mjs`. The API import remains an owner-triggered save and preserves evidence provenance; unknown diligence dimensions stay unscored.
+- Current PR #64 remains draft/open/unmerged. No live YouTube requests, provider health checks, SearXNG configuration, production SQL, deployment, external contact or paid API calls occurred. Migration 0057 remains branch-only.
+- Next: check exact-head CI; if green, add Partner Studio UI affordance to select a collection item and call the new import route, and expose read-only candidate evidence in Telegram. Close duplicate race with a unique index only after auditing current duplicate URLs. Do not merge/deploy/activate without explicit approval.
+
+---
+
+# Partner Studio creator-import continuation — 2026-12-16
+
+- Added a pure evidence-aware assessment module and tests. Unknown dimensions are not fabricated; incomplete assessments remain `investigate` with a null total. Recent reach uses up to five public upload view counts and is only scored with at least three samples. Verified competing offers, fraud/impersonation or rights/safety blockers force `hard_stop`.
+- Added `assessYouTubeCollectionItem`, which maps only verified official-API YouTube channel collection items into the existing Partner Studio candidate fields and carries collection-item ID, source URL, observation time, access method, permission context and sampled video evidence. SearXNG search results and other unverified leads are rejected by this mapper.
+- Added owner-authenticated `POST /api/v1/collection/items/:id/partner-candidate`: it fetches the selected item under the signed-in user's RLS, rejects non-YouTube/non-channel/unverified items, checks for an existing candidate by profile URL, and creates a new Partner Studio candidate only after the owner explicitly requests the import. It never contacts the creator. New candidates are status `new`, flagged for review, and default to `investigate` until due diligence fills the remaining score dimensions.
+- No new SQL migration is needed for the import because existing `partner_candidates` fields already store metrics, score components, evidence and due diligence. No new uniqueness constraint was added; the route performs an owner-scoped duplicate check but concurrent duplicate requests remain a small race to close with a database constraint after duplicate-data audit.
+- CI for code head `9c887bf2267c5b84799afb45b87c2f53318069cf` was in progress at checkpoint (GiGo checks run `49792549024`, typecheck run `49792557290`); do not claim passing until completed. Docs updated in this commit will need their own exact-head CI confirmation.
+- PR #64 remains draft/open/unmerged. Migration 0057 remains unapplied. YouTube key is restricted and saved as owner-confirmed, but no API health check or quota-consuming live discovery has been run. No provider registration/promotion, production SQL, deployment, paid-provider use or outreach occurred.
+- Next: verify exact-head CI and fix failures; add UI action in Partner Studio to import a selected YouTube collection item; add Telegram read/review tool for candidate evidence; audit existing duplicate profile URLs before introducing a safe unique index; finish SearXNG configuration and cross-platform public evidence only when a private HTTPS endpoint is supplied. Ask for the SearXNG base URL (not token) when ready. No outreach without separate approval.
+
+---
+
+# Creator assessment continuation — 2026-12-16
+
+- Latest previously verified PR #64 head `7f12ec4f61121c9c4edcb48f4e5d73bc45d1940e`: push workflow and both PR workflows completed successfully. PR remains draft/open/unmerged; no production deployment.
+- Added `src/collection/creator-scoring.ts` and `tests/creator-scoring.test.mjs`. The pure assessment function maps verified facts into the existing `partner_candidates` schema; unknown dimensions stay absent, incomplete assessments remain `investigate` with null total score, and verified direct competition/fraud/rights blockers override score. Recent reach is scored only with at least three public view samples; samples are capped at five. Follower target band is recorded as due-diligence metadata, not automatically treated as a complete audience-fit score.
+- This is a tested-in-CI-pending assessment building block, not yet wired to dataset-to-Partner-Studio ingestion or the API. No candidates are auto-created; owner review remains required. New scorer/test commits currently culminate in `fa49f6f22a2298bd2b1a6043dd85a189578354ca`; exact-head CI has not yet appeared.
+- YouTube key restriction was owner-confirmed saved: YouTube Data API v3 only, Application restrictions None. Secret remains in GitHub Actions. No live API test or quota consumption has been run.
+- The existing `partner_candidates` table already contains follower_count, average_views, score_components, total_score, recommendation, evidence and due_diligence fields; no new database migration is required just to map the assessment result. Existing API POST logic independently calculates score from complete weighted dimensions and hard_stop; integration must preserve that contract.
+- Remaining: await exact-head CI, inspect/fix any failure; wire a deliberate owner-approved import route from collection dataset item to Partner Studio with canonical URL deduplication and provenance; add UI/Telegram read/review flow; add robust profile verification for platforms without official public metrics. Do not auto-contact creators.
+- Migration 0057 remains branch-only/unapplied; no provider health check, registration, promotion, production SQL, merge, deployment or external outreach performed. No paid API calls.
+ 
+---
+
+# Creator discovery continuation — 2026-12-16
+
+- Current PR #64 head before this documentation checkpoint: `4657d7b28fa323fae43c2f1fb259ab5bcad08862`; PR remains draft/open and unmerged. Base is current `main` at `c89b307b936410272ea8461bd2d10e2183e0aa80`.
+- Owner confirmed the Google API key is saved and API-restricted to YouTube Data API v3 only; Application restrictions remain None for GitHub-hosted runners. The existing GitHub Actions secret `YOUTUBE_DATA_API_KEY` remains in use. No key value was shared. No health check or discovery call was run, so key validity and live quota access are not yet verified.
+- Exact head `3c0e09aef70027a8d7e584e9a78d69044794aec9` passed both PR workflows: GiGo checks run `49789205744` (typecheck, build, SQL bundle, npm tests, dependency audit) and TypeScript typecheck run `49789205727` (including collection engine tests). A separate push-associated collection-batch run `49789198584` reported failure, but the GitHub jobs endpoint returned no job details; its cause remains unverified.
+- Review found duplicate SearXNG/YouTube environment mappings in `.github/workflows/collection-batch.yml`. Removed duplicates and added regression assertions. Aligned YouTube actor schema/validation to a hard maximum of ten channels per run, matching `maxItems: 10`; added a rejection test for 11.
+- YouTube actor samples up to five recent public uploads per discovered channel, with per-video view/like/comment counts, publication time and provenance. It reserves 100 units for one `search.list`, 1 for `channels.list`, up to 10 for `playlistItems.list`, and 1 for aggregated `videos.list`: maximum 112 units per run. The 100-unit search call uses a separate quota bucket. No automatic pagination.
+- Updated `docs/YOUTUBE_DATA_API_SETUP.md` to explain recent-video enrichment and the 112-unit worst-case cap. Existing SearXNG search results remain leads only; no audience metrics are inferred.
+- Latest changes are not yet CI-verified; exact-head runs must be checked after this checkpoint commit. Migration `0057_creator_discovery_provider_health.sql` remains branch-only and unapplied. No providers were registered/promoted; no SearXNG URL/token was supplied; no live API/paid-provider request, production deployment, external outreach or Telegram message was performed.
+- Remaining work: exact-head CI and resolve/understand the collection-batch workflow failure; finish Partner Studio candidate ingestion, canonical deduplication, deterministic evidence-backed scoring/hard blockers, website and Telegram discovery workflows; inspect existing schema and permissions before adding migrations. Do not merge, apply production SQL, deploy, activate providers, or consume live quota without explicit owner authorization.
+
+---
+
+# Creator discovery CI checkpoint — 2026-12-15
+
+- PR #64: https://github.com/StanLeeSTT/GiGo/pull/64 (draft, not merged), branch `feat/evidence-backed-creator-discovery-v1`.
+- Latest recorded branch head: `8f1224f93452516dd70279787e93f68bd2fa2cfe`.
+- Initial CI on prior head `d905776a3a5e78e095430709397f9321f1bccb8` failed in the npm test and collection-engine test steps; typecheck, Worker build and SQL bundle check passed in the main checks workflow. The initial typecheck workflow also reported the collection engine tests failed. Updated the legacy provider-health, onboarding and workflow-secret tests to include the new SearXNG/YouTube contracts and migration. The malformed robots parser line split that caused three test-file import failures was repaired in commit `08eaab5d7c934c4ade9249f8cf30cde4e62c04ba`; both push and pull-request CI workflows passed on that fix commit. Subsequent bounded recent-video enrichment is on the newer head above and its exact-head CI is pending; do not call that newest head passing until the runs complete.
+- The new SearXNG/YouTube adapters and actors are implemented in branch, but the full creator-discovery lifecycle is not yet complete. Partner Studio candidate ingestion, cross-platform public profile enrichment, scoring/dedup/hard blockers, website/Telegram workflow UI and live end-to-end validation remain. YouTube now samples up to five latest public uploads per discovered channel using playlistItems.list and videos.list; it records sample count, average/median views and public likes/comments with provenance. These are descriptive sample metrics, not engagement rates.
+- Migration `0057_creator_discovery_provider_health.sql` is branch-only and not applied to Supabase. No provider was registered or promoted in production; no API key or SearXNG endpoint was added; no health probe or collection run was executed.
+- YouTube adapter reserves 100 units for one `search.list`, 1 for `channels.list`, up to 10 units for one `playlistItems.list` request per channel, and 1 for the aggregated `videos.list` request. No automatic pagination; actor caps search to 10 channels and five recent uploads per channel. Search results from SearXNG are stored as leads only, without inferred audience metrics.
+- Setup guide added: `docs/YOUTUBE_DATA_API_SETUP.md`.
+- No merge, production deployment, external outreach, or paid-provider quota consumption performed.
+- Next: inspect exact latest-head CI; fix any remaining failures; finish Partner Studio integration and public evidence enrichment; review/apply migration only after approval; configure owner-provided secrets/endpoint; health-check providers; then a single bounded live test. Do not merge/deploy until explicitly authorized.
+
+---
+
+# Evidence-backed creator discovery v1 — 2026-12-15
+
+- Working branch: `feat/evidence-backed-creator-discovery-v1`, based on main `c89b307b936410272ea8461bd2d10e2183e0aa80`.
+- Added bounded `creator_search` and `youtube_creator_discovery` actor contracts, SearXNG JSON search adapter, and official YouTube Data API v3 channel-discovery adapter.
+- SearXNG results are stored as public search evidence only. Search snippets are leads, never proof of audience metrics. YouTube channel statistics include field/source/observation provenance; recent average views, engagement rates, business email and competing-offer status remain unknown until separately evidenced.
+- Added onboarding metadata for SearXNG and YouTube, runner secret wiring, provider health checks, and migration `0057_creator_discovery_provider_health.sql` to extend the service-role-only health gate. Migration is in branch only; not applied to Supabase.
+- YouTube search is intentionally bounded to one `search.list` call (100-unit separate daily bucket) plus one `channels.list` call (1 unit); no automatic pagination. The health check uses a single `channels.list` request (1 unit) and should be run only after the owner configures the API key.
+- SearXNG requires the user's actual private HTTPS base URL; no URL has been guessed. `SEARXNG_API_TOKEN` is optional and stays server-side.
+- Existing Apify/Decodo adapters and quota reservations remain intact. No paid-provider request, external outreach, production deployment, secret mutation, or Supabase migration was performed.
+- Current limitations before declaring the full discovery pipeline complete: verify runner syntax/tests/CI; apply migration 0057 after review; register/health-check configured providers; add/verify public profile enrichment and recent-video sampling; connect evidence-backed creator records to Partner Studio with deduplication, deterministic scoring and hard blockers; expose workflow in website and Telegram; test a real bounded run.
+- Next: complete tests and exact-head CI; review and open a draft PR. Do not merge/deploy or consume provider quotas until separately authorized. Ask owner for the SearXNG base URL only when configuration steps are ready; do not ask for credentials in chat.
+ 
+---
+
 # Telegram read-only assistant tools v1 — 2026-12-15
 
 - PR #62 (Telegram Markdown cleanup, proactive message splitting and complete multipart delivery) merged to main as `1916cea7786b4dbcbf05d68f8f5e9a6ef3b098e3`. Its exact head passed both GitHub CI workflows and the Cloudflare Workers branch-preview build. The preview was not a production deployment.
