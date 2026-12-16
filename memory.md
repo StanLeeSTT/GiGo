@@ -3323,3 +3323,18 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - SearXNG remains unverified: the merged runtime workflow runs completed with failure and zero jobs, so no Docker startup or JSON search request has executed. Do not report runtime healthy.
 - No migration, provider request, collection job, external contact, paid action or production deployment was performed.
 - Next: obtain owner authorization before merging PR #68. Continue the assistant capability-registry audit and resolve the separate SearXNG zero-job workflow failure; do not report SearXNG runtime healthy until a real container/search test passes.
+
+
+---
+
+# SearXNG workflow YAML repair investigation — 2026-12-16
+
+- Investigated `main` at `47d19f831e399011e35cc3c46e887789ea743f72`, including `memory.md`, this handoff, the product blueprint, README, Whop setup, CI and the SearXNG-related workflows.
+- Root cause for the runtime workflow's zero-job failure: the settings-generation shell here-document body and closing `EOF` were at column 1, outside the YAML `run: |` block. A local YAML parse reproduced a `ScannerError` at the closing `EOF` ("could not find expected ':'"). GitHub's run metadata confirms run #22 completed as failed with zero jobs, so no runner or Docker logs could exist. This is a workflow YAML parse failure, not a SearXNG runtime failure.
+- Replaced the here-document with a safely quoted `printf '%s\\n'` settings writer so the workflow remains valid YAML and writes the intended SearXNG configuration.
+- Added explicit diagnostics for configuration, Docker image/container startup, HTTP readiness, JSON response validation and cleanup. Container still binds only to `127.0.0.1:8888`; cleanup uses `if: always()`; no public endpoint, API key, persistent service or paid hosting introduced.
+- Added a Ruby Psych YAML syntax parse for only `.github/workflows/searxng-runtime-test.yml` to the regular CI workflow. It deliberately does not parse unrelated workflows.
+- The same unindented here-document pattern is present in `.github/workflows/collection-batch.yml` and `.github/workflows/collection-provider-health.yml`. They were intentionally not changed or dispatched: modifying scheduled/collection workflows could activate collection automation, which is outside this task's authorization. Keep collection execution disabled.
+- GitHub repository Actions permissions/settings and check-suite detail were not available through the connected GitHub fetch interface; exact repository-level setting state therefore remains unverified. Run #22 and the run-jobs endpoint were readable; the jobs array was empty.
+- Work is isolated on branch `fix/searxng-runtime-yaml-20261216`. No merge, production deployment, migration, provider activation, collection batch, paid quota request or outreach action performed.
+- Verification pending: full CI, actual GitHub Actions runtime execution, and proof that the temporary container starts, the HTTP readiness check passes, JSON search returns a results array, and cleanup runs. Do not claim SearXNG runtime healthy until that workflow completes successfully.
