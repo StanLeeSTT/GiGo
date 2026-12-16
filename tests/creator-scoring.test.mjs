@@ -51,3 +51,34 @@ test("recent view sample is capped at five and requires three public values", ()
   const sparse = assessCreatorCandidate({ ...base, recent_views: [100, 200] });
   assert.equal(sparse.score_components.reach_consistency, undefined);
 });
+
+test("verified YouTube collection item maps to an evidence-backed Partner Studio draft", async () => {
+  const { assessYouTubeCollectionItem } = await import("../src/collection/creator-scoring.ts");
+  const result = assessYouTubeCollectionItem({
+    id: "item-1", source_url: "https://www.youtube.com/channel/UC123",
+    source_platform: "youtube", source_type: "creator_channel", observed_at: "2026-12-16T00:00:00Z",
+    access_method: "youtube_data_api_v3", permission_context: { public_api_data: true },
+    record: {
+      channel_id: "UC123", channel_title: "Creator", subscriber_count: "45000",
+      query: "automation creators", recent_videos: [
+        { view_count: 52000 }, { view_count: 61000 }, { view_count: 74000 },
+        { view_count: 68000 }, { view_count: 59000 }
+      ],
+      evidence: { provider: "youtube_data_api_v3" }
+    }
+  });
+  assert.equal(result.platform, "youtube");
+  assert.equal(result.follower_count, 45000);
+  assert.equal(result.average_views, 62800);
+  assert.equal(result.recommendation, "investigate");
+  assert.equal(result.evidence[0].collection_item_id, "item-1");
+});
+
+test("YouTube collection mapper rejects search leads and unverified sources", async () => {
+  const { assessYouTubeCollectionItem } = await import("../src/collection/creator-scoring.ts");
+  assert.throws(() => assessYouTubeCollectionItem({
+    id: "item-2", source_url: "https://example.com", source_platform: "web",
+    source_type: "search_result", observed_at: null, access_method: "searxng_json",
+    permission_context: {}, record: {}
+  }), /not a verified YouTube creator-channel record/);
+});
