@@ -309,6 +309,50 @@ export async function verifyDecodoCredential(apiKey, fetcher = fetch) {
   return { verified: true, requests_used: 1 };
 }
 
+export async function runTargetedProviderHealthCheck(providerKeys = ["apify", "decodo"]) {
+  const allowed = new Set(["apify", "decodo"]);
+  if (!Array.isArray(providerKeys) || providerKeys.length !== 2 || providerKeys[0] !== "apify" || providerKeys[1] !== "decodo"
+      || providerKeys.some(key => !allowed.has(key))) {
+    throw new Error("Targeted provider health check is restricted to Apify then Decodo.");
+  }
+  const supabaseUrl = process.env.SUPABASE_URL, serviceKey = process.env.SUPABASE_SECRET_KEY;
+  if (!supabaseUrl || !serviceKey) throw new Error("Required worker secrets are not configured.");
+  const store = createCollectionWorkerStore({ supabaseUrl, serviceKey });
+  if (await store.healthCheck() !== "gigo-collection-worker-v1") throw new Error("Collection worker health RPC returned an unexpected version.");
+  const results = [];
+  for (const providerKey of providerKeys) {
+    const definition = PROVIDER_HEALTH_CONFIG[providerKey];
+    const credential = process.env[definition.credentialEnv];
+    if (!credential) {
+      results.push({ provider_key: providerKey, status: "credential_not_configured" });
+      continue;
+    }
+    const provider = await findSingleProvider(supabaseUrl, serviceKey, providerKey);
+    if (!provider) {
+      results.push({ provider_key: providerKey, status: "not_registered" });
+      continue;
+    }
+    if (providerKey === "apify") {
+      // /users/me validates the account token; it does not start an Actor or
+      // consume the owner's Apify Actor-run quota.
+      await verifyApifyCredential(credential);
+    } else {
+      // Decodo's /scrape probe is billable. Reserve exactly one owner quota
+      // unit before making the single provider request. Failed probes remain
+      // reserved conservatively; no refund is inferred.
+      await store.reserveProviderHealthUsage(provider.id);
+      await verifyDecodoCredential(credential);
+    }
+    if (!await store.promoteProviderHealth(provider.id, definition.checkVersion)) {
+      throw new Error(providerKey + " provider health promotion was rejected by database policy.");
+    }
+    results.push({ provider_key: providerKey, status: "healthy", credential_verified: true,
+      ...(providerKey === "decodo" ? { health_probe_requests: 1, quota_reserved: 1 } : { actor_runs_started: 0 }) });
+  }
+  process.stdout.write(JSON.stringify({ health_check: "passed", scope: ["apify", "decodo"], providers: results, collection_jobs_claimed: 0 }) + "\\n");
+  return { health_check: "passed", scope: ["apify", "decodo"], providers: results, collection_jobs_claimed: 0 };
+}
+
 export async function runHealthCheck() {
   const supabaseUrl = process.env.SUPABASE_URL, serviceKey = process.env.SUPABASE_SECRET_KEY;
   if (!supabaseUrl || !serviceKey) throw new Error("Required worker secrets are not configured.");
