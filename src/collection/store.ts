@@ -19,6 +19,7 @@ export interface CollectionWorkerStore {
   healthCheck(): Promise<string>;
   promoteProviderHealth(providerId: string, checkVersion: string): Promise<boolean>;
   reserveProviderUsage(jobId: string, leaseToken: string, units?: number): Promise<{ maxCostPerRunUsd: number | null }>;
+  reserveProviderHealthUsage(providerId: string): Promise<{ requestsReserved: number; requestsRemaining: number }>;
   claim(limit?: number, leaseSeconds?: number): Promise<CollectionWorkerClaim[]>;
   heartbeat(jobId: string, leaseToken: string): Promise<"renewed" | "cancel_requested" | "lease_lost">;
   progress(jobId: string, leaseToken: string, counters: { pages: number; items: number; requests: number }, checkpoint: Record<string, unknown>): Promise<boolean>;
@@ -82,6 +83,19 @@ export function createCollectionWorkerStore(config: CollectionWorkerStoreConfig)
         throw new Error("Unsupported collection provider health check.");
       }
       return rpc<boolean>("gigo_set_collection_provider_health", { p_provider_id: providerId, p_check_version: checkVersion });
+    },
+    async reserveProviderHealthUsage(providerId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(providerId)) {
+        throw new Error("Provider health quota reservation requires a valid provider ID.");
+      }
+      const result = await rpc<{ reserved?: boolean; provider_key?: string; requests_reserved?: number; requests_remaining?: number }>(
+        "gigo_reserve_collection_provider_health_usage", { p_provider_id: providerId }
+      );
+      if (result?.reserved !== true || result.provider_key !== "decodo"
+          || !Number.isSafeInteger(result.requests_reserved) || !Number.isSafeInteger(result.requests_remaining)) {
+        throw new Error("Decodo health-check quota reservation was not confirmed.");
+      }
+      return { requestsReserved: result.requests_reserved!, requestsRemaining: result.requests_remaining! };
     },
     async reserveProviderUsage(jobId, leaseToken, units = 1) {
       const result = await rpc<{ reserved?: boolean; max_cost_per_run_usd?: number | string | null }>("gigo_reserve_collection_provider_usage", { p_job_id: jobId, p_lease_token: leaseToken, p_units: units });
