@@ -41,5 +41,6 @@ const PLAYBOOKS: Array<{ match: RegExp; text: string }> = [
 
 export function getOperatingPlaybook(userMessage: string): string {
   const selected = PLAYBOOKS.filter((item) => item.match.test(userMessage)).slice(0, 3);
-  return [CORE, ...selected.map((item) => item.text), ...(selected.some((item) => item.match.test(userMessage) && /research|market|niche|opportunit|competitor|evidence|source|trend/i.test(userMessage)) ? [getResearchNicheGuidance()] : [])].join("\n\n");
+  const includeResearchGuidance = /research|market|niche|opportunit|competitor|evidence|source|trend/i.test(userMessage);
+  return [CORE, ...selected.map((item) => item.text), ...(includeResearchGuidance ? [getResearchNicheGuidance()] : [])].join("\n\n");
 }
