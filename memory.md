@@ -1,3 +1,14 @@
+# Creator UI and quota checkpoint — 2026-12-16
+
+- Partner Studio now has a draft UI panel to review verified public YouTube channel collection items and import selected records into Partner Studio. It filters to `source_platform=youtube`, `source_type=creator_channel`, and `access_method=youtube_data_api_v3`; search results are excluded. Import requires owner action and does not contact creators.
+- Creator scoring mapper bug fixed: numeric subscriber counts were rejected due to an over-escaped regex. CI passed at code head `2c347d752f9edac70909e8c735bad3fc2b5cf93c`.
+- Settings already includes Decodo and Apify quota controls. Migration 0048 enforces disabled-by-default monthly request limits; Decodo reserves one request per URL scrape; Apify reserves one Actor-run request and passes a required per-run USD ceiling to Apify's `maxTotalChargeUsd`. This is not an aggregate monthly USD budget; Decodo currently has no dollar cap and Apify has no aggregate monthly dollar ledger.
+- New UI regression tests added to `tests/collection-ui.test.mjs`. Latest PR #64 head `8e64e67314c132a2d0c69af863c26bc5737ff71b` includes the handoff update; exact-head CI pending. PR remains draft/open/unmerged.
+- No quota values have been set/enabled, no provider credentials verified, no live API request/health check, no paid usage, no production migration, merge, deployment, or outreach. Do not imply provider activation.
+- Next: exact-head CI; then ask owner for Decodo monthly request ceiling and Apify monthly Actor-run ceiling plus per-run USD cap. Confirm secret presence safely, then separately request approval for minimal live tests. Consider aggregate monthly USD guard only after confirming provider usage/billing metrics. SearXNG private HTTPS base URL remains outstanding.
+
+---
+
 # Creator import CI correction — 2026-12-16
 
 - Partner Studio import route was added at `POST /api/v1/collection/items/:id/partner-candidate`. It requires a signed-in owner, reads the selected item through that owner's RLS, accepts only official YouTube channel records, checks for an existing profile URL, and creates a review-required candidate. It does not send outreach.
