@@ -3333,3 +3333,18 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - This branch has not been merged. A GitHub PR and exact-head CI are still pending. YAML parser validation in CI will check all workflow files; the GitHub Actions run itself is still needed to verify actual job creation, Docker startup, readiness, JSON results array and cleanup.
 - No workflow was manually dispatched. No collection batch, provider health probe, paid quota, public endpoint, secret, production deployment, Supabase change, outreach or external action was used. Collection workflows were syntax-corrected only; no job was run.
 - Remaining: open/review PR; wait for PR CI; once the PR's SearXNG workflow is accepted and creates a job, inspect each named stage. Runtime acceptance is not met until a real private container starts, loopback HTTP readiness passes, JSON response contains results array, and cleanup runs. Do not merge or deploy without owner approval.
+
+
+---
+
+# SearXNG workflow YAML repair investigation — 2026-12-16
+
+- Investigated main at `47d19f831e399011e35cc3c46e887789ea743f72`, including this handoff, `memory.md`, blueprint, README, Whop setup, CI and all three SearXNG-related workflows.
+- Root cause for the runtime workflow's zero-job failure: the settings-generation shell here-document body and closing `EOF` were at column 1, outside the YAML `run: |` block. A local YAML parse reproduced a `ScannerError` at the closing `EOF` ("could not find expected ':'"). GitHub's run metadata confirms failed run #22 had zero jobs, so no runner or Docker logs could exist. This is a workflow YAML parse failure, not a SearXNG runtime failure.
+- Replaced the here-document with a safely quoted `printf '%s\\n'` settings writer so the workflow remains valid YAML and writes the intended SearXNG configuration.
+- Added explicit stage diagnostics for configuration, Docker image/container startup, HTTP readiness, JSON response validation and cleanup. Container still binds only to `127.0.0.1:8888`; cleanup uses `if: always()`; no public endpoint, API key, persistent service or paid hosting introduced.
+- Added a Ruby Psych YAML syntax parse for `.github/workflows/searxng-runtime-test.yml` to the regular CI workflow.
+- The same unindented here-document pattern is present in `.github/workflows/collection-batch.yml` and `.github/workflows/collection-provider-health.yml`. They were intentionally not changed or dispatched: changing malformed scheduled/collection workflows could activate collection automation, which is outside this task's authorization. Keep collection execution disabled.
+- GitHub repository Actions permissions/settings endpoint and check-suite detail were not available through the connected GitHub fetch interface; exact repository-level setting state therefore remains unverified. Run #22 and the run-jobs endpoint were readable; jobs array was empty.
+- Work is isolated on branch `fix/searxng-workflow-yaml-validation`. No merge, production deployment, migration, provider activation, collection batch, paid quota request or outreach action performed.
+- Verification pending: local syntax and shell validation, branch CI, and a real GitHub Actions runtime run. A PR review is required before merge. Do not claim the SearXNG container or JSON search passed until the workflow executes successfully.
