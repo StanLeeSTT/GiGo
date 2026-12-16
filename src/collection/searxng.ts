@@ -7,7 +7,7 @@ function parseBase(value: string): URL {
   const url = new URL(value);
   const loopback = url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "[::1]";
   if (!loopback || url.protocol !== "http:" || url.username || url.password || url.search || url.hash
-      || !["80", "8888"].includes(url.port || "80")) {
+      || url.port !== "8888" || url.pathname !== "/") {
     throw new Error("GiGo SearXNG must use HTTP on the local runner loopback address only.");
   }
   return url;
