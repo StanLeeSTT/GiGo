@@ -29,43 +29,90 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/searxng"
           secret="$(openssl rand -hex 32)"
-          cat > "$RUNNER_TEMP/searxng/settings.yml" <<EOF
-use_default_settings: true
-server:
-  secret_key: "$secret"
-  limiter: false
-  public_instance: false
-search:
-  formats:
-    - html
-    - json
-EOF
+          printf '%s\n' \
+            'use_default_settings: true' \
+            'server:' \
+            "  secret_key: \"$secret\"" \
+            '  limiter: false' \
+            '  public_instance: false' \
+            'search:' \
+            '  formats:' \
+            '    - html' \
+            '    - json' > "$RUNNER_TEMP/searxng/settings.yml"
+          echo "CONFIGURATION_STAGE=passed"
+
+      - name: Pull SearXNG image
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! docker pull searxng/searxng:latest; then
+            echo "::error::RUNNER_STARTUP_FAILED: Docker could not pull the SearXNG image."
+            exit 1
+          fi
+
       - name: Start SearXNG bound to runner loopback only
         shell: bash
         run: |
           set -euo pipefail
-          docker pull searxng/searxng:latest
-          docker run --detach --name gigo-searxng --publish 127.0.0.1:8888:8080 --volume "$RUNNER_TEMP/searxng/settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng:latest
+          if ! docker run --detach --name gigo-searxng --publish 127.0.0.1:8888:8080 --volume "$RUNNER_TEMP/searxng/settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng:latest; then
+            echo "::error::RUNNER_STARTUP_FAILED: Docker could not create the temporary SearXNG container."
+            exit 1
+          fi
+          if [ "$(docker inspect --format '{{.State.Running}}' gigo-searxng)" != "true" ]; then
+            echo "::error::RUNNER_STARTUP_FAILED: SearXNG container did not remain running."
+            docker logs --tail 100 gigo-searxng || true
+            exit 1
+          fi
+          echo "RUNNER_STARTUP_STAGE=passed"
+
+      - name: Verify SearXNG HTTP readiness
+        shell: bash
+        run: |
+          set -euo pipefail
           for attempt in $(seq 1 60); do
-            if curl --fail --silent http://127.0.0.1:8888/ >/dev/null; then
-              echo "SearXNG HTTP endpoint is ready."
+            if curl --fail --silent --show-error --max-time 3 http://127.0.0.1:8888/ >/dev/null 2>&1; then
+              echo "SEARXNG_READINESS_STAGE=passed"
               exit 0
             fi
             sleep 2
           done
-          docker logs gigo-searxng
+          echo "::error::SEARXNG_READINESS_FAILED: HTTP endpoint did not become ready within 120 seconds."
+          docker logs --tail 100 gigo-searxng || true
           exit 1
+
       - name: Verify live JSON search response
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --max-time 30 "http://127.0.0.1:8888/search?q=GiGo+health+check&format=json" -o "$RUNNER_TEMP/searxng/search.json"
-          node --input-type=module -e '
+          response="$RUNNER_TEMP/searxng/search.json"
+          if ! curl --fail --silent --show-error --max-time 30 "http://127.0.0.1:8888/search?q=GiGo+health+check&format=json" -o "$response"; then
+            echo "::error::JSON_SEARCH_FAILED: SearXNG did not return a successful JSON search response."
+            docker logs --tail 100 gigo-searxng || true
+            exit 1
+          fi
+          if ! node --input-type=module -e '
             import fs from "node:fs";
-            const payload = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/searxng/search.json", "utf8"));
-            if (!payload || !Array.isArray(payload.results)) throw new Error("SearXNG JSON response is missing the results array.");
-            console.log(JSON.stringify({runtime:"passed",json:"valid",results_array:true,result_count:payload.results.length}));
-          '
-      - name: Remove private SearXNG container
+            let payload;
+            try {
+              payload = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            } catch (error) {
+              console.error("JSON_SEARCH_FAILED: response was not valid JSON:", error.message);
+              process.exit(1);
+            }
+            if (!payload || !Array.isArray(payload.results)) {
+              console.error("JSON_SEARCH_FAILED: valid JSON response is missing the results array.");
+              process.exit(1);
+            }
+            console.log(JSON.stringify({stage:"JSON_SEARCH",status:"passed",results_array:true,result_count:payload.results.length}));
+          ' "$response"; then
+            echo "::error::JSON_SEARCH_FAILED: SearXNG JSON response validation failed."
+            exit 1
+          fi
+
+      - name: Remove private SearXNG container and settings
         if: always()
-        run: docker rm --force gigo-searxng || true
+        shell: bash
+        run: |
+          docker rm --force gigo-searxng >/dev/null 2>&1 || true
+          rm -rf "$RUNNER_TEMP/searxng"
+          echo "CLEANUP_STAGE=completed"
