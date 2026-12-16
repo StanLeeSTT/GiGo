@@ -30,15 +30,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/searxng"
           secret="$(openssl rand -hex 32)"
           cat > "$RUNNER_TEMP/searxng/settings.yml" <<EOF
-use_default_settings: true
-server:
-  secret_key: "$secret"
-  limiter: false
-  public_instance: false
-search:
-  formats:
-    - html
-    - json
+          use_default_settings: true
+          server:
+            secret_key: "$secret"
+            limiter: false
+            public_instance: false
+          search:
+            formats:
+              - html
+              - json
 EOF
       - name: Start SearXNG bound to runner loopback only
         shell: bash
