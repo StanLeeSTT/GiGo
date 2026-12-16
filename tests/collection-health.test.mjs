@@ -54,3 +54,13 @@ test("SearXNG provider health is tied to the private ephemeral runner contract",
   assert.equal(worker.includes("SEARXNG_BASE_URL"), false);
   assert.equal(worker.includes("SEARXNG_API_TOKEN"), false);
 });
+
+
+test("targeted Apify/Decodo health mode excludes all unrelated providers and reserves Decodo quota first", () => {
+  assert.match(worker, /runTargetedProviderHealthCheck\(providerKeys = \["apify", "decodo"\]\)/);
+  assert.match(worker, /store\.reserveProviderHealthUsage\(provider\.id\)/);
+  assert.match(worker, /await verifyDecodoCredential\(credential\)/);
+  assert.match(worker, /await verifyApifyCredential\(credential\)/);
+  assert.match(worker, /collection_jobs_claimed: 0/);
+  assert.doesNotMatch(worker.slice(worker.indexOf("export async function runTargetedProviderHealthCheck"), worker.indexOf("export async function runHealthCheck")), /youtube_data_api|searxng|safeHttpsGet|runCollectionWorkerBatch/);
+});
