@@ -258,3 +258,11 @@ YouTube Data API remains catalogue-only. Before enabling it, implement and test 
 - The same YAML authoring mistake was introduced in PR #70's first `typecheck.yml` validation step (`Valid workflow YAML: #{path}`). Both commands have now been converted to `run: |` block scalars.
 - PR #70 branch: `audit/gigo-capability-production-readiness-2026-12-16`. Latest branch head will be verified after GitHub Actions completes. Do not merge this PR until the typecheck workflow runs a real job and the YAML parser step validates every workflow file.
 - The original SearXNG runtime YAML failure remains a separate fixed issue; its live runtime run #30 passed all eight job steps, including JSON search and cleanup.
+
+
+## Exact-head CI verification — 2026-12-16
+- PR #70 latest head: `19c7291ba9df58666beaf63832f8096afc36edeb`.
+- `GiGo checks` run #1998 (`49863505980`): success. Real job created. Workflow YAML parse passed for every `.github/workflows/*.yml`; npm ci; dependency advisory report; SearXNG workflow YAML validation; TypeScript; Wrangler Worker build; canonical database bundle parity; full `npm test`; high-severity dependency audit gate; artifact upload all passed.
+- `TypeScript typecheck` run #1601 (`49863505701`): success. Real job created. Workflow YAML parse, dependency install, TypeScript, browser JavaScript syntax and full `npm test` all passed.
+- The first PR #70 attempt reproduced the same YAML plain-scalar error and created zero jobs. After changing both embedded Ruby commands to YAML block scalars, both workflows created real jobs and passed. This validates the root cause and repair.
+- PR #70 remains open and unmerged pending owner review. No production deployment, database mutation, migration or collection action was performed by this documentation/CI follow-up.
