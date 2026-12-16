@@ -33,15 +33,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/searxng"
           export SEARXNG_SECRET_KEY="$(openssl rand -hex 32)"
           cat > "$RUNNER_TEMP/searxng/settings.yml" <<EOF
-use_default_settings: true
-server:
-  secret_key: "${SEARXNG_SECRET_KEY}"
-  limiter: true
-  public_instance: false
-search:
-  formats:
-    - html
-    - json
+          use_default_settings: true
+          server:
+            secret_key: "${SEARXNG_SECRET_KEY}"
+            limiter: true
+            public_instance: false
+          search:
+            formats:
+              - html
+              - json
 EOF
           docker pull searxng/searxng:latest
           docker run --detach --name gigo-searxng --publish 127.0.0.1:8888:8080 --volume "$RUNNER_TEMP/searxng/settings.yml:/etc/searxng/settings.yml:ro" --env SEARXNG_SETTINGS_PATH=/etc/searxng/settings.yml --env SEARXNG_SECRET="$SEARXNG_SECRET_KEY" searxng/searxng:latest
