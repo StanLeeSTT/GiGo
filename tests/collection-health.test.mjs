@@ -62,5 +62,6 @@ test("targeted Apify/Decodo health mode excludes all unrelated providers and res
   assert.match(worker, /await verifyDecodoCredential\(credential\)/);
   assert.match(worker, /await verifyApifyCredential\(credential\)/);
   assert.match(worker, /collection_jobs_claimed: 0/);
+  assert.match(worker, /health_check: complete \? "passed" : "incomplete"/);
   assert.doesNotMatch(worker.slice(worker.indexOf("export async function runTargetedProviderHealthCheck"), worker.indexOf("export async function runHealthCheck")), /youtube_data_api|searxng|safeHttpsGet|runCollectionWorkerBatch/);
 });
