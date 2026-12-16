@@ -1708,3 +1708,10 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 ## Safety boundaries observed
 - No collection batch, provider health probe, paid quota, secret read/change, migration, outbound message, publishing, payment, Whop mutation or manual production deployment was performed.
 - The SearXNG runtime test used a private runner-local container only and removed it in the cleanup step.
+
+
+## CI YAML follow-up — 2026-12-16
+- Root cause of main `GiGo checks` run `49862159382`: the Ruby one-line command in `.github/workflows/ci.yml` used a plain YAML scalar containing the substring `: ` in the embedded string `SearXNG workflow YAML syntax: valid`. YAML interpreted it as a mapping delimiter. Local PyYAML reproduction: `ScannerError: mapping values are not allowed here`. The shell's embedded quotes do not quote the YAML scalar.
+- The same YAML authoring mistake was introduced in PR #70's first `typecheck.yml` validation step (`Valid workflow YAML: #{path}`). Both commands have now been converted to `run: |` block scalars.
+- PR #70 branch: `audit/gigo-capability-production-readiness-2026-12-16`. Latest branch head will be verified after GitHub Actions completes. Do not merge this PR until the typecheck workflow runs a real job and the YAML parser step validates every workflow file.
+- The original SearXNG runtime YAML failure remains a separate fixed issue; its live runtime run #30 passed all eight job steps, including JSON search and cleanup.
