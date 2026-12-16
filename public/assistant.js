@@ -14,7 +14,72 @@ const api=window.GIGO_API,form=document.querySelector("#assistant-form"),input=d
  utterance.onerror=()=>{if(stopSpeechBtn)stopSpeechBtn.disabled=true;};
  speechSynthesis.speak(utterance);
 }
-async function send(text){if(!text.trim())return;bubble(text,"user");const wait=bubble("GiGo is thinking…","thinking");status.textContent="Processing your request";document.querySelector(".assistant-hero")?.classList.add("is-processing");document.querySelector(".jarvis-console")?.classList.add("is-active");document.querySelector("#console-state").textContent="PROCESSING";document.querySelector("#reactor-caption").textContent="ANALYSING REQUEST · ROUTING INTELLIGENCE";try{const result=await api.request("/api/v1/assistant/chat",{method:"POST",body:JSON.stringify({message:text,conversation_id:conversation})});conversation=result.conversation_id;wait.remove();bubble(result.message);const trace=document.querySelector("#tool-activity");const traceCount=document.querySelector("#tool-count");const consoleState=document.querySelector("#console-state");const reactorCaption=document.querySelector("#reactor-caption");if(trace){trace.innerHTML="";const calls=Array.isArray(result.tool_activity)?result.tool_activity:[];if(traceCount)traceCount.textContent=calls.length+" operation"+(calls.length===1?"":"s");if(!calls.length){trace.textContent="No tools were needed for this response. GiGo answered directly.";}calls.forEach(call=>{const row=document.createElement("div");row.className="trace-item";const dot=document.createElement("i");dot.className="trace-dot "+(call.status==="failed"?"failed":"done");const label=document.createElement("span");label.textContent=String(call.name||"workspace_tool").replace(/_/g," ");const resultLabel=document.createElement("small");resultLabel.textContent=call.status==="failed"?"FAILED":"COMPLETE";row.append(dot,label,resultLabel);trace.appendChild(row);});}if(consoleState)consoleState.textContent="OPERATIONS COMPLETE";if(reactorCaption)reactorCaption.textContent="INTELLIGENCE CORE · RESPONSE READY";const providerLabel=document.querySelector("#trace-provider");if(providerLabel)providerLabel.textContent=(result.provider||"AI")+" · "+(result.model||"");status.textContent="Connected · "+(result.provider||"AI provider")+" · "+(result.model||"")+(result.key_id?" · key "+result.key_id:"");speak(result.message);}catch(e){wait.textContent=e.message;status.textContent="Assistant unavailable";document.querySelector("#console-state").textContent="CONNECTION ERROR";}finally{document.querySelector(".assistant-hero")?.classList.remove("is-processing");document.querySelector(".jarvis-console")?.classList.remove("is-active");}}form.addEventListener("submit",e=>{e.preventDefault();const value=input.value.trim();input.value="";send(value);});function setupSpeech(){
+async function send(text){
+ if(!text.trim()||sendButton.disabled)return;
+ bubble(text,"user");
+ const wait=bubble("GiGo is thinking…","thinking");
+ status.textContent="Processing your request. Keep this page open until it finishes.";
+ document.querySelector(".assistant-hero")?.classList.add("is-processing");
+ document.querySelector(".jarvis-console")?.classList.add("is-active");
+ document.querySelector("#console-state").textContent="PROCESSING";
+ document.querySelector("#reactor-caption").textContent="ANALYSING REQUEST · ROUTING INTELLIGENCE";
+ sendButton.disabled=true;
+ input.disabled=true;
+ try{
+  const requestSignal=typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):undefined;
+  const result=await api.request("/api/v1/assistant/chat",{method:"POST",body:JSON.stringify({message:text,conversation_id:conversation}),signal:requestSignal});
+  conversation=result.conversation_id;
+  wait.remove();
+  bubble(result.message);
+  if(input.value.trim()===text)input.value="";
+  const trace=document.querySelector("#tool-activity");
+  const traceCount=document.querySelector("#tool-count");
+  const consoleState=document.querySelector("#console-state");
+  const reactorCaption=document.querySelector("#reactor-caption");
+  if(trace){
+   trace.innerHTML="";
+   const calls=Array.isArray(result.tool_activity)?result.tool_activity:[];
+   if(traceCount)traceCount.textContent=calls.length+" operation"+(calls.length===1?"":"s");
+   if(!calls.length)trace.textContent="No tools were needed for this response. GiGo answered directly.";
+   calls.forEach(call=>{
+    const row=document.createElement("div");
+    row.className="trace-item";
+    const dot=document.createElement("i");
+    dot.className="trace-dot "+(call.status==="failed"?"failed":"done");
+    const label=document.createElement("span");
+    label.textContent=String(call.name||"workspace_tool").replace(/_/g," ");
+    const resultLabel=document.createElement("small");
+    resultLabel.textContent=call.status==="failed"?"FAILED":"COMPLETE";
+    row.append(dot,label,resultLabel);
+    trace.appendChild(row);
+   });
+  }
+  if(consoleState)consoleState.textContent="OPERATIONS COMPLETE";
+  if(reactorCaption)reactorCaption.textContent="INTELLIGENCE CORE · RESPONSE READY";
+  const providerLabel=document.querySelector("#trace-provider");
+  if(providerLabel)providerLabel.textContent=(result.provider||"AI")+" · "+(result.model||"");
+  status.textContent="Connected · "+(result.provider||"AI provider")+" · "+(result.model||"")+(result.key_id?" · key "+result.key_id:"");
+  speak(result.message);
+ }catch(e){
+  const timedOut=e?.name==="TimeoutError"||String(e?.message||"").toLowerCase().includes("timed out");
+  const message=timedOut
+   ?"The request took too long. GiGo may still have completed it, but the reply did not reach this page. Check your saved conversation or workspace before sending it again."
+   :(e?.message||"The connection was interrupted. GiGo may still have completed the request; check your saved conversation or workspace before retrying.");
+  wait.className="chat-bubble assistant";
+  wait.textContent=message;
+  status.textContent=timedOut?"Response timed out · completion not confirmed":"Connection interrupted · completion not confirmed";
+  document.querySelector("#console-state").textContent="RESPONSE NOT CONFIRMED";
+  document.querySelector("#reactor-caption").textContent="CHECK SAVED WORK BEFORE RETRYING";
+  const trace=document.querySelector("#tool-activity");
+  if(trace)trace.textContent="The request outcome is unknown. Tool execution was not confirmed by this page.";
+ }finally{
+  sendButton.disabled=false;
+  input.disabled=false;
+  document.querySelector(".assistant-hero")?.classList.remove("is-processing");
+  document.querySelector(".jarvis-console")?.classList.remove("is-active");
+ }
+}
+form.addEventListener("submit",e=>{e.preventDefault();const value=input.value.trim();send(value);});function setupSpeech(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){
   voiceBtn.disabled=true;voiceBtn.textContent="Voice input unavailable";
