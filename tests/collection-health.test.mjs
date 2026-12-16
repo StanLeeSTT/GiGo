@@ -44,3 +44,11 @@ test("creator discovery health promotion is restricted to SearXNG and official Y
   assert.match(creatorMigration, /credential_ref":"YOUTUBE_DATA_API_KEY"/);
   assert.match(creatorMigration, /grant execute on function public\.gigo_set_collection_provider_health\(uuid, text\) to service_role/i);
 });
+
+
+test("SearXNG provider health is tied to the private ephemeral runner contract", () => {
+  assert.match(creatorMigration, /network_policy":"runner_loopback_http"/);
+  assert.match(creatorMigration, /access_mode='self_hosted'/);
+  assert.match(worker, /http:\/\/127\.0\.0\.1:8888/);
+  assert.doesNotMatch(worker, /SEARXNG_BASE_URL|SEARXNG_API_TOKEN/);
+});
