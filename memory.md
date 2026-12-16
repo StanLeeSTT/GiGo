@@ -1,3 +1,18 @@
+# GiGo SearXNG runtime verification and Actions YAML repair — 2026-12-16
+
+- Diagnosed why the first dedicated SearXNG workflow and the two collection workflows registered runs with zero jobs: the SearXNG settings heredoc body and closing delimiter were not indented inside the YAML `run: |` scalar. Corrected both body and delimiter indentation in all three workflow files.
+- PR #67: https://github.com/StanLeeSTT/GiGo/pull/67, branch `fix/searxng-actions-yaml-heredoc`. It is open and not merged.
+- Exact PR head at runtime verification: `68d3fae106013a342ce0cb24121aa2dc43f62580`.
+- Dedicated runtime workflow run `49843077423` completed successfully: SearXNG settings creation passed; Docker container started on runner loopback `127.0.0.1:8888`; live JSON search response parsed and contained a results array; cleanup completed successfully. This is the first verified live SearXNG runtime test.
+- Exact-head checks all passed: `GiGo checks` run `49843077401`, `TypeScript typecheck` run `49843077409`, and `searxng-runtime` check/run `49843077423`.
+- SearXNG image remains `searxng/searxng:latest`; pin a tested release/digest before calling the runtime reproducible/stable.
+- PR #66 merge caused the connected Cloudflare GitHub integration to run a production build automatically. Check run reported success, build ID `2f2ec729-d943-4d8b-b1f8-803cab7dab9d`, Worker version `0d5df024-bae9-475e-8304-42680e1904a4`. No separate deploy command was issued; no traffic percentage was independently verified in this checkpoint.
+- No collection batch was dispatched; no Apify/Decodo requests, YouTube quota calls, outreach, or paid actions were run. The provider-health workflow is still a separate manual action and can probe configured providers; do not run it without reviewing potential quota use.
+- Supabase migration 0058 remains applied as previously recorded; PR #67 adds no migration and changes no database state.
+- Next: review/merge PR #67 only with owner authorization; after merge, verify the SearXNG runtime workflow on main. Then continue the remaining scheduler/Telegram/background execution work and build GiGo's capability registry, tool selection, orchestration, approvals, audit and evaluation layers. Do not enable collection schedules or perform further production deployments/provider activation without explicit authorization.
+
+---
+
 # GiGo ephemeral SearXNG merge and migration checkpoint — 2026-12-16
 
 - PR #65 merged to `main` by squash: `4ee0c9bf0126909a368d922a196101515af483aa`.
