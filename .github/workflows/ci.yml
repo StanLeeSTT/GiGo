@@ -30,7 +30,8 @@ jobs:
             for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) console.log(JSON.stringify({name, severity:item.severity, direct:item.isDirect, range:item.range, fixAvailable:item.fixAvailable, via:(item.via??[]).map(v=>typeof v === "string" ? v : {name:v.name,title:v.title,range:v.range,url:v.url})}));
           '
       - name: Validate SearXNG runtime workflow YAML
-        run: ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/searxng-runtime-test.yml"); puts "SearXNG workflow YAML syntax: valid"'
+        run: |
+          ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/searxng-runtime-test.yml"); puts "SearXNG workflow YAML syntax: valid"'
       - run: npm run typecheck
       - run: npm run build
       - run: npm run db:bundle:check
