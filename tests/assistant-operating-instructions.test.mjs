@@ -58,3 +58,24 @@ test("planning and cross-module requests select their matching playbooks at runt
   assert.match(getOperatingPlaybook("Plan this goal and break down the tasks"), /PLANNING \/ TASK ORCHESTRATION/);
   assert.match(getOperatingPlaybook("Coordinate this end-to-end business workflow across modules"), /MODULE COORDINATION/);
 });
+
+
+test("research playbook includes the full niche portfolio and evidence-led scoring rules", () => {
+  const research = getOperatingPlaybook("Research market niches and identify business opportunities");
+  for (const niche of [
+    "AI automation and AI agents",
+    "Digital products and online education",
+    "Creator economy and partnerships",
+    "Affiliate and performance marketing",
+    "SaaS and micro-SaaS",
+    "E-commerce and social commerce",
+    "SME digitisation and local-business services",
+    "Fintech, payments and financial inclusion",
+    "Crypto, Web3 and blockchain infrastructure",
+    "Real estate, short-let and hospitality technology",
+    "Digital marketing, SEO and audience growth",
+    "Skills, careers and workforce learning"
+  ]) assert.ok(research.includes(niche), "missing research niche: " + niche);
+  assert.match(research, /mark missing dimensions unknown/i);
+  assert.match(research, /Research never authorises spending, investing, contacting people or publishing/i);
+});
