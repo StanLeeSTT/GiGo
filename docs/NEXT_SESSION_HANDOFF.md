@@ -1,3 +1,17 @@
+# GiGo creator-discovery production activation checkpoint — 2026-12-16
+
+- Owner confirmed Cloudflare Production deployment after PR #64 merge. Cloudflare dashboard screenshot shows active deployment version `30803456`, 100% traffic, 0% error rate; deployment history includes merged creator-discovery code commit `d9fe166a` (ready) and subsequent docs commits. Therefore merged Worker/UI code is deployed to Production.
+- Supabase migration `0057_creator_discovery_provider_health.sql` was applied successfully as migration `20261216145746_creator_discovery_provider_health`.
+- Verified function `public.gigo_set_collection_provider_health(uuid,text)`: SECURITY DEFINER with empty search_path; EXECUTE denied to anon/authenticated and granted only to service_role. Supabase security advisor returned existing project-wide warnings for other security-definer RPCs and RLS tables; none of the findings named the new health function.
+- Owner-approved provider quotas remain saved and verified: Decodo enabled, 100 monthly reserved requests, no per-run dollar cap supported by current schema; Apify enabled, 5 monthly reserved requests, $0.25 per-run maximum. Current monthly usage was not queried in this checkpoint; no provider health workflow or provider request has been run.
+- Latest main commit at verification: `e353396d9c0d132e420f33e30ad418cbb5369ee4`; latest GiGo checks run `49823338551` completed successfully.
+- The health-check workflow `.github/workflows/collection-provider-health.yml` is manual `workflow_dispatch` only. GitHub connector currently exposes no workflow-dispatch action. It reads these repository secrets: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `APIFY_API_TOKEN`, `DECODO_API_KEY`, `SEARXNG_BASE_URL`, `SEARXNG_API_TOKEN`, `YOUTUBE_DATA_API_KEY`. Existing values cannot be inspected through the current connector and must not be pasted into chat.
+- Next owner action: GitHub repo → Actions → “GiGo safe collection provider health check” → Run workflow → branch `main`. This will run credential/endpoint health checks and promote only providers that pass. It does not start collection runs, but it does call configured provider health endpoints; YouTube health uses one official API quota unit. Confirm secret names are present first. Do not run collection until health results are reviewed.
+- After the workflow passes, perform one controlled Decodo public HTTPS scrape and one fixed Apify Web Scraper actor run, each with the owner-approved quota guards; verify monthly reservation counters and provider billing dashboards. Keep SearXNG unconfigured until a private HTTPS base URL is supplied. No outreach or creator messaging.
+- Remaining known code-quality follow-up: worker log JSON strings in `scripts/collection-batch-worker.mjs` have an escaped-newline formatting defect; fix separately before relying on line-oriented log parsing.
+
+---
+
 # GiGo creator discovery merge and provider budget checkpoint — 2026-12-16
 
 - PR #64 (`feat(collection): add evidence-backed creator discovery providers`) was merged after exact-head CI passed. Final tested head: `0c8ae63b3e587df5fcbce1769cc3e715d60928d1`; squash merge: `f6315b2c4e1401033ed045bb03c0042abafecf11`. Main now points to that merge commit.
