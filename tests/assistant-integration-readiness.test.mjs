@@ -63,3 +63,11 @@ test("Settings displays integration readiness and module capability counts", () 
   assert.match(settingsClient, /Configuration is not live verification/i);
   assert.ok(settingsClient.indexOf("const api=window.GIGO_API") < settingsClient.indexOf('api.request("/api/v1/assistant/readiness")'));
 });
+
+
+test("Settings reads the already-unwrapped readiness payload from GIGO_API", () => {
+  assert.match(settingsClient, /const data=result\|\|\{\}/);
+  assert.match(settingsClient, /data\.capability_summary/);
+  assert.match(settingsClient, /data\.readiness/);
+  assert.doesNotMatch(settingsClient, /const data=result\.data/);
+});
