@@ -540,6 +540,9 @@ export async function runBatchFromEnvironment() {
   process.stdout.write(JSON.stringify(result)+"\\n"); return result;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const task = process.argv.includes("--health-check") ? runHealthCheck : runBatchFromEnvironment;
+  const targetedArg = process.argv.find(value => value.startsWith("--health-check-providers="));
+  const task = targetedArg
+    ? runTargetedProviderHealthCheck(targetedArg.slice("--health-check-providers=".length).split(","))
+    : process.argv.includes("--health-check") ? runHealthCheck() : runBatchFromEnvironment();
   task().catch(error=>{process.stderr.write("Collection batch failed: "+String(error?.message??"Unknown error").slice(0,300)+"\\n");process.exitCode=1;});
 }
