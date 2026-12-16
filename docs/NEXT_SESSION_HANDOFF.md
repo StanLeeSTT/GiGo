@@ -1623,3 +1623,15 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Added a regression assertion in tests/operations-schedule-ui.test.mjs to guard the Worker regex against reintroducing the double-escape.
 - Branch: fix/daily-weekly-schedule-time-regex, based on main 609a7baa0e2a2fa7e9c27747651d20dc00f7e550. No production deployment, merge, Supabase mutation, or routine creation was performed. The user must test after the approved production release.
 - Next: run and inspect both required CI workflows on the exact PR head; obtain explicit authorization before merge/deploy; after release, owner saves the daily briefing and confirms it appears enabled, then verify dispatch/execution separately from heartbeat.
+
+
+## Research niche intelligence checkpoint — 2026-12-16
+
+- Added a code-backed twelve-niche research portfolio in `src/research/niches.ts`: AI automation/agents; digital products/online education; creator economy/partnerships; affiliate/performance marketing; SaaS/micro-SaaS; e-commerce/social commerce; SME digitisation/local services; fintech/payments/financial inclusion; crypto/Web3/blockchain infrastructure; real estate/short-let/hospitality technology; digital marketing/SEO/audience growth; skills/careers/workforce learning.
+- Added evidence-led opportunity weights: demonstrated demand 20, evidence quality/corroboration 20, customer pain 15, low-cost feasibility 15, monetisation/unit economics 15, distribution 10, risk/compliance readiness 5. Missing dimensions must remain unknown; scores never override blockers.
+- Wired the niche guidance into the assistant's research playbook and added regression coverage in `tests/assistant-operating-instructions.test.mjs`.
+- Added `docs/RESEARCH_NICHE_PORTFOLIO.md` and expanded the autonomous operating manual.
+- Branch: `feat/research-niche-intelligence`. Changes are not merged or deployed. Exact-head CI passed after correcting the Node ESM import to include the `.ts` extension. Verified: typecheck, Worker build, migration-bundle parity, full test suite and collection-engine test workflow all completed successfully.
+- SearXNG remains unverified: the merged runtime workflow runs completed with failure and zero jobs, so no Docker startup or JSON search request has executed. Do not report runtime healthy.
+- No migration, provider request, collection job, external contact, paid action or production deployment was performed.
+- Next: obtain owner authorization before merging PR #68. Continue the assistant capability-registry audit and resolve the separate SearXNG zero-job workflow failure; do not report SearXNG runtime healthy until a real container/search test passes.

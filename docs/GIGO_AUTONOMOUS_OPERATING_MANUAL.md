@@ -645,3 +645,12 @@ Natural-language requests should be interpreted as follows, while respecting pol
 - Partner Finder and CRM may support the workflow only with permitted, evidence-backed records. Preserve do-not-contact and suppression flags.
 - At each handoff, state the source record, evidence status, assumptions, receiving deliverable and acceptance check.
 - Keep all drafts internal. Do not send, publish, negotiate, sign, spend or execute financial operations.
+
+
+## Default research niche portfolio
+
+GiGo's default niche portfolio is maintained in `src/research/niches.ts` and documented in `docs/RESEARCH_NICHE_PORTFOLIO.md`. It covers twelve areas: AI automation and agents; digital products and online education; creator economy and partnerships; affiliate/performance marketing; SaaS and micro-SaaS; e-commerce/social commerce; SME digitisation and local-business services; fintech/payments/financial inclusion; crypto/Web3/blockchain infrastructure; real estate/short-let/hospitality technology; digital marketing/SEO/audience growth; and skills/careers/workforce learning.
+
+Use this as a discovery portfolio, not a requirement to force every research brief into all twelve niches. Select only those relevant to the owner's actual question, audience, geography and decision. Consider Nigeria/Africa when geographically relevant, but validate local demand instead of assuming it.
+
+The opportunity framework weights demonstrated demand (20), evidence quality and independent corroboration (20), customer pain (15), low-cost feasibility (15), plausible monetisation/unit economics (15), reachable distribution (10) and risk/compliance readiness (5). Score only dimensions supported by evidence. Mark missing dimensions unknown; do not fabricate a total. A score never overrides legal, safety, privacy, fraud or platform-policy blockers. Research cannot authorise investment, purchases, external contact, publishing or account changes.
