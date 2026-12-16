@@ -29,3 +29,28 @@ test("collection UI presents provider health and dispatch outcomes honestly", ()
   assert.ok(client.includes("run remains queued"));
   assert.ok(client.includes("esc(JSON.stringify(record,null,2))"));
 });
+
+const partnersPage = readFileSync(new URL("../public/partners.html", import.meta.url), "utf8");
+const partnersClient = readFileSync(new URL("../public/partners.js", import.meta.url), "utf8");
+const settingsPage = readFileSync(new URL("../public/settings.html", import.meta.url), "utf8");
+const settingsClient = readFileSync(new URL("../public/settings.js", import.meta.url), "utf8");
+
+test("Partner Studio exposes verified YouTube discovery review and owner-triggered import", () => {
+  assert.ok(partnersPage.includes('id="creator-discovery-review"'));
+  assert.ok(partnersPage.includes('id="discovered-creators"'));
+  assert.ok(partnersClient.includes("/api/v1/collection/items"));
+  assert.ok(partnersClient.includes("/partner-candidate"));
+  assert.ok(partnersClient.includes('item.source_platform==="youtube"'));
+  assert.ok(partnersClient.includes('item.access_method==="youtube_data_api_v3"'));
+  assert.ok(partnersClient.includes("Import to Partner Studio"));
+  assert.ok(partnersClient.includes("does not contact the creator") || partnersPage.includes("does not contact the creator"));
+});
+
+test("Settings exposes owner-controlled Decodo and Apify quota limits", () => {
+  for (const id of ["decodo-monthly-limit","decodo-enabled","apify-monthly-limit","apify-run-cap","apify-enabled"]) {
+    assert.ok(settingsPage.includes('id="'+id+'"'), "missing quota control "+id);
+  }
+  assert.ok(settingsClient.includes("/api/v1/collection/quotas"));
+  assert.ok(settingsClient.includes("max_cost_per_run_usd"));
+  assert.ok(settingsClient.includes("monthly_request_limit"));
+});
