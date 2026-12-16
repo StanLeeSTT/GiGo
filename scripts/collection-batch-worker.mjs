@@ -349,8 +349,11 @@ export async function runTargetedProviderHealthCheck(providerKeys = ["apify", "d
     results.push({ provider_key: providerKey, status: "healthy", credential_verified: true,
       ...(providerKey === "decodo" ? { health_probe_requests: 1, quota_reserved: 1 } : { actor_runs_started: 0 }) });
   }
-  process.stdout.write(JSON.stringify({ health_check: "passed", scope: ["apify", "decodo"], providers: results, collection_jobs_claimed: 0 }) + "\\n");
-  return { health_check: "passed", scope: ["apify", "decodo"], providers: results, collection_jobs_claimed: 0 };
+  const complete = results.length === 2 && results.every(result => result.status === "healthy");
+  const outcome = { health_check: complete ? "passed" : "incomplete", scope: ["apify", "decodo"], providers: results, collection_jobs_claimed: 0 };
+  process.stdout.write(JSON.stringify(outcome) + "\\n");
+  if (!complete) process.exitCode = 1;
+  return outcome;
 }
 
 export async function runHealthCheck() {
