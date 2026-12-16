@@ -18,7 +18,7 @@ export type SupportedCollectionProviderKey = typeof SAFE_HTTP_PROVIDER_KEY | Ext
 const externalProviderDefinitions = {
   apify: { displayName: "Apify Web Scraper", credentialRef: "APIFY_API_TOKEN", providerType: "web_crawl", capabilities: ["web_fetch"], networkPolicy: "public_https_only", authentication: "bearer_secret", checkVersion: "apify-web-scraper-v1" },
   decodo: { displayName: "Decodo Web Data API", credentialRef: "DECODO_API_KEY", providerType: "web_crawl", capabilities: ["web_fetch"], networkPolicy: "public_https_only", authentication: "bearer_secret", checkVersion: "decodo-web-data-api-v1" },
-  searxng: { displayName: "Private SearXNG Search", credentialRef: "SEARXNG_BASE_URL", providerType: "search", capabilities: ["web_search"], networkPolicy: "configured_private_https_endpoint", authentication: "optional_bearer_secret", checkVersion: "searxng-json-v1" },
+  searxng: { displayName: "GiGo Private SearXNG Search", credentialRef: "", providerType: "search", capabilities: ["web_search"], networkPolicy: "runner_loopback_http", authentication: "none", checkVersion: "searxng-json-v1" },
   youtube_data_api: { displayName: "YouTube Data API v3", credentialRef: "YOUTUBE_DATA_API_KEY", providerType: "social_api", capabilities: ["social_discovery", "social_metrics", "video_metadata", "lead_discovery"], networkPolicy: "google_official_api", authentication: "api_key", checkVersion: "youtube-data-api-v1" }
 } as const;
 
@@ -27,13 +27,14 @@ export function buildExternalCollectionProviderRegistration(userId: string, prov
   const definition = externalProviderDefinitions[providerKey];
   return {
     user_id: userId, provider_key: providerKey, display_name: definition.displayName,
-    provider_type: definition.providerType, status: "configured", access_mode: "external_service",
+    provider_type: definition.providerType, status: "configured", access_mode: providerKey === "searxng" ? "self_hosted" : "external_service",
     capabilities: definition.capabilities,
     configuration: {
       execution_mode: "batch_runner", runner: "github_actions", adapter_key: providerKey, adapter_version: 1,
-      network_policy: definition.networkPolicy, authentication: definition.authentication, credential_ref: definition.credentialRef
+      network_policy: definition.networkPolicy, authentication: definition.authentication,
+      ...(providerKey === "searxng" ? {} : { credential_ref: definition.credentialRef })
     },
-    quota_state: { state: providerKey === "youtube_data_api" ? "google_daily_quota_required" : providerKey === "searxng" ? "self_hosted_capacity_required" : "owner_quota_required", max_concurrent_runs: 1 }
+    quota_state: { state: providerKey === "youtube_data_api" ? "google_daily_quota_required" : providerKey === "searxng" ? "ephemeral_github_runner" : "owner_quota_required", max_concurrent_runs: 1 }
   } as const;
 }
 export function isCollectionProviderRegistrationRequest(input: Record<string, unknown> | null): input is { provider_key: SupportedCollectionProviderKey } {

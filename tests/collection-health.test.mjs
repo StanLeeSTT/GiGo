@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 const migration = await readFile(new URL("../supabase/migrations/0015_collection_provider_health.sql", import.meta.url), "utf8");
 const externalMigration = await readFile(new URL("../supabase/migrations/0050_external_collection_provider_health.sql", import.meta.url), "utf8");
 const creatorMigration = await readFile(new URL("../supabase/migrations/0057_creator_discovery_provider_health.sql", import.meta.url), "utf8");
+const searxngMigration = await readFile(new URL("../supabase/migrations/0058_ephemeral_searxng_provider_health.sql", import.meta.url), "utf8");
 const store = await readFile(new URL("../src/collection/store.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../scripts/collection-batch-worker.mjs", import.meta.url), "utf8");
 test("health RPCs are service-role only and require fixed check version", () => {
@@ -43,4 +44,13 @@ test("creator discovery health promotion is restricted to SearXNG and official Y
   assert.match(creatorMigration, /credential_ref":"SEARXNG_BASE_URL"/);
   assert.match(creatorMigration, /credential_ref":"YOUTUBE_DATA_API_KEY"/);
   assert.match(creatorMigration, /grant execute on function public\.gigo_set_collection_provider_health\(uuid, text\) to service_role/i);
+});
+
+
+test("SearXNG provider health is tied to the private ephemeral runner contract", () => {
+  assert.match(searxngMigration, /network_policy":"runner_loopback_http"/);
+  assert.match(searxngMigration, /access_mode='self_hosted'/);
+  assert.match(worker, /http:\/\/127\.0\.0\.1:8888/);
+  assert.equal(worker.includes("SEARXNG_BASE_URL"), false);
+  assert.equal(worker.includes("SEARXNG_API_TOKEN"), false);
 });

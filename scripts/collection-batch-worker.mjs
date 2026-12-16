@@ -244,7 +244,7 @@ const PROVIDER_HEALTH_CONFIG = {
     configuration: { adapter_key: "apify", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "bearer_secret", credential_ref: "APIFY_API_TOKEN" }
   },
   decodo: { checkVersion: "decodo-web-data-api-v1", credentialEnv: "DECODO_API_KEY", capabilities: ["web_fetch"], configuration: { adapter_key: "decodo", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "public_https_only", authentication: "bearer_secret", credential_ref: "DECODO_API_KEY" } },
-  searxng: { checkVersion: "searxng-json-v1", credentialEnv: "SEARXNG_BASE_URL", capabilities: ["web_search"], configuration: { adapter_key: "searxng", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "configured_private_https_endpoint", authentication: "optional_bearer_secret", credential_ref: "SEARXNG_BASE_URL" } },
+  searxng: { checkVersion: "searxng-json-v1", capabilities: ["web_search"], configuration: { adapter_key: "searxng", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "runner_loopback_http", authentication: "none" } },
   youtube_data_api: { checkVersion: "youtube-data-api-v1", credentialEnv: "YOUTUBE_DATA_API_KEY", capabilities: ["social_discovery", "social_metrics", "video_metadata", "lead_discovery"], configuration: { adapter_key: "youtube_data_api", adapter_version: 1, execution_mode: "batch_runner", runner: "github_actions", network_policy: "google_official_api", authentication: "api_key", credential_ref: "YOUTUBE_DATA_API_KEY" } }
 };
 
@@ -336,7 +336,7 @@ export async function runHealthCheck() {
   } else {
     results.push({ provider_key: "gigo_safe_http_batch", status: "not_registered" });
   }
-  for (const providerKey of ["apify", "decodo", "searxng", "youtube_data_api"]) {
+  for (const providerKey of ["apify", "decodo", "youtube_data_api"]) {
     const definition = PROVIDER_HEALTH_CONFIG[providerKey];
     const credential = process.env[definition.credentialEnv];
     if (!credential) {
@@ -350,12 +350,7 @@ export async function runHealthCheck() {
     }
     if (providerKey === "apify") await verifyApifyCredential(credential);
     else if (providerKey === "decodo") await verifyDecodoCredential(credential);
-    else if (providerKey === "searxng") {
-      const endpoint = new URL("/search?q=GiGo+health+check&format=json", credential);
-      const response = await fetch(endpoint, { headers: { accept: "application/json", ...(process.env.SEARXNG_API_TOKEN ? { authorization: "Bearer " + process.env.SEARXNG_API_TOKEN } : {}) }, signal: AbortSignal.timeout(10000), redirect: "error" });
-      if (!response.ok) throw new Error("SearXNG health check failed with HTTP " + response.status + ".");
-      const payload = await response.json(); if (!payload || !Array.isArray(payload.results)) throw new Error("SearXNG health check returned invalid JSON.");
-    } else {
+    else {
       const endpoint = new URL("https://www.googleapis.com/youtube/v3/channels");
       endpoint.searchParams.set("part", "id"); endpoint.searchParams.set("id", "UC_x5XG1OV2P6uZZ5FSM9Ttw"); endpoint.searchParams.set("key", credential);
       const response = await fetch(endpoint, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10000), redirect: "error" });
@@ -367,6 +362,20 @@ export async function runHealthCheck() {
     }
     results.push({ provider_key: providerKey, status: "healthy", credential_verified: true,
       ...(providerKey === "decodo" ? { health_probe_requests: 1 } : {}) });
+  }
+  const searxngProvider = await findSingleProvider(supabaseUrl, serviceKey, "searxng");
+  if (searxngProvider) {
+    const endpoint = new URL("/search?q=GiGo+health+check&format=json", "http://127.0.0.1:8888");
+    const response = await fetch(endpoint, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15000), redirect: "error" });
+    if (!response.ok) throw new Error("Local SearXNG health check failed with HTTP " + response.status + ".");
+    const payload = await response.json();
+    if (!payload || !Array.isArray(payload.results)) throw new Error("Local SearXNG health check returned invalid JSON.");
+    if (!await store.promoteProviderHealth(searxngProvider.id, PROVIDER_HEALTH_CONFIG.searxng.checkVersion)) {
+      throw new Error("SearXNG provider health promotion was rejected by database policy.");
+    }
+    results.push({ provider_key: "searxng", status: "healthy", runtime: "ephemeral_github_actions_container" });
+  } else {
+    results.push({ provider_key: "searxng", status: "not_registered" });
   }
   if (!results.some(result => result.status === "healthy")) {
     throw new Error("No registered collection provider passed health verification. Register a provider and configure its matching GitHub Actions secret first.");
@@ -474,8 +483,7 @@ function registerAvailableAdapters() {
   if (decodoKey) registerCollectionAdapter(createRobotsPreflightAdapter(createDecodoAdapter(decodoKey)));
   const apifyToken = process.env.APIFY_API_TOKEN;
   if (apifyToken) registerCollectionAdapter(createRobotsPreflightAdapter(createApifyAdapter({ apiToken: apifyToken })));
-  const searxngUrl = process.env.SEARXNG_BASE_URL;
-  if (searxngUrl) registerCollectionAdapter(createSearxngAdapter(searxngUrl, process.env.SEARXNG_API_TOKEN));
+  registerCollectionAdapter(createSearxngAdapter("http://127.0.0.1:8888"));
   const youtubeKey = process.env.YOUTUBE_DATA_API_KEY;
   if (youtubeKey) registerCollectionAdapter(createYouTubeAdapter(youtubeKey));
 }

@@ -5,8 +5,10 @@ const MAX_RESULTS = 25;
 
 function parseBase(value: string): URL {
   const url = new URL(value);
-  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
-    throw new Error("SearXNG must use a credential-free HTTPS base URL.");
+  const loopback = url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "[::1]";
+  if (!loopback || url.protocol !== "http:" || url.username || url.password || url.search || url.hash
+      || url.port !== "8888" || url.pathname !== "/") {
+    throw new Error("GiGo SearXNG must use HTTP on the local runner loopback address only.");
   }
   return url;
 }
@@ -40,11 +42,11 @@ async function digest(value: string): Promise<string> {
   return Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, "0")).join("");
 }
 
-export function createSearxngAdapter(baseUrl: string, apiToken?: string, fetcher: typeof fetch = fetch): CollectionAdapter {
+export function createSearxngAdapter(baseUrl = "http://127.0.0.1:8888", fetcher: typeof fetch = fetch): CollectionAdapter {
   const base = parseBase(baseUrl);
   return {
     key: "searxng",
-    executionModes: ["batch_runner", "external_api", "self_hosted"],
+    executionModes: ["batch_runner"],
     supports: (capabilities) => capabilities.every((capability) => capability === "web_search"),
     async execute(_actor, input, context: CollectionExecutionContext) {
       const queries = input.queries as string[];
@@ -62,7 +64,7 @@ export function createSearxngAdapter(baseUrl: string, apiToken?: string, fetcher
         endpoint.searchParams.set("safesearch", "1");
         endpoint.searchParams.set("language", "all");
         const response = await fetcher(endpoint, {
-          headers: { accept: "application/json", ...(apiToken ? { authorization: "Bearer " + apiToken } : {}) },
+          headers: { accept: "application/json" },
           signal: context.signal,
           redirect: "error"
         });
