@@ -18,7 +18,7 @@ export type SupportedCollectionProviderKey = typeof SAFE_HTTP_PROVIDER_KEY | Ext
 const externalProviderDefinitions = {
   apify: { displayName: "Apify Web Scraper", credentialRef: "APIFY_API_TOKEN", providerType: "web_crawl", capabilities: ["web_fetch"], networkPolicy: "public_https_only", authentication: "bearer_secret", checkVersion: "apify-web-scraper-v1" },
   decodo: { displayName: "Decodo Web Data API", credentialRef: "DECODO_API_KEY", providerType: "web_crawl", capabilities: ["web_fetch"], networkPolicy: "public_https_only", authentication: "bearer_secret", checkVersion: "decodo-web-data-api-v1" },
-  searxng: { displayName: "GiGo Private SearXNG Search", providerType: "search", capabilities: ["web_search"], networkPolicy: "runner_loopback_http", authentication: "none", checkVersion: "searxng-json-v1" },
+  searxng: { displayName: "GiGo Private SearXNG Search", credentialRef: "", providerType: "search", capabilities: ["web_search"], networkPolicy: "runner_loopback_http", authentication: "none", checkVersion: "searxng-json-v1" },
   youtube_data_api: { displayName: "YouTube Data API v3", credentialRef: "YOUTUBE_DATA_API_KEY", providerType: "social_api", capabilities: ["social_discovery", "social_metrics", "video_metadata", "lead_discovery"], networkPolicy: "google_official_api", authentication: "api_key", checkVersion: "youtube-data-api-v1" }
 } as const;
 
