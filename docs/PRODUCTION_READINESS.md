@@ -268,8 +268,7 @@ YouTube Data API remains catalogue-only. Before enabling it, implement and test 
 - PR #70 remains open and unmerged pending owner review. No production deployment, database mutation, migration or collection action was performed by this documentation/CI follow-up.
 
 
-## PR #70 final branch checkpoint
-- Current PR #70 branch head after documentation-only follow-up: `8d4c68e4f5b54569516b3bcd040b39f67d395cd5`.
-- The workflow/source changes were last present at `19c7291ba9df58666beaf63832f8096afc36edeb`; exact-head GitHub Actions run #1998 and #1601 both passed on that code/workflow content.
-- Commits after `19c7291` changed only audit, memory, handoff and production-readiness documentation; no workflow or application source changed after the passing CI runs.
-- PR #70 remains open and unmerged. No production deployment is associated with this PR.
+## PR #70 verification checkpoint
+- Workflow/source verification commit: `19c7291ba9df58666beaf63832f8096afc36edeb`; GitHub Actions run #1998 and #1601 both passed on this code/workflow content.
+- Later commits changed only audit, memory, handoff and production-readiness documentation. No workflow or application source changed after the passing CI runs.
+- PR #70 remains open and unmerged pending owner review. The current branch head is shown on the PR; no production deployment is associated with it.
