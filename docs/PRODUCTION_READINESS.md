@@ -203,3 +203,51 @@ The current worker executes one bounded job per batch. The database lease/claim 
 Apify and Decodo adapters now run a robots.txt preflight with GiGo's pinned public-HTTPS client before submitting page URLs to the third-party provider. Disallowed URLs are skipped and recorded. Since the third-party crawler's exact user-agent may differ from GiGo's, external-provider preflight requires an explicit `User-agent: *` group; absent wildcard groups, unsupported wildcard/end-anchor syntax, or robots retrieval failures fail closed. Provider JSON responses are limited to 2 MiB, Apify result provenance is constrained to submitted origins, Decodo provider/canonical URLs are validated, and external requests receive the worker cancellation signal. These safeguards are covered by the collection test suite. They do not replace the provider/site terms review or prove that any provider is live/healthy.
 
 YouTube Data API remains catalogue-only. Before enabling it, implement and test its data refresh/deletion retention policy (non-authorized API data generally must be refreshed or deleted within 30 days), clear API-data disclosures/privacy policy, and a user deletion workflow. Do not use unofficial scraping as a workaround. See Google's current quota and developer policy docs: https://developers.google.com/youtube/data/determine_quota_cost and https://developers.google.com/youtube/terms/developer-policies.
+
+
+
+
+# GiGo production and capability audit — 2026-12-16
+
+## Verified release state
+- PR #69 (`fix(actions): repair SearXNG workflow YAML parsing`) was merged by owner authorization. Merge commit: `24961514859d462d3954a4661772519ee03f681f`.
+- Main-branch SearXNG runtime run #30 (`49862162929`) completed successfully. GitHub created job `searxng-runtime`; settings creation, Docker image pull, temporary container startup, loopback HTTP readiness, live `/search?q=GiGo+health+check&format=json` JSON/results-array validation, and `if: always()` container/settings cleanup all completed successfully.
+- The Cloudflare Workers build check for the merge commit completed successfully (version `51ded94d-9aaa-4931-803e-0a4f077e7e9c`). This was the GitHub/Cloudflare integration's main-branch build/deployment action; no manual production deploy was run in this task.
+- The separate main `GiGo checks` run `49862159382` ended as failure with zero jobs. The GitHub Jobs API returned an empty array and no job logs exist. The connected API did not expose a more specific rejection reason. Do not guess the cause. The PR-head `TypeScript typecheck` run `49860246105` passed typecheck, browser JavaScript syntax checks and `npm test`; the SearXNG runtime run passed separately on the same PR head.
+- To make YAML validation run in a known-working PR workflow, this audit branch adds a Ruby Psych parse of every workflow file to `typecheck.yml`, and adds `workflow_dispatch` to `ci.yml` for owner-led diagnosis. These additions do not run collection or provider workflows.
+
+## Repository scope reviewed
+- Main tree: 283 paths; 43 TypeScript source files; 80 test files; 60 SQL migration files; five GitHub Actions workflow files.
+- Reviewed architecture/product/production readiness docs, assistant tool registry/runtime/provider routing/autonomy gates/context retrieval, integration readiness, scheduler health, collection/SearXNG adapters and runner, research extraction, Telegram and Whop integration code, workflow definitions, and current Supabase state.
+- Assistant capability registry: 54 entries total, 51 marked available and three planned (`outreach.send`, `launch.publish`, `commerce.manage_payments`). Registry availability means implemented in code, not necessarily enabled by owner policy or live-tested.
+
+## Live Supabase state (read-only audit)
+- Project is `ACTIVE_HEALTHY`, PostgreSQL 17. Twelve product/business record groups show existing owner data: 1 profile, 1 project, 1 task, 28 assistant conversations, 156 messages, 3 memory items, 2 research briefs, 2 products, 4 partner candidates, 2 leads, 1 offer, 5 completed jobs and 1 enabled schedule. Marketing assets, outreach campaigns, creative briefs, customer support cases and Whop payment events are currently zero.
+- All 58 public tables returned by catalog inspection have RLS enabled. Six service/integration tables intentionally have no client policies: `scheduler_heartbeat`, the four Telegram service tables and `whop_payment_events`. They are designed for service-role-only access; do not add broad client policies.
+- The live `supabase_migrations.schema_migrations` ledger currently contains six timestamped entries, while the repository contains 60 migration SQL files. The historical `GIGO_ONE_FILE_SETUP.sql` explicitly says SQL Editor execution does not register those migration versions and warns not to replay the bundle. The tables and RLS are present, but migration-history reconciliation is still required before any future migration or `db push`; do not apply or repair migration history blindly.
+- The scheduler heartbeat table exists and its latest inspected row reported a successful tick at `2026-12-16 17:42:34 UTC`, with no job failures. The enabled `Daily Command Briefing` schedule is set for 07:00 `Africa/Lagos`; five existing jobs are completed and none are processing. This is evidence of a successful recent tick, not proof that Telegram delivery or every scheduled job category is end-to-end healthy.
+- One Telegram connection exists with notifications enabled. The actual bot webhook/pairing/message round-trip still needs a dedicated live verification.
+- Collection provider records exist for Apify, Decodo and GiGo Safe HTTP Batch. Apify/Decodo are marked `owner_quota_required`; the safe HTTP batch quota state is unknown; all three have no recorded health-check timestamp. No provider health probe or collection batch was run in this audit.
+- No Whop payment event or Whop action execution was recorded. The earlier Whop account-mismatch issue remains unverified; do not treat Whop as production-ready.
+- Security advisor findings include nine authenticated-callable SECURITY DEFINER functions, leaked-password protection disabled, 40 unindexed foreign keys and 35 unused indexes. The nine functions are an owner-authenticated RPC surface, not anon access; review function-by-function and do not blanket-revoke. All public tables have RLS. The six policy-free tables are service-only by design. Unused-index warnings alone are not grounds for dropping indexes.
+
+## Assistant access: exact blocker and safe configuration
+- Global autonomy pause is currently off. `observe` and `analyse` policies are enabled. `draft` and `internal_execute` are disabled. `external_execute` remains disabled and requires approval; financial actions are hard-denied by code.
+- The live autonomy audit log records `projects_create` and `tasks_create` as denied under action class `draft`, with reason "The durable owner policy has disabled this action scope." This is the exact cause of the user's failed project/task creation operations.
+- The owner Settings UI exposes the `Create drafts` and `Execute internal workspace actions` checkboxes and calls the authenticated owner RPC. The owner should enable those two scopes to grant normal internal workspace creation/update access. Keep external execution disabled. Never enable financial execution. This branch does not impersonate the owner or directly mutate autonomy policy rows.
+- Screenshot-confirmed AI connection: OpenRouter `openrouter/free`, key ID `openrouter-1`. Secret values were not inspected. A configured provider is not proof of successful tool-calling compatibility; harmless end-to-end tool tests are still needed after enabling the two internal scopes.
+
+## Remaining work and release gates
+1. Owner: in GiGo Settings → Autonomy & safety controls, enable `Create drafts` and `Execute internal workspace actions`. Then test one harmless project creation and one task creation; verify both audit events are completed. Keep external execution disabled.
+2. Diagnose the main `GiGo checks` zero-job failure. This branch moves YAML parsing into the known-working PR typecheck workflow; its result should establish whether workflow YAML syntax is valid. The main run's exact failure reason remains unavailable through the GitHub run/jobs API.
+3. Reconcile the six-row live migration ledger against the 60 canonical migration files and actual schema before any further migration. No migrations were applied during this audit.
+4. Verify scheduler/briefing end-to-end: inspect the 07:00 Lagos daily briefing job result and Telegram delivery receipt; separately verify Telegram webhook status, pairing and a real owner-only round-trip.
+5. Complete a harmless assistant tool-call matrix across each configured free provider, checking read, draft, internal update, memory retrieval and tool-result round-trip. Do not rotate keys to evade limits or use paid providers.
+6. Finish evidence-led research runtime integration: SearXNG adapter code is present and the runner script registers it, but no persisted SearXNG collection provider row/health result or actual collection run was observed. Do not run a batch until owner quotas, provider registration and workflow gate are reviewed.
+7. Add PDF/binary research document text extraction; current passage extraction methods are manual, HTML text and CSV text.
+8. Revisit Whop webhook/account binding; require a verified signed delivery and correct account association before enabling mutations.
+9. Keep Resend sender unregistered, external outreach/publishing disabled, and payments/financial execution hard-denied until complete authorization, approval, provider, idempotency, webhook and audit gates exist.
+
+## Safety boundaries observed
+- No collection batch, provider health probe, paid quota, secret read/change, migration, outbound message, publishing, payment, Whop mutation or manual production deployment was performed.
+- The SearXNG runtime test used a private runner-local container only and removed it in the cleanup step.
