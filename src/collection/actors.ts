@@ -45,13 +45,13 @@ export const collectionActors: readonly CollectionActorDefinition[] = [
     description: "Searches a configured private SearXNG instance for public creator/channel pages. Search snippets are leads only; audience metrics and contact details remain unknown until separately verified.",
     category: "social_discovery", requiredCapabilities: ["web_search"],
     policyTags: ["public_search_only", "evidence_required", "no_metric_inference", "no_contact", "no_authentication"],
-    inputSchema: { type: "object", properties: { queries: { type: "array", minItems: 1, maxItems: 5, items: { type: "string", minLength: 3, maxLength: 240 } }, max_results: { type: "integer", minimum: 1, maximum: 25, default: 10 } }, required: ["queries"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { queries: { type: "array", minItems: 1, maxItems: 5, items: { type: "string", minLength: 3, maxLength: 240 } }, max_results: { type: "integer", minimum: 1, maximum: 10, default: 10 } }, required: ["queries"], additionalProperties: false },
     outputSchema: { type: "object", properties: { url: { type: "string" }, title: { type: "string" }, snippet: { type: ["string", "null"] }, query: { type: "string" }, metrics_verified: { const: false } }, required: ["url", "title", "query", "metrics_verified"] },
     maxItems: 125, maxDurationMs: 120000,
     validateInput(value: unknown): value is CreatorSearchInput {
       return isRecord(value) && Object.keys(value).every((key) => ["queries", "max_results"].includes(key))
         && validQueries(value.queries)
-        && (value.max_results === undefined || (Number.isInteger(value.max_results) && Number(value.max_results) >= 1 && Number(value.max_results) <= 25));
+        && (value.max_results === undefined || (Number.isInteger(value.max_results) && Number(value.max_results) >= 1 && Number(value.max_results) <= 10));
     }
   },
   {
@@ -61,7 +61,7 @@ export const collectionActors: readonly CollectionActorDefinition[] = [
     policyTags: ["official_api_only", "quota_reserved", "public_data_only", "no_metric_inference", "no_contact"],
     inputSchema: { type: "object", properties: { query: { type: "string", minLength: 3, maxLength: 200 }, max_results: { type: "integer", minimum: 1, maximum: 25, default: 10 }, region_code: { type: "string", pattern: "^[A-Z]{2}$" } }, required: ["query"], additionalProperties: false },
     outputSchema: { type: "object", properties: { channel_id: { type: "string" }, channel_title: { type: "string" }, subscriber_count: { type: ["string", "null"] }, video_count: { type: ["string", "null"] }, total_view_count: { type: ["string", "null"] }, evidence: { type: "object" } }, required: ["channel_id", "channel_title", "evidence"] },
-    maxItems: 25, maxDurationMs: 90000,
+    maxItems: 10, maxDurationMs: 180000,
     validateInput(value: unknown): value is YouTubeDiscoveryInput {
       return isRecord(value) && Object.keys(value).every((key) => ["query", "max_results", "region_code"].includes(key))
         && typeof value.query === "string" && value.query.trim().length >= 3 && value.query.length <= 200
