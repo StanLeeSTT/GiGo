@@ -65,7 +65,7 @@ export const collectionActors: readonly CollectionActorDefinition[] = [
     validateInput(value: unknown): value is YouTubeDiscoveryInput {
       return isRecord(value) && Object.keys(value).every((key) => ["query", "max_results", "region_code"].includes(key))
         && typeof value.query === "string" && value.query.trim().length >= 3 && value.query.length <= 200
-        && (value.max_results === undefined || (Number.isInteger(value.max_results) && Number(value.max_results) >= 1 && Number(value.max_results) <= 25))
+        && (value.max_results === undefined || (Number.isInteger(value.max_results) && Number(value.max_results) >= 1 && Number(value.max_results) <= 10))
         && (value.region_code === undefined || (typeof value.region_code === "string" && /^[A-Z]{2}$/.test(value.region_code)));
     }
   }
