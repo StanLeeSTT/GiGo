@@ -1,5 +1,3 @@
-import type { JsonValue } from "./types";
-
 const WEIGHTS = {
   audience_fit: 20,
   authenticity_engagement: 20,
@@ -54,7 +52,7 @@ export function assessCreatorCandidate(input: CreatorAssessmentInput) {
   // Reach is the only dimension inferred from channel/video statistics, and only
   // when at least three distinct recent uploads have public view counts.
   if (views.length >= 3) {
-    const min = Math.min(...views), max = Math.max(...views);
+    const max = Math.max(...views);
     const spread = medianViews && medianViews > 0 ? max / medianViews : max === 0 ? 1 : Infinity;
     components.reach_consistency = spread <= 4 ? WEIGHTS.reach_consistency : 0;
   }
