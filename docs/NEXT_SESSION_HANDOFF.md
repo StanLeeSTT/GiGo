@@ -1,3 +1,22 @@
+# GiGo creator discovery merge and provider budget checkpoint — 2026-12-16
+
+- PR #64 (`feat(collection): add evidence-backed creator discovery providers`) was merged after exact-head CI passed. Final tested head: `0c8ae63b3e587df5fcbce1769cc3e715d60928d1`; squash merge: `f6315b2c4e1401033ed045bb03c0042abafecf11`. Main now points to that merge commit.
+- Added bounded official YouTube Data API creator discovery: one `search.list` call (100 units), channel detail lookup, up to five recent uploads per channel, and video statistics. Public search results from SearXNG remain leads, not verified candidates. Candidate assessment keeps unknown fields unknown, requires at least three recent public view samples to score reach consistency, and carries provenance.
+- Added owner-authenticated Partner Studio import from a verified YouTube collection item. It checks the signed-in owner's RLS visibility, rejects unverified search leads, checks existing profile URL, saves as a new candidate requiring manual review, and does not contact creators.
+- YouTube API key restriction was owner-confirmed saved: YouTube Data API v3 only; application restrictions None. No YouTube API request or quota consumption has been performed.
+- Owner approved conservative initial provider budgets. Saved directly in the existing `collection_provider_quota_policies` table for the owner:
+  - Decodo: enabled, 100 reserved requests per month, no configured per-run dollar cap (current schema supports request cap only).
+  - Apify: enabled, 5 reserved requests/runs per month, maximum $0.25 per actor run.
+  - Save was verified by SQL readback. Current monthly usage rows were empty before the change; no requests have been reserved or spent by this checkpoint.
+- Existing provider adapters reserve quota before each external request. Apify passes `maxTotalChargeUsd=0.2500` to its fixed Web Scraper actor and is limited to at most five pages per run. Decodo reserves one unit per public HTTPS scrape request.
+- Supabase migration ledger currently lists only timestamped migrations through `20261215043101_scheduler_runtime_heartbeat`; migration `0057_creator_discovery_provider_health.sql` is merged in GitHub but not applied in Supabase. The quota tables already exist in the live schema; the current API/Settings quota route depends on them.
+- The merged main-head `GiGo checks` workflow was still in progress at the last observation. The exact PR head CI completed successfully. No production deployment has been performed, so the merged UI/API and workflow code are not yet confirmed live on the Worker.
+- No Apify or Decodo credential health test has been run; no API calls or paid usage were consumed. The repository's provider-health workflow is `workflow_dispatch` only, and no workflow-dispatch action is available through the current GitHub connector. To run the credential check after deployment, dispatch `GiGo safe collection provider health check` from GitHub Actions on `main`; it verifies credentials and promotes registered providers but claims no collection jobs.
+- Next: confirm post-merge main CI; deploy Worker only with explicit approval; apply migration 0057 through the approved Supabase migration process; confirm existing GitHub Actions secrets for Decodo/Apify without revealing them; run provider health check; then run one small Decodo scrape and one Apify fixed-actor scrape under the approved caps, verifying usage counters and actual provider billing. Keep external outreach disabled.
+- A code-review follow-up remains: worker JSON log statements in `scripts/collection-batch-worker.mjs` contain escaped backslash-n strings rather than newline escapes. This affects log formatting, not provider safety; correct in a small follow-up PR before relying on logs for diagnostics.
+
+---
+
 # Creator UI and provider quota checkpoint — 2026-12-16
 
 - Latest PR #64 head at checkpoint: `de4f9716409104e8c9c7f7032e1c98659c73ad65`; PR remains draft/open/unmerged. Latest CI for the earlier corrected scorer head `2c347d752f9edac70909e8c735bad3fc2b5cf93c` passed both PR checks. Subsequent Partner Studio UI commits through `f5cada747e34d0e60a540f4f99bbaa5a307d558a` had GiGo checks pass; TypeScript typecheck was still running when last checked. Exact-head CI for `de4f971` is pending.
