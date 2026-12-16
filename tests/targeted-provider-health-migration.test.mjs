@@ -8,6 +8,8 @@ const workflow = await readFile(new URL("../.github/workflows/provider-targeted-
 
 test("targeted health reservation is service-role-only and Decodo-only", () => {
   assert.match(migration, /provider_row\.provider_key <> 'decodo'/);
+  assert.match(migration, /security invoker/i);
+  assert.doesNotMatch(migration, /security definer/i);
   assert.match(migration, /policy_row\.enabled/);
   assert.match(migration, /requests_reserved \+ 1 <= policy_row\.monthly_request_limit/);
   assert.match(migration, /revoke all on function public\.gigo_reserve_collection_provider_health_usage\(uuid\) from public, anon, authenticated/i);
