@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 const migration = await readFile(new URL("../supabase/migrations/0015_collection_provider_health.sql", import.meta.url), "utf8");
 const externalMigration = await readFile(new URL("../supabase/migrations/0050_external_collection_provider_health.sql", import.meta.url), "utf8");
 const creatorMigration = await readFile(new URL("../supabase/migrations/0057_creator_discovery_provider_health.sql", import.meta.url), "utf8");
+const searxngMigration = await readFile(new URL("../supabase/migrations/0058_ephemeral_searxng_provider_health.sql", import.meta.url), "utf8");
 const store = await readFile(new URL("../src/collection/store.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../scripts/collection-batch-worker.mjs", import.meta.url), "utf8");
 test("health RPCs are service-role only and require fixed check version", () => {
@@ -47,8 +48,8 @@ test("creator discovery health promotion is restricted to SearXNG and official Y
 
 
 test("SearXNG provider health is tied to the private ephemeral runner contract", () => {
-  assert.match(creatorMigration, /network_policy":"runner_loopback_http"/);
-  assert.match(creatorMigration, /access_mode='self_hosted'/);
+  assert.match(searxngMigration, /network_policy":"runner_loopback_http"/);
+  assert.match(searxngMigration, /access_mode='self_hosted'/);
   assert.match(worker, /http:\/\/127\.0\.0\.1:8888/);
   assert.doesNotMatch(worker, /SEARXNG_BASE_URL|SEARXNG_API_TOKEN/);
 });
