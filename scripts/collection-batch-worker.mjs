@@ -350,12 +350,7 @@ export async function runHealthCheck() {
     }
     if (providerKey === "apify") await verifyApifyCredential(credential);
     else if (providerKey === "decodo") await verifyDecodoCredential(credential);
-    else if (providerKey === "searxng") {
-      const endpoint = new URL("/search?q=GiGo+health+check&format=json", credential);
-      const response = await fetch(endpoint, { headers: { accept: "application/json", ...(process.env.SEARXNG_API_TOKEN ? { authorization: "Bearer " + process.env.SEARXNG_API_TOKEN } : {}) }, signal: AbortSignal.timeout(10000), redirect: "error" });
-      if (!response.ok) throw new Error("SearXNG health check failed with HTTP " + response.status + ".");
-      const payload = await response.json(); if (!payload || !Array.isArray(payload.results)) throw new Error("SearXNG health check returned invalid JSON.");
-    } else {
+    else {
       const endpoint = new URL("https://www.googleapis.com/youtube/v3/channels");
       endpoint.searchParams.set("part", "id"); endpoint.searchParams.set("id", "UC_x5XG1OV2P6uZZ5FSM9Ttw"); endpoint.searchParams.set("key", credential);
       const response = await fetch(endpoint, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10000), redirect: "error" });
