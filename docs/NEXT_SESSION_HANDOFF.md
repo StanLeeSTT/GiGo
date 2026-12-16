@@ -1768,3 +1768,12 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - This is a UI recovery improvement, not true streaming and not server-side idempotency. The chat API still waits for a complete JSON response; server-side idempotency and durable request/turn recovery are follow-up work before any automatic retry can be considered safe.
 - PR #75 is open and unmerged. No production deployment or database changes were made. Cloudflare preview builds are not production deployment.
 - User-provided transcript: harmless project/task actions were already present on retry, and GiGo correctly found existing records rather than creating duplicates. The UI should not infer that a failed HTTP response means the underlying request failed.
+
+
+## Targeted Apify/Decodo health workflow — 2026-12-16
+- Ported targeted provider health implementation onto latest mainline after PR #75 merged, avoiding stale-base documentation conflict in PR #74.
+- Dedicated manual workflow restricted to main and exactly two provider checks. Apify uses one account GET; Decodo reserves one monthly quota unit through service-role-only RPC before its single billable scrape probe.
+- No collection jobs, YouTube, SearXNG, or generic egress probes are included.
+- Migration `0059_targeted_provider_health_quota.sql` is required before workflow dispatch and is not applied yet. Live schema inspection confirmed the prerequisite provider and quota tables/columns exist.
+- No provider requests have been made; no quota consumed; no collection batch run.
+- PR #74 had a stale-base conflict after PR #75 documentation updates. This branch is the conflict-free replacement; old PR #74 remains open pending supersession.
