@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/searxng"
           export SEARXNG_SECRET_KEY="$(openssl rand -hex 32)"
-          cat > "$RUNNER_TEMP/searxng/settings.yml" <<'EOF'
+          cat > "$RUNNER_TEMP/searxng/settings.yml" <<EOF
 use_default_settings: true
 server:
   secret_key: "${SEARXNG_SECRET_KEY}"
