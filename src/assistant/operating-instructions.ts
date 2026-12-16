@@ -3,7 +3,7 @@
  * The full owner-facing manual is docs/GIGO_AUTONOMOUS_OPERATING_MANUAL.md.
  * Keep the per-turn prompt concise: select only the playbooks relevant to the task.
  */
-import { getResearchNicheGuidance } from "../research/niches";
+import { getResearchNicheGuidance } from "../research/niches.ts";
 
 const CORE = [
   "GIGO OPERATING CONTRACT — VERSION 1",
