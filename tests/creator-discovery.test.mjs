@@ -40,7 +40,7 @@ test("YouTube discovery actor validates query and region", () => {
 test("SearXNG adapter records public search results as leads without inventing metrics", async () => {
   const ctx = context();
   let called = "";
-  const adapter = createSearxngAdapter("https://search.example.org", "test-token", async (url, init) => {
+  const adapter = createSearxngAdapter("http://127.0.0.1:8888", async (url, init) => {
     called = String(url);
     assert.equal(new Headers(init.headers).get("authorization"), "Bearer test-token");
     return Response.json({ results: [
@@ -60,7 +60,7 @@ test("SearXNG adapter records public search results as leads without inventing m
 });
 
 test("SearXNG adapter fails closed on HTTP errors and redirect responses", async () => {
-  const adapter = createSearxngAdapter("https://search.example.org", undefined, async () => new Response("blocked", { status: 503 }));
+  const adapter = createSearxngAdapter("http://127.0.0.1:8888", async () => new Response("blocked", { status: 503 }));
   await assert.rejects(adapter.execute(getCollectionActor("creator_search"), { queries: ["creator search query"] }, context().value), /HTTP 503/);
 });
 
