@@ -93,3 +93,51 @@ export function assessCreatorCandidate(input: CreatorAssessmentInput) {
     due_diligence: dueDiligence
   };
 }
+
+export interface CollectionCreatorItem {
+  id: string;
+  source_url: string | null;
+  source_platform: string | null;
+  source_type: string;
+  observed_at: string | null;
+  access_method: string;
+  permission_context: Record<string, unknown>;
+  record: Record<string, unknown>;
+}
+
+/** Build a Partner Studio draft only from a supported, owner-visible collection item. */
+export function assessYouTubeCollectionItem(item: CollectionCreatorItem) {
+  const record = item.record;
+  if (item.source_platform !== "youtube" || item.source_type !== "creator_channel"
+    || item.access_method !== "youtube_data_api_v3" || !item.source_url
+    || typeof record.channel_id !== "string" || typeof record.channel_title !== "string") {
+    throw new Error("Collection item is not a verified YouTube creator-channel record.");
+  }
+  const followerRaw = record.subscriber_count;
+  const followerCount = typeof followerRaw === "string" && /^\\d+$/.test(followerRaw) ? Number(followerRaw) : null;
+  const videos = Array.isArray(record.recent_videos) ? record.recent_videos : [];
+  const views = videos.slice(0, 5).map((video) => {
+    if (!video || typeof video !== "object") return null;
+    const value = (video as Record<string, unknown>).view_count;
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+  }).filter((value): value is number => value !== null);
+  const provenance = {
+    collection_item_id: item.id,
+    source_url: item.source_url,
+    source_platform: item.source_platform,
+    observed_at: item.observed_at,
+    access_method: item.access_method,
+    permission_context: item.permission_context,
+    channel_evidence: record.evidence ?? null,
+    recent_video_sample: videos.slice(0, 5)
+  };
+  return assessCreatorCandidate({
+    platform: "youtube",
+    name: record.channel_title,
+    profile_url: item.source_url,
+    niche: typeof record.query === "string" ? record.query : null,
+    follower_count: followerCount,
+    recent_views: views,
+    evidence: [provenance]
+  });
+}
