@@ -51,5 +51,6 @@ test("SearXNG provider health is tied to the private ephemeral runner contract",
   assert.match(searxngMigration, /network_policy":"runner_loopback_http"/);
   assert.match(searxngMigration, /access_mode='self_hosted'/);
   assert.match(worker, /http:\/\/127\.0\.0\.1:8888/);
-  assert.doesNotMatch(worker, /process\.env\.SEARXNG_(BASE_URL|API_TOKEN)/);
+  assert.equal(worker.includes("SEARXNG_BASE_URL"), false);
+  assert.equal(worker.includes("SEARXNG_API_TOKEN"), false);
 });
