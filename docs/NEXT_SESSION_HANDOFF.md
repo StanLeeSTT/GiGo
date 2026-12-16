@@ -1741,3 +1741,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Runtime checks: daily briefing schedule is enabled (next run 2026-12-17 06:00 UTC / 07:00 Africa/Lagos); scheduler heartbeat at 2026-12-16 18:11:34 UTC succeeded. Telegram delivery receipt for the 2026-12-16 briefing is `sent`, one attempt, at 06:00:42 UTC. This proves that delivery, not merely pairing, worked for that briefing.
 - PR #69's dedicated SearXNG runtime run #30 passed live container startup, loopback readiness, JSON search results-array validation and cleanup. PR #70 was merged to main as `023c0b233a9828bf8a148a1f5f3f97bbab4d861d`.
 - No project/task creation test was executed via the owner's authenticated GiGo session from this connector session. Do not claim those UI tool calls have passed until they are tested from the signed-in GiGo Assistant. No collection, provider probe, paid request, outbound message, payment, migration or production deployment was performed.
+
+
+## PR #72 verification — 2026-12-16
+- PR #72 fixes Settings response-envelope handling for readiness and collection quotas, and routes autonomy audit/approval reads through owner-filtered server-side access after owner JWT verification.
+- Exact tested commit: `086c98099ee90825a7caa2bfedef08378d4a6410`.
+- `GiGo checks` run #2004 (`49868800606`): passed workflow YAML parsing, npm install, dependency advisory report, SearXNG YAML validation, TypeScript, Worker build, migration bundle parity, full `npm test`, and high-severity dependency audit gate.
+- `TypeScript typecheck` run #1606 (`49868800598`): passed workflow YAML parsing, npm install, TypeScript, browser JavaScript syntax and full `npm test`.
+- All jobs and steps completed successfully. PR #72 is awaiting merge at this checkpoint. No production deployment or provider collection activity was performed.
