@@ -2259,7 +2259,7 @@ export default {
       }
     }
 
-    const creatorImportMatch = url.pathname.match(/^\\/api\\/v1\\/collection\\/items\\/([0-9a-f-]{36})\\/partner-candidate$/i);
+    const creatorImportMatch = url.pathname.match(new RegExp("^/api/v1/collection/items/([0-9a-f-]{36})/partner-candidate$", "i"));
     if (creatorImportMatch) {
       if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is supported." } }, 405, headers);
       if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
