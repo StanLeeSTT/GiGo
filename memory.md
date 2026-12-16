@@ -1,3 +1,13 @@
+# Creator import CI correction — 2026-12-16
+
+- Partner Studio import route was added at `POST /api/v1/collection/items/:id/partner-candidate`. It requires a signed-in owner, reads the selected item through that owner's RLS, accepts only official YouTube channel records, checks for an existing profile URL, and creates a review-required candidate. It does not send outreach.
+- First CI for route commit `9c887bf2267c5b84799afb45b87c2f53318069cf` failed TypeScript at the route matcher because a slash-escaped regular expression was written with doubled backslashes. This was identified directly from the Actions job log and corrected in `922e1a1f73ba7a68b8885fc0d2cb4c1a906e241a` using a RegExp string. CI for the corrected code head is pending.
+- Assessment module and mapper are in `src/collection/creator-scoring.ts`; tests are in `tests/creator-scoring.test.mjs`. The API import remains an owner-triggered save and preserves evidence provenance; unknown diligence dimensions stay unscored.
+- Current PR #64 remains draft/open/unmerged. No live YouTube requests, provider health checks, SearXNG configuration, production SQL, deployment, external contact or paid API calls occurred. Migration 0057 remains branch-only.
+- Next: check exact-head CI; if green, add Partner Studio UI affordance to select a collection item and call the new import route, and expose read-only candidate evidence in Telegram. Close duplicate race with a unique index only after auditing current duplicate URLs. Do not merge/deploy/activate without explicit approval.
+
+---
+
 # Partner Studio creator-import continuation — 2026-12-16
 
 - Added a pure evidence-aware assessment module and tests. Unknown dimensions are not fabricated; incomplete assessments remain `investigate` with a null total. Recent reach uses up to five public upload view counts and is only scored with at least three samples. Verified competing offers, fraud/impersonation or rights/safety blockers force `hard_stop`.
