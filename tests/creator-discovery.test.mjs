@@ -73,21 +73,35 @@ test("YouTube adapter uses official search and channel statistics with explicit 
       id: { channelId: "UC_x5XG1OV2P6uZZ5FSM9Ttw" },
       snippet: { title: "Example channel", description: "Builds automation", publishedAt: "2020-01-01T00:00:00Z" }
     }] });
-    return Response.json({ items: [{
+    if (parsed.pathname.endsWith("/channels")) return Response.json({ items: [{
       id: "UC_x5XG1OV2P6uZZ5FSM9Ttw",
       snippet: { title: "Example channel", description: "Builds automation", country: "NG" },
       statistics: { subscriberCount: "42000", videoCount: "120", viewCount: "1000000" },
       contentDetails: { relatedPlaylists: { uploads: "UUexample" } }
     }] });
+    if (parsed.pathname.endsWith("/playlistItems")) return Response.json({ items: [{
+      snippet: { title: "Recent upload", publishedAt: "2026-12-01T00:00:00Z" },
+      contentDetails: { videoId: "video123", videoPublishedAt: "2026-12-01T00:00:00Z" }
+    }] });
+    return Response.json({ items: [{
+      id: "video123",
+      snippet: { title: "Recent upload", publishedAt: "2026-12-01T00:00:00Z" },
+      statistics: { viewCount: "75000", likeCount: "3200", commentCount: "210" }
+    }] });
   });
   const result = await adapter.execute(getCollectionActor("youtube_creator_discovery"), { query: "automation", max_results: 5, region_code: "NG" }, ctx.value);
-  assert.deepEqual(calls, ["/youtube/v3/search", "/youtube/v3/channels"]);
-  assert.deepEqual(ctx.reservations, [100, 1]);
+  assert.deepEqual(calls, ["/youtube/v3/search", "/youtube/v3/channels", "/youtube/v3/playlistItems", "/youtube/v3/videos"]);
+  assert.deepEqual(ctx.reservations, [100, 1, 1, 1]);
+  assert.equal(result.counters.requests, 4);
   assert.equal(result.counters.items, 1);
   const record = ctx.emitted[0].record;
   assert.equal(record.subscriber_count, "42000");
   assert.equal(record.total_view_count, "1000000");
-  assert.equal(record.recent_average_views, undefined);
+  assert.equal(record.recent_average_views, 75000);
+  assert.equal(record.recent_median_views, 75000);
+  assert.equal(record.recent_video_sample_count, 1);
+  assert.equal(record.recent_videos[0].view_count, 75000);
+  assert.equal(record.recent_videos[0].like_count, 3200);
   assert.equal(record.evidence.provider, "youtube_data_api_v3");
   assert.equal(ctx.emitted[0].accessMethod, "youtube_data_api_v3");
 });
