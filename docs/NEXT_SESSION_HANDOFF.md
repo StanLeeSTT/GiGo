@@ -1,3 +1,17 @@
+# GiGo ephemeral SearXNG implementation checkpoint — 2026-12-16
+
+- Implemented the first Option 2 code pass on branch `feat/ephemeral-searxng-runner`, PR #65: https://github.com/StanLeeSTT/GiGo/pull/65.
+- GitHub Actions workflows now define temporary SearXNG Docker startup, loopback-only publish at `127.0.0.1:8888`, a per-run generated secret/settings file with JSON output enabled, and an `always()` container cleanup step. This is on-demand runner compute, not a persistent server.
+- Adapter now rejects non-loopback hosts and uses no SearXNG bearer token or externally supplied URL. Workflow env no longer requires `SEARXNG_BASE_URL` or `SEARXNG_API_TOKEN`.
+- Provider registration now describes `self_hosted` + `runner_loopback_http`; migration 0058 preserves all provider health RPC branches, changes only the SearXNG contract, and migrates existing SearXNG provider rows to the new configuration.
+- Added/updated adapter, provider onboarding, provider health, and workflow-secret regression tests. Collection engine docs updated.
+- First PR CI failed on tests that still expected the retired external URL/token contract; those tests were corrected. Latest PR head at checkpoint: `338c69be8e4e55c1254ff18135346fcc6d4137ca`; latest exact-head CI result has not yet been observed. Do not merge until all required checks pass.
+- No SearXNG container has been started in a live workflow yet. No migration 0058 has been applied to Supabase. No production deployment or collection run has occurred.
+- The current workflow uses `searxng/searxng:latest`; pin a verified image digest/release after a real startup/JSON health test before treating the runtime as production-stable.
+- Next: verify exact-head CI and inspect/fix any remaining failures; then confirm the container starts and JSON endpoint responds in a trusted manual workflow run after migration readiness. Only merge once checks are green. Do not deploy or run paid providers/outreach without separate authorization.
+
+---
+
 # GiGo creator-discovery production activation checkpoint — 2026-12-16
 
 - Owner confirmed Cloudflare Production deployment after PR #64 merge. Cloudflare dashboard screenshot shows active deployment version `30803456`, 100% traffic, 0% error rate; deployment history includes merged creator-discovery code commit `d9fe166a` (ready) and subsequent docs commits. Therefore merged Worker/UI code is deployed to Production.
