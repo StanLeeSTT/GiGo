@@ -59,7 +59,7 @@ export const collectionActors: readonly CollectionActorDefinition[] = [
     description: "Uses the official YouTube Data API to discover public channels and retrieve channel-level statistics with explicit observation provenance.",
     category: "social_discovery", requiredCapabilities: ["social_discovery", "social_metrics", "video_metadata"],
     policyTags: ["official_api_only", "quota_reserved", "public_data_only", "no_metric_inference", "no_contact"],
-    inputSchema: { type: "object", properties: { query: { type: "string", minLength: 3, maxLength: 200 }, max_results: { type: "integer", minimum: 1, maximum: 25, default: 10 }, region_code: { type: "string", pattern: "^[A-Z]{2}$" } }, required: ["query"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { query: { type: "string", minLength: 3, maxLength: 200 }, max_results: { type: "integer", minimum: 1, maximum: 10, default: 10 }, region_code: { type: "string", pattern: "^[A-Z]{2}$" } }, required: ["query"], additionalProperties: false },
     outputSchema: { type: "object", properties: { channel_id: { type: "string" }, channel_title: { type: "string" }, subscriber_count: { type: ["string", "null"] }, video_count: { type: ["string", "null"] }, total_view_count: { type: ["string", "null"] }, evidence: { type: "object" } }, required: ["channel_id", "channel_title", "evidence"] },
     maxItems: 10, maxDurationMs: 180000,
     validateInput(value: unknown): value is YouTubeDiscoveryInput {
