@@ -78,11 +78,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --max-time 30 "http://127.0.0.1:8888/search?q=GiGo+health+check&format=json" -o "$RUNNER_TEMP/searxng/search.json"
+          if ! curl --fail --silent --show-error --max-time 30 "http://127.0.0.1:8888/search?q=GiGo+health+check&format=json" -o "$RUNNER_TEMP/searxng/search.json"; then
+            echo "::error title=SEARXNG_JSON_SEARCH::The live SearXNG JSON search request failed."
+            exit 1
+          fi
           node --input-type=module -e '
             import fs from "node:fs";
             const payload = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/searxng/search.json", "utf8"));
-            if (!payload || !Array.isArray(payload.results)) throw new Error("SearXNG JSON response is missing the results array.");
+            if (!payload || !Array.isArray(payload.results)) { console.error("::error title=SEARXNG_JSON_SEARCH::Response JSON does not contain a results array."); process.exit(1); }
             console.log(JSON.stringify({runtime:"passed",json:"valid",results_array:true,result_count:payload.results.length}));
           '
       - name: Remove private SearXNG container
