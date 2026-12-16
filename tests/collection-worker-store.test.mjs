@@ -118,3 +118,21 @@ test("worker store promotes only the fixed supported provider health versions", 
   assert.equal(calls.every(call => call.url.endsWith("/gigo_set_collection_provider_health")), true);
   assert.throws(() => store.promoteProviderHealth("provider-3", "unknown-v1"), /unsupported/i);
 });
+
+
+test("targeted provider health reservation is Decodo-only and calls its dedicated RPC", async () => {
+  const calls = [];
+  const store = createCollectionWorkerStore({
+    supabaseUrl: "https://project.supabase.co",
+    serviceKey: "sb_secret_example",
+    fetcher: async (url, init) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ reserved: true, provider_key: "decodo", requests_reserved: 1, requests_remaining: 7 }), { status: 200 });
+    }
+  });
+  assert.deepEqual(await store.reserveProviderHealthUsage("123e4567-e89b-42d3-a456-426614174000"), { requestsReserved: 1, requestsRemaining: 7 });
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.endsWith("/gigo_reserve_collection_provider_health_usage"));
+  assert.deepEqual(JSON.parse(calls[0].init.body), { p_provider_id: "123e4567-e89b-42d3-a456-426614174000" });
+  await assert.rejects(store.reserveProviderHealthUsage("not-a-uuid"), /valid provider ID/);
+});
