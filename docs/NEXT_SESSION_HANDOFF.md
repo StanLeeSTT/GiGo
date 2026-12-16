@@ -1749,3 +1749,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - `GiGo checks` run #2004 (`49868800606`): passed workflow YAML parsing, npm install, dependency advisory report, SearXNG YAML validation, TypeScript, Worker build, migration bundle parity, full `npm test`, and high-severity dependency audit gate.
 - `TypeScript typecheck` run #1606 (`49868800598`): passed workflow YAML parsing, npm install, TypeScript, browser JavaScript syntax and full `npm test`.
 - All jobs and steps completed successfully. PR #72 is awaiting merge at this checkpoint. No production deployment or provider collection activity was performed.
+
+
+## PR #72 merged and main verification — 2026-12-16
+- PR #72 (`fix: restore Settings readiness, quotas and autonomy audit`) merged to `main` as `10a5f37ac4130bc4ed6f4bf0642fcbf8cd463f84`.
+- Main `GiGo checks` run #2006 (`49869091114`) passed on the exact merge commit: workflow YAML parse, dependency install, advisory report, SearXNG YAML validation, TypeScript, Worker build, database bundle parity, full `npm test`, high-severity dependency audit gate and artifact upload.
+- PR #72 pre-merge runs #2004 and #1606 also passed. Run #2004 executed 410 tests with 410 pass, 0 fail.
+- No production deployment was initiated. The Worker/UI must be deployed through the existing Cloudflare production process before the Settings display and audit-history fixes become live. After deployment, verify readiness counts, quota values, and audit history in the signed-in Settings page.
+- Remaining live validation: create a harmless test project and task from the owner's authenticated GiGo Assistant session; perform provider health checks only after the owner explicitly approves quota-consuming requests. Keep collection batches disabled until provider checks and the verified runner are separately reviewed.
