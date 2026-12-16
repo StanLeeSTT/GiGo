@@ -1,3 +1,15 @@
+# Creator assessment continuation — 2026-12-16
+
+- Latest previously verified PR #64 head `7f12ec4f61121c9c4edcb48f4e5d73bc45d1940e`: push workflow and both PR workflows completed successfully. PR remains draft/open/unmerged; no production deployment.
+- Added `src/collection/creator-scoring.ts` and `tests/creator-scoring.test.mjs`. The pure assessment function maps verified facts into the existing `partner_candidates` schema; unknown dimensions stay absent, incomplete assessments remain `investigate` with null total score, and verified direct competition/fraud/rights blockers override score. Recent reach is scored only with at least three public view samples; samples are capped at five. Follower target band is recorded as due-diligence metadata, not automatically treated as a complete audience-fit score.
+- This is a tested-in-CI-pending assessment building block, not yet wired to dataset-to-Partner-Studio ingestion or the API. No candidates are auto-created; owner review remains required. New scorer/test commits currently culminate in `fa49f6f22a2298bd2b1a6043dd85a189578354ca`; exact-head CI has not yet appeared.
+- YouTube key restriction was owner-confirmed saved: YouTube Data API v3 only, Application restrictions None. Secret remains in GitHub Actions. No live API test or quota consumption has been run.
+- The existing `partner_candidates` table already contains follower_count, average_views, score_components, total_score, recommendation, evidence and due_diligence fields; no new database migration is required just to map the assessment result. Existing API POST logic independently calculates score from complete weighted dimensions and hard_stop; integration must preserve that contract.
+- Remaining: await exact-head CI, inspect/fix any failure; wire a deliberate owner-approved import route from collection dataset item to Partner Studio with canonical URL deduplication and provenance; add UI/Telegram read/review flow; add robust profile verification for platforms without official public metrics. Do not auto-contact creators.
+- Migration 0057 remains branch-only/unapplied; no provider health check, registration, promotion, production SQL, merge, deployment or external outreach performed. No paid API calls.
+ 
+---
+
 # Creator discovery continuation — 2026-12-16
 
 - Current PR #64 head before this documentation checkpoint: `4657d7b28fa323fae43c2f1fb259ab5bcad08862`; PR remains draft/open and unmerged. Base is current `main` at `c89b307b936410272ea8461bd2d10e2183e0aa80`.
