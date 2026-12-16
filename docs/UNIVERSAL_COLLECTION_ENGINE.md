@@ -38,6 +38,14 @@ The health workflow verifies Apify using the official read-only `GET /v2/users/m
 
 Migration 0050 expands the existing service-role health RPC to support these two provider-specific checks. It is source-only until applied. The owner previously applied the older one-file bundle through 0048; do not rerun the updated bundle. After review and approval, apply standalone migrations 0049 and 0050 once each, in numeric order.
 
+## Private ephemeral SearXNG runtime
+
+GiGo runs its own SearXNG instance inside the GitHub Actions runner when the collection batch or provider-health workflow starts. The workflow pulls the SearXNG container image, writes a runner-generated secret to a temporary settings file, enables JSON search output, and binds the service only to `127.0.0.1:8888`. GiGo's batch adapter accepts only this loopback HTTP endpoint; it rejects arbitrary remote hosts. The container is force-removed in an `always()` cleanup step after the job. No SearXNG account, public hostname, user-supplied endpoint or SearXNG API token is required.
+
+This is on-demand compute, not an always-on server. Startup and search availability are verified by the provider-health workflow. The first implementation uses the upstream `searxng/searxng:latest` image; pinning a tested release/digest is a follow-up before treating the runner as a stable production dependency. GitHub Actions minutes and runner availability still apply. Do not run untrusted pull-request code with privileged secrets or dispatch this workflow from unreviewed branches.
+
+Migration 0058 updates the service-role-only health RPC to recognize the loopback-only provider registration while preserving the other provider checks. Apply migration 0058 after review before expecting the health promotion RPC to accept the new SearXNG configuration. Registration alone does not enable collection or consume external provider quotas.
+
 ## Provider catalogue and candidates
 
 ### Verified open-source building blocks
