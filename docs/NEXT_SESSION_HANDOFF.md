@@ -1,3 +1,17 @@
+# GiGo ephemeral SearXNG merge and migration checkpoint — 2026-12-16
+
+- PR #65 merged to `main` by squash: `4ee0c9bf0126909a368d922a196101515af483aa`.
+- Exact PR-head CI at `326b3c460b54d438216dda1162a52b95a53388f1` passed: `GiGo checks` and `TypeScript typecheck` both completed successfully.
+- Supabase migration `0058_ephemeral_searxng_provider_health.sql` applied successfully to project `evluebrvgleewebddhjl`; recorded migration version `20261216155658`.
+- Verified `public.gigo_set_collection_provider_health(uuid,text)`: SECURITY DEFINER, empty search_path, EXECUTE denied to anon/authenticated and granted to service_role.
+- SearXNG workflow implementation is on main: GitHub Actions starts a temporary Docker SearXNG container, binds only `127.0.0.1:8888`, creates per-run secret/settings, enables JSON output and removes the container in `always()`. Adapter only accepts runner loopback and no longer requires external SearXNG URL/token secrets.
+- No live SearXNG container startup/search health workflow has yet been executed; the CI checks are code/tests/typecheck, not proof that the image boots in Actions. The image currently uses `searxng/searxng:latest`; pin a verified image release/digest after runtime verification.
+- Main-branch `GiGo checks` run `49839374158` was still in progress at this checkpoint. The collection workflow runs returned no jobs (not an actual container test); do not report SearXNG runtime healthy until a trusted manual provider-health workflow completes.
+- No Cloudflare production deployment was requested or performed. No collection batch, paid Apify/Decodo requests, YouTube quota usage, creator outreach or external actions were started.
+- Next: verify the main push CI run; then manually dispatch the provider-health workflow on main after checking required Supabase/provider secrets are present. It performs provider health probes and can promote health status; avoid any unintended paid-provider calls if secrets and registrations exist. Confirm SearXNG JSON endpoint health from its result. Only then report SearXNG runtime as verified. Do not deploy Worker or activate scheduled collection without explicit authorization.
+
+---
+
 # GiGo ephemeral SearXNG implementation checkpoint — 2026-12-16
 
 - Implemented the first Option 2 code pass on branch `feat/ephemeral-searxng-runner`, PR #65: https://github.com/StanLeeSTT/GiGo/pull/65.
