@@ -8,7 +8,7 @@
 - PR #69 (`fix(actions): repair SearXNG workflow YAML parsing`) was merged by owner authorization. Merge commit: `24961514859d462d3954a4661772519ee03f681f`.
 - Main-branch SearXNG runtime run #30 (`49862162929`) completed successfully. GitHub created job `searxng-runtime`; settings creation, Docker image pull, temporary container startup, loopback HTTP readiness, live `/search?q=GiGo+health+check&format=json` JSON/results-array validation, and `if: always()` container/settings cleanup all completed successfully.
 - The Cloudflare Workers build check for the merge commit completed successfully (version `51ded94d-9aaa-4931-803e-0a4f077e7e9c`). This was the GitHub/Cloudflare integration's main-branch build/deployment action; no manual production deploy was run in this task.
-- The separate main `GiGo checks` run `49862159382` ended as failure with zero jobs. The GitHub Jobs API returned an empty array and no job logs exist. The connected API did not expose a more specific rejection reason. Do not guess the cause. The PR-head `TypeScript typecheck` run `49860246105` passed typecheck, browser JavaScript syntax checks and `npm test`; the SearXNG runtime run passed separately on the same PR head.
+- The separate main `GiGo checks` run `49862159382` ended as failure with zero jobs because its new Ruby YAML-validation command was written as a plain YAML scalar containing the unescaped `: ` sequence in the embedded message `SearXNG workflow YAML syntax: valid`. YAML treats that sequence as a mapping delimiter even though it is inside shell quotes. A local PyYAML reproduction raised `ScannerError: mapping values are not allowed here`. The command is now changed to a YAML block scalar. GitHub exposed no runner logs for the invalid workflow, so the parser reproduction and offending source line are the evidence. The PR-head `TypeScript typecheck` run `49860246105` passed typecheck, browser JavaScript syntax checks and `npm test`; the SearXNG runtime run passed separately on the same PR head.
 - To make YAML validation run in a known-working PR workflow, this audit branch adds a Ruby Psych parse of every workflow file to `typecheck.yml`, and adds `workflow_dispatch` to `ci.yml` for owner-led diagnosis. These additions do not run collection or provider workflows.
 
 
@@ -67,3 +67,10 @@
 - PR-head typecheck run #1594: [49860246105](https://github.com/StanLeeSTT/GiGo/actions/runs/49860246105) — passed typecheck, browser JavaScript syntax checks and full `npm test`.
 
 No migrations, provider probes, collection batches, paid quota, secret changes, outbound actions or manual production deployments were performed during this audit.
+
+
+## CI YAML follow-up — 2026-12-16
+- Root cause of main `GiGo checks` run `49862159382`: the Ruby one-line command in `.github/workflows/ci.yml` used a plain YAML scalar containing the substring `: ` in the embedded string `SearXNG workflow YAML syntax: valid`. YAML interpreted it as a mapping delimiter. Local PyYAML reproduction: `ScannerError: mapping values are not allowed here`. The shell's embedded quotes do not quote the YAML scalar.
+- The same YAML authoring mistake was introduced in PR #70's first `typecheck.yml` validation step (`Valid workflow YAML: #{path}`). Both commands have now been converted to `run: |` block scalars.
+- PR #70 branch: `audit/gigo-capability-production-readiness-2026-12-16`. Latest branch head will be verified after GitHub Actions completes. Do not merge this PR until the typecheck workflow runs a real job and the YAML parser step validates every workflow file.
+- The original SearXNG runtime YAML failure remains a separate fixed issue; its live runtime run #30 passed all eight job steps, including JSON search and cleanup.
