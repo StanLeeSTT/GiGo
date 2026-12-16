@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/searxng"
           secret="$(openssl rand -hex 32)"
-          printf '%s\\n' \
+          printf '%s\n' \
             'use_default_settings: true' \
             'server:' \
             "  secret_key: \"$secret\"" \
