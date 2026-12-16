@@ -1,3 +1,19 @@
+# Creator UI and provider quota checkpoint — 2026-12-16
+
+- Latest PR #64 head at checkpoint: `de4f9716409104e8c9c7f7032e1c98659c73ad65`; PR remains draft/open/unmerged. Latest CI for the earlier corrected scorer head `2c347d752f9edac70909e8c735bad3fc2b5cf93c` passed both PR checks. Subsequent Partner Studio UI commits through `f5cada747e34d0e60a540f4f99bbaa5a307d558a` had GiGo checks pass; TypeScript typecheck was still running when last checked. Exact-head CI for `de4f971` is pending.
+- Corrected subscriber-count parsing in `src/collection/creator-scoring.ts`: the previous escaped digit regex rejected valid numeric strings. The scorer test then passed in CI at `2c347d7`.
+- Added Partner Studio UI panel in `public/partners.html` and `public/partners.js` to list collection items, filter only official YouTube channel records, show bounded recent upload sample, and allow owner-triggered import to the existing API route. Search leads are filtered out; UI explicitly states import does not contact creators.
+- Added regression coverage in `tests/collection-ui.test.mjs` for creator discovery import and quota settings controls.
+- Existing Settings UI already has Decodo and Apify quota controls backed by `POST/GET /api/v1/collection/quotas`. Migration `0048_collection_provider_quota_ledger.sql` provides:
+  - Decodo: owner-enabled monthly hard request limit; each public URL scrape reserves one request before the external call.
+  - Apify: owner-enabled monthly Actor-run request limit plus required per-run USD hard ceiling passed as Apify `maxTotalChargeUsd`.
+  - Both policies default disabled and reservations are service-role-only under a live collection job lease. Quota exhaustion blocks the request.
+- Important billing nuance: Decodo's current guard is a monthly API-request ceiling, not a USD spend ceiling. It must not be described as a monthly dollar cap. Apify has a per-Actor-run USD cap but no aggregate monthly USD ledger in the current migration. If owner wants monetary ceilings beyond these guards, add a conservative budget reservation ledger after confirming provider billing units/usage reporting.
+- No quota values have been saved or enabled by this work. No live Decodo/Apify calls, health checks, paid-provider requests, production migration, merge or deployment occurred. Existing provider credentials are not verified merely because secrets were previously added.
+- Next: confirm exact-head CI; inspect/close any remaining tests; owner must choose Decodo monthly request cap and Apify monthly Actor-run cap plus max USD charge per run before saving. Then verify secrets exist without exposing them, provider health checks, and one minimal owner-approved live request each. Do not activate or spend without explicit approval. SearXNG private HTTPS base URL still needed for its configuration.
+
+---
+
 # Creator import CI correction — 2026-12-16
 
 - Partner Studio import route was added at `POST /api/v1/collection/items/:id/partner-candidate`. It requires a signed-in owner, reads the selected item through that owner's RLS, accepts only official YouTube channel records, checks for an existing profile URL, and creates a review-required candidate. It does not send outreach.
