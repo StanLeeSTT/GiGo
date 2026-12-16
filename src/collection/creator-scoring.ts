@@ -114,7 +114,7 @@ export function assessYouTubeCollectionItem(item: CollectionCreatorItem) {
     throw new Error("Collection item is not a verified YouTube creator-channel record.");
   }
   const followerRaw = record.subscriber_count;
-  const followerCount = typeof followerRaw === "string" && /^\d+$/.test(followerRaw) ? Number(followerRaw) : null;
+  const followerCount = typeof followerRaw === "string" && /^[0-9]+$/.test(followerRaw) && Number.isSafeInteger(Number(followerRaw)) ? Number(followerRaw) : null;
   const videos = Array.isArray(record.recent_videos) ? record.recent_videos : [];
   const views = videos.slice(0, 5).map((video) => {
     if (!video || typeof video !== "object") return null;
