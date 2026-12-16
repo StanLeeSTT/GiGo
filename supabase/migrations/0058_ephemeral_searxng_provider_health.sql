@@ -1,6 +1,23 @@
 -- Permit only the reviewed private SearXNG and official YouTube Data API adapters
 -- to pass the service-role provider health gate. This does not register or enable providers.
 
+-- Migrate any existing owner-scoped SearXNG registration away from the retired
+-- remote URL/token contract without changing its owner or enabled status.
+update public.collection_providers
+set display_name = 'GiGo Private SearXNG Search',
+    access_mode = 'self_hosted',
+    configuration = jsonb_build_object(
+      'execution_mode', 'batch_runner',
+      'runner', 'github_actions',
+      'adapter_key', 'searxng',
+      'adapter_version', 1,
+      'network_policy', 'runner_loopback_http',
+      'authentication', 'none'
+    ),
+    quota_state = coalesce(quota_state, '{}'::jsonb) || '{"state":"ephemeral_github_runner","max_concurrent_runs":1}'::jsonb
+where provider_key = 'searxng'
+  and status in ('configured','degraded','healthy');
+
 create or replace function public.gigo_set_collection_provider_health(
   p_provider_id uuid,
   p_check_version text
