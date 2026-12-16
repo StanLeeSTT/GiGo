@@ -2275,7 +2275,7 @@ export default {
         if (!itemResponse.ok) return json({ error: { code: "COLLECTION_ITEM_LOOKUP_FAILED", message: "Could not verify the selected collection item." } }, 502, headers);
         const items = await itemResponse.json() as Array<Record<string, unknown>>;
         if (!Array.isArray(items) || !items[0]) return json({ error: { code: "COLLECTION_ITEM_NOT_FOUND", message: "That collection item is not available in your workspace." } }, 404, headers);
-        const assessment = assessYouTubeCollectionItem(items[0] as Parameters<typeof assessYouTubeCollectionItem>[0]);
+        const assessment = assessYouTubeCollectionItem(items[0] as unknown as Parameters<typeof assessYouTubeCollectionItem>[0]);
         const duplicateResponse = await fetch(new URL("/rest/v1/partner_candidates?select=id,profile_url&profile_url=eq." + encodeURIComponent(assessment.profile_url) + "&limit=1", env.SUPABASE_URL!), {
           headers: { apikey: env.SUPABASE_ANON_KEY!, authorization: "Bearer " + token, accept: "application/json" },
           signal: AbortSignal.timeout(10000)
