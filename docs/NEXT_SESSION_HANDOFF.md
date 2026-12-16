@@ -1757,3 +1757,14 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - PR #72 pre-merge runs #2004 and #1606 also passed. Run #2004 executed 410 tests with 410 pass, 0 fail.
 - No production deployment was initiated. The Worker/UI must be deployed through the existing Cloudflare production process before the Settings display and audit-history fixes become live. After deployment, verify readiness counts, quota values, and audit history in the signed-in Settings page.
 - Remaining live validation: create a harmless test project and task from the owner's authenticated GiGo Assistant session; perform provider health checks only after the owner explicitly approves quota-consuming requests. Keep collection batches disabled until provider checks and the verified runner are separately reviewed.
+
+
+# Assistant weak-network recovery UI checkpoint — 2026-12-16
+
+- PR #75: https://github.com/StanLeeSTT/GiGo/pull/75, branch `fix/assistant-chat-network-recovery`, tested code head `9c3d0ed6e5cb62e772b984c1c8d845ea0e657d69`.
+- Browser assistant now keeps the submitted text in the composer until a successful response arrives, disables duplicate submission while a request is pending, applies a 180-second request timeout, distinguishes timeout/interruption from a generic network failure, and explains that server-side completion may be unknown. On failure it preserves the text and advises checking saved conversation/workspace state before manually retrying.
+- Shared API client now identifies timeout/abort failures distinctly. No automatic retry is performed because the Worker may have completed internal tool calls even if the browser did not receive the response.
+- Exact tested PR head GitHub Actions run `49900144142` passed: workflow YAML parsing, npm ci, TypeScript, Worker dry-run build, database bundle parity, 413 tests (413 pass, 0 fail), and high-severity dependency audit gate. The separate TypeScript/browser syntax check run `49900144176` also passed.
+- This is a UI recovery improvement, not true streaming and not server-side idempotency. The chat API still waits for a complete JSON response; server-side idempotency and durable request/turn recovery are follow-up work before any automatic retry can be considered safe.
+- PR #75 is open and unmerged. No production deployment or database changes were made. Cloudflare preview builds are not production deployment.
+- User-provided transcript: harmless project/task actions were already present on retry, and GiGo correctly found existing records rather than creating duplicates. The UI should not infer that a failed HTTP response means the underlying request failed.
