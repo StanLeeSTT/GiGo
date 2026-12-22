@@ -14,6 +14,9 @@ This setup keeps the existing Cloudflare Worker API and Supabase project. Cloudf
 
 The `public/_routes.json` file limits Function invocation to `/api/*`; ordinary static assets continue to be served directly by Pages.
 
+Cloudflare Pages static asset requests are free and unlimited, but Pages Function requests count against the Workers Free shared daily request allowance (100,000 requests/day). The API bridge therefore uses metered Function requests in addition to the existing Worker API traffic; keep an eye on the shared Workers usage dashboard. The route filter is important because it keeps images, CSS, JavaScript, and HTML out of the Function path.
+
+
 ## GitHub / Cloudflare Pages project setup
 
 After this branch is reviewed, merged, and the Pages code is ready:
@@ -47,10 +50,11 @@ After Pages has accepted `gigo.jo3.org` under **Custom domains** and the target 
 1. In Pages → Custom domains, add `gigo.jo3.org` and complete the verification workflow.
 2. In DNSExit, replace the existing A record for host `gigo.jo3.org` with a CNAME whose target is the exact Pages hostname, for example `<project>.pages.dev`. Do not keep an A record and CNAME on the same hostname.
 3. Leave the existing `www.gigo.jo3.org` CNAME in place; it follows the root hostname.
-4. Keep DNSExit's assigned nameservers unchanged.
-5. Wait for DNS and certificate activation, then test HTTPS before announcing the domain.
+4. Before cutover, make sure no DNSExit Dynamic DNS client, router, or scheduled updater is still sending IP updates for `gigo.jo3.org`; Dynamic DNS is designed to update host records to follow a changing public IP. Stop updates for this hostname only, without disrupting other hostnames.
+5. Keep DNSExit's assigned nameservers unchanged.
+6. Wait for DNS and certificate activation, then test HTTPS before announcing the domain.
 
-Never point the hostname at the old A-record IP unless it has been independently confirmed as the intended GiGo origin. Do not disable Dynamic DNS or delete records before the replacement target is ready.
+Never point the hostname at the old A-record IP unless it has been independently confirmed as the intended GiGo origin. Do not stop the hostname's Dynamic DNS updates or delete/replace records before the Pages target is ready.
 
 ## Required smoke tests
 
@@ -63,3 +67,7 @@ Never point the hostname at the old A-record IP unless it has been independently
 - Existing `workers.dev` API health remains healthy.
 
 No DNS change, Worker production deployment, Pages production deployment, Supabase migration, or Gmail change is authorized by this code preparation alone.
+
+## Free-tier usage and failure behavior
+
+Cloudflare states that Pages Function requests count toward the Workers Free daily request quota (100,000/day shared across Workers and Pages Functions); static asset requests do not count. The bridge is restricted to `/api/*` to conserve that allowance. Review Pages → Settings → Runtime → Fail open / closed and choose **Fail closed** for this API bridge so exhausted Function quota does not return a static fallback for an API request. Recheck current Cloudflare usage and plan limits before launch.
