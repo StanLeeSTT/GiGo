@@ -26,5 +26,5 @@ test("Worker supports a validated HTTPS public app origin for auth confirmations
 });
 
 test("Telegram webhook setup prefers the configured public app origin", () => {
-  assert.match(worker, /env\.PUBLIC_APP_ORIGIN\?\.trim\(\) \|\| \(env\.ALLOWED_ORIGINS/);
+  assert.match(worker, /configuredPublicAppOrigin\(env\) \|\| \(env\.ALLOWED_ORIGINS/);
 });
