@@ -87,20 +87,23 @@ function bearerToken(request: Request): string | null {
   return match?.[1] ?? null;
 }
 
-function publicAppLoginUrl(request: Request, env: Env): string {
+function configuredPublicAppOrigin(env: Env): string | null {
   const configuredOrigin = env.PUBLIC_APP_ORIGIN?.trim();
-  if (configuredOrigin) {
-    try {
-      const parsed = new URL(configuredOrigin);
-      const normalized = configuredOrigin.replace(/\/$/, "");
-      if (parsed.protocol === "https:" && parsed.origin === normalized && !parsed.username && !parsed.password) {
-        return new URL("/login", parsed).toString();
-      }
-    } catch {
-      // Fall back to the request origin if the optional public origin is malformed.
+  if (!configuredOrigin) return null;
+  try {
+    const parsed = new URL(configuredOrigin);
+    const normalized = configuredOrigin.replace(/\/$/, "");
+    if (parsed.protocol === "https:" && parsed.origin === normalized && !parsed.username && !parsed.password) {
+      return parsed.origin;
     }
+  } catch {
+    // Ignore malformed configuration and retain the existing request-origin behavior.
   }
-  return new URL("/login", request.url).toString();
+  return null;
+}
+
+function publicAppLoginUrl(request: Request, env: Env): string {
+  return new URL("/login", configuredPublicAppOrigin(env) ?? request.url).toString();
 }
 
 function configured(env: Env): boolean {
@@ -1731,7 +1734,7 @@ export default {
       if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
       if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return json({ error: { code: "TELEGRAM_NOT_CONFIGURED", message: "Configure TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET as Cloudflare Worker secrets first." } }, 503, headers);
       try {
-        const webhookOrigin = env.PUBLIC_APP_ORIGIN?.trim() || (env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).find(value => {
+        const webhookOrigin = configuredPublicAppOrigin(env) || (env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).find(value => {
           try { const candidate = new URL(value); return candidate.protocol === "https:" && !candidate.username && !candidate.password; } catch { return false; }
         });
         if (!webhookOrigin) return json({ error: { code: "TELEGRAM_WEBHOOK_ORIGIN_NOT_CONFIGURED", message: "Set the trusted HTTPS Worker origin in ALLOWED_ORIGINS before configuring Telegram." } }, 503, headers);
