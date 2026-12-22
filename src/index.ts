@@ -25,6 +25,7 @@ export interface Env {
   SUPABASE_SERVICE_ROLE_KEY?: string;
   SUPABASE_SECRET_KEY?: string;
   ALLOWED_ORIGINS?: string;
+  PUBLIC_APP_ORIGIN?: string;
   APP_ENV?: string;
   OWNER_EMAIL?: string;
   AI_PROVIDER_POOL?: string;
@@ -84,6 +85,25 @@ function bearerToken(request: Request): string | null {
   const value = request.headers.get("authorization");
   const match = value?.match(/^Bearer\s+(.+)$/i);
   return match?.[1] ?? null;
+}
+
+function configuredPublicAppOrigin(env: Env): string | null {
+  const configuredOrigin = env.PUBLIC_APP_ORIGIN?.trim();
+  if (!configuredOrigin) return null;
+  try {
+    const parsed = new URL(configuredOrigin);
+    const normalized = configuredOrigin.replace(/\/$/, "");
+    if (parsed.protocol === "https:" && parsed.origin === normalized && !parsed.username && !parsed.password) {
+      return parsed.origin;
+    }
+  } catch {
+    // Ignore malformed configuration and retain the existing request-origin behavior.
+  }
+  return null;
+}
+
+function publicAppLoginUrl(request: Request, env: Env): string {
+  return new URL("/login", configuredPublicAppOrigin(env) ?? request.url).toString();
 }
 
 function configured(env: Env): boolean {
@@ -146,7 +166,7 @@ async function handleAuth(request: Request, env: Env, headers: Headers, action: 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ error: { code: "INVALID_EMAIL", message: "Enter a valid email address." } }, 400, headers);
     }
-    path = `/auth/v1/resend?redirect_to=${encodeURIComponent(new URL("/login", request.url).toString())}`;
+    path = `/auth/v1/resend?redirect_to=${encodeURIComponent(publicAppLoginUrl(request, env))}`;
     body = { email, type: "signup" };
   } else if (action === "signup" || action === "login") {
     const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
@@ -162,7 +182,7 @@ async function handleAuth(request: Request, env: Env, headers: Headers, action: 
       if (!ownerEmail) return json({ error: { code: "OWNER_NOT_CONFIGURED", message: "Owner-only account creation is not configured yet. Set OWNER_EMAIL on the Worker before creating the owner account." } }, 503, headers);
       if (email !== ownerEmail) return json({ error: { code: "SIGNUP_NOT_ALLOWED", message: "GiGo is a private owner workspace. This email is not authorised to create its account." } }, 403, headers);
     }
-    path = action === "signup" ? `/auth/v1/signup?redirect_to=${encodeURIComponent(new URL("/login", request.url).toString())}` : "/auth/v1/token?grant_type=password";
+    path = action === "signup" ? `/auth/v1/signup?redirect_to=${encodeURIComponent(publicAppLoginUrl(request, env))}` : "/auth/v1/token?grant_type=password";
     body = { email, password };
   } else {
     const refreshToken = typeof input.refresh_token === "string" ? input.refresh_token : "";
@@ -1714,7 +1734,7 @@ export default {
       if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
       if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return json({ error: { code: "TELEGRAM_NOT_CONFIGURED", message: "Configure TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET as Cloudflare Worker secrets first." } }, 503, headers);
       try {
-        const webhookOrigin = (env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).find(value => {
+        const webhookOrigin = configuredPublicAppOrigin(env) || (env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).find(value => {
           try { const candidate = new URL(value); return candidate.protocol === "https:" && !candidate.username && !candidate.password; } catch { return false; }
         });
         if (!webhookOrigin) return json({ error: { code: "TELEGRAM_WEBHOOK_ORIGIN_NOT_CONFIGURED", message: "Set the trusted HTTPS Worker origin in ALLOWED_ORIGINS before configuring Telegram." } }, 503, headers);
