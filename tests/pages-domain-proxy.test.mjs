@@ -22,7 +22,7 @@ test("Worker supports a validated HTTPS public app origin for auth confirmations
   assert.match(worker, /function publicAppLoginUrl\(request: Request, env: Env\)/);
   assert.match(worker, /parsed\.protocol === "https:" && parsed\.origin === normalized/);
   assert.equal((worker.match(/publicAppLoginUrl\(request, env\)/g) || []).length, 2);
-  assert.match(worker, /return new URL\("\/login", request\.url\)\.toString\(\)/);
+  assert.match(worker, /return new URL\("\/login", configuredPublicAppOrigin\(env\) \?\? request\.url\)\.toString\(\)/);
 });
 
 test("Telegram webhook setup prefers the configured public app origin", () => {
