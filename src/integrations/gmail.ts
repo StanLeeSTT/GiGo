@@ -47,9 +47,11 @@ function requiredConfig(env: GmailEnv): { clientId: string; clientSecret: string
   const clientId = env.GMAIL_CLIENT_ID?.trim() ?? "";
   const clientSecret = env.GMAIL_CLIENT_SECRET?.trim() ?? "";
   const redirectUri = env.GMAIL_REDIRECT_URI?.trim() ?? "";
+  const appOrigin = env.GMAIL_APP_ORIGIN?.trim();
   if (!clientId || !clientSecret || !redirectUri || !env.GMAIL_TOKEN_ENCRYPTION_KEY) {
     throw new Error("GMAIL_OAUTH_NOT_CONFIGURED");
   }
+  if (appOrigin && appOrigin !== "https://gigo.jo3.org") throw new Error("GMAIL_APP_ORIGIN_INVALID");
   const parsed = new URL(redirectUri);
   if (parsed.protocol !== "https:" || parsed.hostname !== "gigo.jo3.org" || parsed.port || parsed.username || parsed.password || parsed.pathname !== "/api/v1/integrations/gmail/callback" || parsed.search || parsed.hash) {
     throw new Error("GMAIL_REDIRECT_URI_INVALID");
