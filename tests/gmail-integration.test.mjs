@@ -8,7 +8,8 @@ const env = {
   SUPABASE_SECRET_KEY: "sb_secret_test_only",
   GMAIL_CLIENT_ID: "test-client.apps.googleusercontent.com",
   GMAIL_CLIENT_SECRET: "not-a-real-secret",
-  GMAIL_REDIRECT_URI: "https://gigo-api.example.workers.dev/api/v1/integrations/gmail/callback",
+  GMAIL_REDIRECT_URI: "https://gigo.jo3.org/api/v1/integrations/gmail/callback",
+  GMAIL_APP_ORIGIN: "https://gigo.jo3.org",
   GMAIL_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64")
 };
 const ownerId = "123e4567-e89b-12d3-a456-426614174000";
