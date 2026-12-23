@@ -178,6 +178,11 @@ test("Gmail integration is not a general-purpose mail sender and status never re
   assert.ok(!source.includes("mail.google.com/"));
   assert.ok(worker.includes('const isGmailOAuthCallback = url.pathname === "/api/v1/integrations/gmail/callback"'));
   assert.ok(worker.includes("&& !isGmailOAuthCallback"));
+  const optionsStart = worker.indexOf('if (request.method === "OPTIONS")');
+  const optionsEnd = worker.indexOf('if (origin && !allowedOrigin(origin, env) && !isGmailOAuthCallback)', optionsStart);
+  const gmailDispatch = worker.indexOf("const gmailResponse = await handleGmailIntegrationRequest", optionsStart);
+  assert.ok(optionsStart >= 0 && optionsEnd > optionsStart, "OPTIONS preflight branch must exist");
+  assert.ok(gmailDispatch > optionsEnd, "Gmail routes must dispatch after preflight handling, not inside OPTIONS");
 });
 
 test("Gmail OAuth tables are service-role-only and daily reservation cannot exceed ten attempts", () => {
