@@ -19,6 +19,7 @@ import { handleWhopManagementRequest } from "./integrations/whop-management";
 import { dispatchCollectionBatch } from "./collection/dispatch";
 import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, getTelegramWebhookInfo, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
 import { runTelegramAssistantTurn } from "./integrations/telegram-assistant";
+import { handleGmailIntegrationRequest } from "./integrations/gmail";
 export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -47,6 +48,11 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_BOT_USERNAME?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  GMAIL_CLIENT_ID?: string;
+  GMAIL_CLIENT_SECRET?: string;
+  GMAIL_REDIRECT_URI?: string;
+  GMAIL_TOKEN_ENCRYPTION_KEY?: string;
+  GMAIL_APP_ORIGIN?: string;
   AI?: { run(model: string, input: Record<string, unknown>): Promise<{ image?: string }> };
   ASSETS?: Fetcher;
 }
@@ -1698,6 +1704,13 @@ export default {
 
     if (request.method === "OPTIONS") {
       if (origin && !allowedOrigin(origin, env)) return json({ error: { code: "ORIGIN_NOT_ALLOWED", message: "This origin is not allowed." } }, 403);
+
+    const gmailResponse = await handleGmailIntegrationRequest(request, env, token => verifiedUserId(token, env));
+    if (gmailResponse) {
+      const responseHeaders = new Headers(gmailResponse.headers);
+      headers.forEach((value, key) => responseHeaders.set(key, value));
+      return new Response(gmailResponse.body, { status: gmailResponse.status, statusText: gmailResponse.statusText, headers: responseHeaders });
+    }
       return new Response(null, { status: 204, headers });
     }
     if (origin && !allowedOrigin(origin, env)) return json({ error: { code: "ORIGIN_NOT_ALLOWED", message: "This origin is not allowed." } }, 403);
