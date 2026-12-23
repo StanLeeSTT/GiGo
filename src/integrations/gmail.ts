@@ -79,17 +79,17 @@ async function encryptionKey(env: GmailEnv): Promise<CryptoKey> {
   return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 
-async function encryptSecret(value: string, env: GmailEnv): Promise<string> {
+async function encryptSecret(value: string, env: GmailEnv, context: string): Promise<string> {
   const nonce = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, await encryptionKey(env), new TextEncoder().encode(value));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, additionalData: new TextEncoder().encode(context) }, await encryptionKey(env), new TextEncoder().encode(value));
   return base64Url(nonce) + "." + base64Url(new Uint8Array(encrypted));
 }
 
-async function decryptSecret(value: string, env: GmailEnv): Promise<string> {
+async function decryptSecret(value: string, env: GmailEnv, context: string): Promise<string> {
   const [nonceText, encryptedText] = value.split(".");
   if (!nonceText || !encryptedText) throw new Error("GMAIL_TOKEN_CIPHERTEXT_INVALID");
   const decrypted = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: decodeBase64Url(nonceText) },
+    { name: "AES-GCM", iv: decodeBase64Url(nonceText), additionalData: new TextEncoder().encode(context) },
     await encryptionKey(env),
     decodeBase64Url(encryptedText)
   );
@@ -127,7 +127,7 @@ async function oauthStart(request: Request, env: GmailEnv, ownerId: string): Pro
   const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = await sha256(verifier);
-  const [stateHash, verifierCiphertext] = await Promise.all([sha256(state), encryptSecret(verifier, env)]);
+  const [stateHash, verifierCiphertext] = await Promise.all([sha256(state), encryptSecret(verifier, env, stateHash)]);
   const insert = await dbRequest(env, "gmail_oauth_states", {
     method: "POST",
     headers: { prefer: "return=minimal" },
@@ -180,7 +180,7 @@ async function oauthCallback(request: Request, env: GmailEnv): Promise<Response>
     return Response.redirect(safeAppUrl(request, env, "cancelled"), 303);
   }
 
-  const verifier = await decryptSecret(rows[0].code_verifier_ciphertext, env);
+  const verifier = await decryptSecret(rows[0].code_verifier_ciphertext, env, stateHash);
   const tokenResponse = await fetch(GOOGLE_TOKEN, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -203,7 +203,7 @@ async function oauthCallback(request: Request, env: GmailEnv): Promise<Response>
     return Response.redirect(safeAppUrl(request, env, "scope-error"), 303);
   }
 
-  const ciphertext = await encryptSecret(tokenPayload.refresh_token, env);
+  const ciphertext = await encryptSecret(tokenPayload.refresh_token, env, ownerId);
   const saved = await dbRequest(env, "gmail_owner_connections?on_conflict=user_id", {
     method: "POST",
     headers: { prefer: "resolution=merge-duplicates,return=minimal" },
@@ -232,7 +232,7 @@ async function gmailTestSend(request: Request, env: GmailEnv, ownerId: string): 
   if (request.method !== "POST") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
   const config = requiredConfig(env);
   const connection = await getConnection(env, ownerId);
-  if (!connection || typeof connection.refresh_token_ciphertext !== "string") {
+  if (!connection || typeof connection.refresh_token_ciphertext !== "string" || connection.sender_email !== EXPECTED_SENDER || connection.granted_scope !== GMAIL_SEND_SCOPE) {
     return reply({ error: { code: "GMAIL_NOT_CONNECTED", message: "Connect the intended Gmail account before sending a test." } }, 409);
   }
 
@@ -245,7 +245,7 @@ async function gmailTestSend(request: Request, env: GmailEnv, ownerId: string): 
     return reply({ error: { code: "GMAIL_DAILY_LIMIT_OR_RESERVATION_FAILED", message: detail.includes("GMAIL_DAILY_LIMIT_REACHED") ? "GiGo's 10-email daily limit has been reached. Try again tomorrow." : "Could not reserve a safe daily send slot. No email was sent." } }, 429);
   }
 
-  const refreshToken = await decryptSecret(connection.refresh_token_ciphertext, env);
+  const refreshToken = await decryptSecret(connection.refresh_token_ciphertext, env, ownerId);
   const refreshResponse = await fetch(GOOGLE_TOKEN, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
