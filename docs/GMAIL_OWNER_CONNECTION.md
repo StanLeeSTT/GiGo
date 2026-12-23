@@ -10,15 +10,22 @@ It does not request inbox-reading, message-listing, contacts, profile or full-ma
 
 The refresh token is encrypted with AES-256-GCM in the Worker before it is stored in a service-role-only Supabase table. OAuth state is random, hashed at rest, expires after ten minutes, is consumed once, and uses PKCE S256. The daily reservation function is atomic and hard-caps all test/send attempts at ten per Africa/Lagos calendar day. Reserved attempts are not automatically refunded.
 
-## Exact Google OAuth redirect URI
+## Production OAuth domain blocker — do not register a callback yet
 
-Google policy requires OAuth redirect URIs to use domains the app owner owns or is authorized to use. Do **not** use the shared `workers.dev` hostname as GiGo's production OAuth callback. The intended callback is on the DNSExit-assigned GiGo subdomain; control of that hostname must be verified before use:
+The proposed `gigo.jo3.org` hostname came from DNSExit's free second-level-domain offer. It is a subdomain of `jo3.org`, not a separately registered top-private domain. Google's current OAuth brand-verification rules require verification of the top private domain (for a URL such as `sub.example.com`, Google requires ownership verification of `example.com`). Therefore, proving control of only `gigo.jo3.org` with a TXT record would not establish control of `jo3.org` and is not sufficient for production OAuth verification.
 
-`https://gigo.jo3.org/api/v1/integrations/gmail/callback`
+Do not create a Google OAuth client, register this callback, add Worker secrets, or attempt production verification using this hostname unless the owner can also demonstrate authorization to verify the top-private domain `jo3.org`. A DNSExit-issued subdomain must not be described as a domain the owner owns.
 
-This callback must not be registered or used until `gigo.jo3.org` is verified as a domain you control, its HTTPS site is live, and the separate Cloudflare Pages/API proxy has passed its security review. The current domain PR is still draft and has not been deployed. The Worker code now rejects any callback host other than `gigo.jo3.org`.
+The current code temporarily pins the callback host to `gigo.jo3.org`; that pin must be changed to a newly selected and verified domain before production use. Do not substitute the shared `workers.dev` hostname: Google requires domains the app owner owns or is authorized to use.
 
-The URI must match `GMAIL_REDIRECT_URI` exactly, including path and scheme. Do not create the client or add secrets until the reviewed code, domain and migration are ready.
+The next prerequisite is a domain for which the owner can verify the top-private domain in Google Search Console. After that, update the app origin/callback configuration and the Pages proxy plan, then complete the public HTTPS homepage, privacy policy and terms requirements. The Pages domain PR remains draft and no DNS or Cloudflare changes have been made.
+
+Official Google guidance:
+- [Authorized domains and top-private-domain verification](https://developers.google.com/identity/verification/authentication-verification)
+- [OAuth policy: only use domains you own](https://developers.google.com/identity/verification/authentication-policy-compliance)
+- [Google Search Console domain verification](https://support.google.com/webmasters/answer/9008080)
+
+Once an eligible domain is chosen, the redirect URI must match `GMAIL_REDIRECT_URI` exactly, including path and scheme. Do not create the client or add secrets until the domain, reviewed code and migration are ready.
 
 ## Required Cloudflare Worker secrets
 
