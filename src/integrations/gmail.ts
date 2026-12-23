@@ -121,7 +121,10 @@ async function verifiedOwner(request: Request, verifyUser: (token: string) => Pr
 function safeAppUrl(request: Request, env: GmailEnv, status: string): string {
   const configuredOrigin = env.GMAIL_APP_ORIGIN?.trim();
   const origin = configuredOrigin ? new URL(configuredOrigin) : new URL(request.url);
-  if (origin.protocol !== "https:" || origin.origin !== (configuredOrigin ?? origin.origin)) throw new Error("GMAIL_APP_ORIGIN_INVALID");
+  if (origin.protocol !== "https:" || origin.origin !== "https://gigo.jo3.org"
+    || (configuredOrigin !== undefined && configuredOrigin !== origin.origin)) {
+    throw new Error("GMAIL_APP_ORIGIN_INVALID");
+  }
   const target = new URL("/settings", origin.origin);
   target.searchParams.set("gmail", status);
   return target.toString();
