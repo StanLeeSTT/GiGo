@@ -1814,3 +1814,15 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Do not use `workers.dev` as the OAuth redirect URI. Google policy says redirect URIs must use domains the app owner owns or is authorized to use; Google production verification also requires verified domains and a public app homepage with privacy/terms information. Official policy: https://developers.google.com/identity/protocols/oauth2/policies.
 - The Gmail feature branch is updated iteratively; retrieve the live PR #80 head SHA from GitHub before relying on any CI result or proceeding with review.
 - Next: verify exact-head CI; review PR #80; separately complete a source-level security audit of draft PR #79 and verify control of `gigo.jo3.org`. Do not merge or deploy either PR until the owner explicitly approves. After domain readiness, apply migration 0060, configure OAuth secrets in Cloudflare, create the Web OAuth client with the exact callback, connect the intended Gmail account, send one self-test, and manually inspect the From header. Only after that should the separate campaign worker be designed and reviewed.
+
+
+
+## Gmail OAuth domain eligibility checkpoint — 2026-12-23
+
+- PR #80 routing defect fixed: normal Gmail GET/POST dispatch now occurs after the OPTIONS preflight branch. Added a regression assertion that fails if Gmail dispatch is moved back inside OPTIONS.
+- Exact validation run for the routing fix: GitHub Actions run `51437874896` completed successfully. YAML validation, dependency install/audit, TypeScript, Worker build, migration bundle check and full test suite all passed.
+- PR #80 remains draft/open. No merge, deploy, migration 0060 application, Google OAuth client, Worker secret, Google authorization, DNS change or email send occurred.
+- Critical domain eligibility finding: `gigo.jo3.org` is a DNSExit-issued subdomain under `jo3.org`, not the top-private domain. Google's OAuth brand verification requires verification of the top-private domain (e.g. for `sub.example.com`, verify `example.com`). A TXT record on only `gigo.jo3.org` is not sufficient if the owner cannot verify `jo3.org`.
+- Updated `docs/GMAIL_OWNER_CONNECTION.md` to state this blocker and stop instructions to create/register the Google OAuth client against `gigo.jo3.org`. Code still temporarily pins that host and must be revised after an eligible owner-controlled domain is selected.
+- Next: obtain/use a domain where the owner can verify the top-private domain in Google Search Console; then update callback host, app origin and Pages deployment plan. Do not create OAuth credentials, configure secrets, apply migration 0060, change DNS, deploy or send until the domain and separate Pages proxy are reviewed and explicitly approved.
+- Official Google references: https://developers.google.com/identity/verification/authentication-verification and https://developers.google.com/identity/verification/authentication-policy-compliance.
