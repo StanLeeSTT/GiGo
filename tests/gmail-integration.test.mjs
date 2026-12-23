@@ -85,7 +85,7 @@ test("Gmail OAuth callback rejects a missing, expired or replayed state before t
 test("Gmail integration is not a general-purpose mail sender and status never returns token material", async () => {
   const source = readFileSync(new URL("../src/integrations/gmail.ts", import.meta.url), "utf8");
   assert.ok(source.includes('const EXPECTED_SENDER = "thegreatmind601@gmail.com"'));
-  assert.ok(source.includes('to: " + EXPECTED_SENDER'));
+  assert.ok(source.includes('To: " + EXPECTED_SENDER'));
   assert.ok(source.includes('campaign_sending_enabled: false'));
   assert.ok(source.includes('identity_verified: false'));
   assert.ok(!source.includes("messages.list"));
