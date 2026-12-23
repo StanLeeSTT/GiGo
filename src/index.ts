@@ -1703,7 +1703,8 @@ export default {
     const headers = corsHeaders(origin, env);
 
     if (request.method === "OPTIONS") {
-      if (origin && !allowedOrigin(origin, env)) return json({ error: { code: "ORIGIN_NOT_ALLOWED", message: "This origin is not allowed." } }, 403);
+      const isGmailOAuthCallback = url.pathname === "/api/v1/integrations/gmail/callback";
+    if (origin && !allowedOrigin(origin, env) && !isGmailOAuthCallback) return json({ error: { code: "ORIGIN_NOT_ALLOWED", message: "This origin is not allowed." } }, 403);
 
     const gmailResponse = await handleGmailIntegrationRequest(request, env, token => verifiedUserId(token, env));
     if (gmailResponse) {
