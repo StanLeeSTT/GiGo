@@ -304,6 +304,27 @@ export async function handleGmailIntegrationRequest(
       return reply({ data: { connected: Boolean(connection), sender_email: connection?.sender_email ?? EXPECTED_SENDER, identity_verified: connection?.identity_verified === true, connected_at: connection?.connected_at ?? null, campaign_sending_enabled: false } });
     }
     if (path === "/api/v1/integrations/gmail/test-send") return await gmailTestSend(request, env, ownerId);
+    if (path === "/api/v1/integrations/gmail/identity-confirm") {
+      if (request.method !== "POST") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
+      const body = await request.json().catch(() => null) as DbRow | null;
+      if (body?.sender_email !== EXPECTED_SENDER) return reply({ error: { code: "SENDER_CONFIRMATION_MISMATCH", message: "Type the exact intended sender address after checking the received test email." } }, 400);
+      const response = await dbRequest(env, "gmail_owner_connections?user_id=eq." + encodeURIComponent(ownerId) + "&last_test_sent_at=not.is.null", { method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify({ identity_verified: true, identity_verified_at: new Date().toISOString() }) });
+      if (!response.ok) return reply({ error: { code: "GMAIL_IDENTITY_CONFIRM_FAILED" } }, 502);
+      const rows = await response.json() as DbRow[];
+      if (!rows.length) return reply({ error: { code: "GMAIL_TEST_REQUIRED", message: "Send and inspect the Gmail test before confirming the sender." } }, 409);
+      return reply({ data: { identity_verified: true, sender_email: EXPECTED_SENDER, campaign_sending_enabled: false } });
+    }
+    if (path === "/api/v1/integrations/gmail/disconnect") {
+      if (request.method !== "POST") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
+      const connection = await getConnection(env, ownerId);
+      if (!connection || typeof connection.refresh_token_ciphertext !== "string") return reply({ data: { disconnected: true } });
+      const refreshToken = await decryptSecret(connection.refresh_token_ciphertext, env);
+      const revoked = await fetch(GOOGLE_REVOKE, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: refreshToken }), signal: AbortSignal.timeout(12000) });
+      if (!revoked.ok) return reply({ error: { code: "GMAIL_REVOKE_FAILED", message: "Google did not confirm token revocation. The saved connection remains in place; revoke GiGo under your Google Account security settings if needed." } }, 502);
+      const deleted = await dbRequest(env, "gmail_owner_connections?user_id=eq." + encodeURIComponent(ownerId), { method: "DELETE" });
+      if (!deleted.ok) return reply({ error: { code: "GMAIL_DISCONNECT_FAILED", message: "Google revoked the token, but GiGo could not remove the encrypted connection record. Retry disconnect." } }, 502);
+      return reply({ data: { disconnected: true } });
+    }
     return reply({ error: { code: "NOT_FOUND" } }, 404);
   } catch (error) {
     const code = error instanceof Error ? error.message : "GMAIL_INTEGRATION_FAILED";
