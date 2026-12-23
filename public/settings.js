@@ -36,7 +36,7 @@ async function loadGmailConnection(){
     const data=await api.request("/api/v1/integrations/gmail/status");
     if(data.connected){
       gmailStatus.textContent=data.identity_verified?"Gmail OAuth connected. You manually confirmed the test message From address as "+data.sender_email+". Campaign sending remains disabled.":"Gmail OAuth connection saved. Intended sender: "+data.sender_email+". This address is not yet verified; send the test, inspect the actual From address, then confirm it. Campaign sending remains disabled.";
-      gmailTestSend.disabled=false;gmailConfirm.disabled=!data.connected||data.identity_verified;gmailDisconnect.disabled=false;
+      gmailTestSend.disabled=false;gmailConfirm.disabled=!data.connected||data.identity_verified||!data.test_sent;gmailDisconnect.disabled=false;
       gmailConnect.textContent="Reconnect Gmail";
     }else{
       gmailStatus.textContent="Not connected. Connect the intended Gmail account to continue. No email can be sent yet.";
