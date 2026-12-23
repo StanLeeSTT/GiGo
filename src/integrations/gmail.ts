@@ -232,7 +232,7 @@ async function oauthCallback(request: Request, env: GmailEnv): Promise<Response>
 }
 
 async function getConnection(env: GmailEnv, ownerId: string): Promise<DbRow | null> {
-  const response = await dbRequest(env, "gmail_owner_connections?user_id=eq." + encodeURIComponent(ownerId) + "&select=sender_email,refresh_token_ciphertext,granted_scope,identity_verified,connected_at&limit=1");
+  const response = await dbRequest(env, "gmail_owner_connections?user_id=eq." + encodeURIComponent(ownerId) + "&select=sender_email,refresh_token_ciphertext,granted_scope,identity_verified,connected_at,last_test_sent_at&limit=1");
   if (!response.ok) throw new Error("GMAIL_CONNECTION_READ_FAILED");
   const rows = await response.json() as DbRow[];
   return rows.length === 1 ? rows[0] : null;
@@ -313,7 +313,7 @@ export async function handleGmailIntegrationRequest(
     if (path === "/api/v1/integrations/gmail/status") {
       if (request.method !== "GET") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
       const connection = await getConnection(env, ownerId);
-      return reply({ data: { connected: Boolean(connection), sender_email: connection?.sender_email ?? EXPECTED_SENDER, identity_verified: connection?.identity_verified === true, connected_at: connection?.connected_at ?? null, campaign_sending_enabled: false } });
+      return reply({ data: { connected: Boolean(connection), sender_email: connection?.sender_email ?? EXPECTED_SENDER, identity_verified: connection?.identity_verified === true, test_sent: Boolean(connection?.last_test_sent_at), connected_at: connection?.connected_at ?? null, campaign_sending_enabled: false } });
     }
     if (path === "/api/v1/integrations/gmail/test-send") return await gmailTestSend(request, env, ownerId);
     if (path === "/api/v1/integrations/gmail/identity-confirm") {
