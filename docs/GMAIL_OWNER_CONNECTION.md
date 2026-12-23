@@ -12,7 +12,7 @@ The refresh token is encrypted with AES-256-GCM in the Worker before it is store
 
 ## Exact Google OAuth redirect URI
 
-Google policy requires OAuth redirect URIs to use domains the app owner owns or is authorized to use. Do **not** use the shared `workers.dev` hostname as GiGo's production OAuth callback. The intended callback is on the user-controlled GiGo subdomain:
+Google policy requires OAuth redirect URIs to use domains the app owner owns or is authorized to use. Do **not** use the shared `workers.dev` hostname as GiGo's production OAuth callback. The intended callback is on the DNSExit-assigned GiGo subdomain; control of that hostname must be verified before use:
 
 `https://gigo.jo3.org/api/v1/integrations/gmail/callback`
 
