@@ -54,6 +54,23 @@ test("Gmail OAuth connect is owner-authenticated, uses PKCE and requests only gm
   }
 });
 
+test("Gmail OAuth refuses a shared workers.dev callback instead of using a domain GiGo does not own", async () => {
+  const unsafeEnv = {
+    ...env,
+    GMAIL_REDIRECT_URI: "https://gigo-api.thegreatmind601.workers.dev/api/v1/integrations/gmail/callback"
+  };
+  const response = await handleGmailIntegrationRequest(
+    new Request("https://gigo-api.example.workers.dev/api/v1/integrations/gmail/connect", {
+      method: "POST", headers: { authorization: "Bearer owner-session" }
+    }),
+    unsafeEnv,
+    verifyUser
+  );
+  assert.equal(response.status, 503);
+  const payload = await response.json();
+  assert.equal(payload.error.code, "GMAIL_REDIRECT_URI_INVALID");
+});
+
 test("Gmail OAuth endpoints reject requests without an authenticated owner session", async () => {
   const response = await handleGmailIntegrationRequest(
     new Request("https://gigo-api.example.workers.dev/api/v1/integrations/gmail/connect", { method: "POST" }),
