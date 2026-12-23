@@ -12,11 +12,13 @@ The refresh token is encrypted with AES-256-GCM in the Worker before it is store
 
 ## Exact Google OAuth redirect URI
 
-After the code is reviewed and the integration is approved for deployment, register this exact URI on a Google OAuth **Web application** client:
+Google policy requires OAuth redirect URIs to use domains the app owner owns or is authorized to use. Do **not** use the shared `workers.dev` hostname as GiGo's production OAuth callback. The intended callback is on the user-controlled GiGo subdomain:
 
-`https://gigo-api.thegreatmind601.workers.dev/api/v1/integrations/gmail/callback`
+`https://gigo.jo3.org/api/v1/integrations/gmail/callback`
 
-The URI must match `GMAIL_REDIRECT_URI` exactly, including path and scheme. Do not create the client or add secrets until the reviewed code and migration are deployed.
+This callback must not be registered or used until `gigo.jo3.org` is verified as a domain you control, its HTTPS site is live, and the separate Cloudflare Pages/API proxy has passed its security review. The current domain PR is still draft and has not been deployed. The Worker code now rejects any callback host other than `gigo.jo3.org`.
+
+The URI must match `GMAIL_REDIRECT_URI` exactly, including path and scheme. Do not create the client or add secrets until the reviewed code, domain and migration are ready.
 
 ## Required Cloudflare Worker secrets
 
@@ -24,9 +26,10 @@ Set these only in the Cloudflare Worker secret manager. Never commit them or pas
 
 - `GMAIL_CLIENT_ID` — Google OAuth Web client ID.
 - `GMAIL_CLIENT_SECRET` — Google OAuth Web client secret.
-- `GMAIL_REDIRECT_URI` — the exact callback URI above.
+- `GMAIL_REDIRECT_URI` — `https://gigo.jo3.org/api/v1/integrations/gmail/callback`.
+- `GMAIL_APP_ORIGIN` — `https://gigo.jo3.org` once the app is live there.
 - `GMAIL_TOKEN_ENCRYPTION_KEY` — a fresh random 32-byte key encoded as Base64.
-- `GMAIL_APP_ORIGIN` — optional bare HTTPS origin to return to after Google authorization; omit to return to the current Worker origin.
+
 
 Generate the encryption key locally with Node.js:
 
@@ -53,6 +56,7 @@ Google states that an External OAuth app left in **Testing** issues refresh toke
 
 Official references:
 - [Google OAuth web-server flow and offline access](https://developers.google.com/identity/protocols/oauth2/web-server)
+- [Google OAuth policy: use only domains you own or are authorized to use](https://developers.google.com/identity/protocols/oauth2/policies)
 - [Google OAuth refresh-token expiration and Testing-mode limit](https://developers.google.com/identity/protocols/oauth2)
 - [Gmail API send method and required scopes](https://developers.google.com/workspace/gmail/api/guides/sending)
 - [Gmail API scope classifications](https://developers.google.com/workspace/gmail/api/auth/scopes)
