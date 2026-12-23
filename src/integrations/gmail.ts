@@ -51,7 +51,7 @@ function requiredConfig(env: GmailEnv): { clientId: string; clientSecret: string
     throw new Error("GMAIL_OAUTH_NOT_CONFIGURED");
   }
   const parsed = new URL(redirectUri);
-  if (parsed.protocol !== "https:" || parsed.pathname !== "/api/v1/integrations/gmail/callback" || parsed.search || parsed.hash) {
+  if (parsed.protocol !== "https:" || parsed.hostname !== "gigo.jo3.org" || parsed.port || parsed.username || parsed.password || parsed.pathname !== "/api/v1/integrations/gmail/callback" || parsed.search || parsed.hash) {
     throw new Error("GMAIL_REDIRECT_URI_INVALID");
   }
   return { clientId, clientSecret, redirectUri };
