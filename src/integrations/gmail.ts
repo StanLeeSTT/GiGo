@@ -1,0 +1,313 @@
+/**
+ * Owner-only Gmail OAuth and self-test integration.
+ *
+ * This module requests only gmail.send. It never reads inbox messages.
+ * Production campaign delivery remains disabled; this module can only send
+ * a one-recipient connection test to the configured owner sender address.
+ */
+export interface GmailEnv {
+  SUPABASE_URL?: string;
+  SUPABASE_SECRET_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  GMAIL_CLIENT_ID?: string;
+  GMAIL_CLIENT_SECRET?: string;
+  GMAIL_REDIRECT_URI?: string;
+  GMAIL_TOKEN_ENCRYPTION_KEY?: string;
+  GMAIL_APP_ORIGIN?: string;
+}
+
+const EXPECTED_SENDER = "thegreatmind601@gmail.com";
+const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
+const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
+const GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke";
+
+type DbRow = Record<string, unknown>;
+
+function reply(data: Record<string, unknown>, status = 200, headers: HeadersInit = {}): Response {
+  const result = new Headers(headers);
+  result.set("content-type", "application/json; charset=utf-8");
+  result.set("cache-control", "no-store");
+  result.set("x-content-type-options", "nosniff");
+  return new Response(JSON.stringify(data), { status, headers: result });
+}
+
+function serviceHeaders(env: GmailEnv): Record<string, string> {
+  const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!env.SUPABASE_URL || !key) throw new Error("GMAIL_DATABASE_NOT_CONFIGURED");
+  return {
+    apikey: key,
+    ...(key.startsWith("sb_secret_") ? {} : { authorization: "Bearer " + key }),
+    accept: "application/json",
+    "content-type": "application/json"
+  };
+}
+
+function requiredConfig(env: GmailEnv): { clientId: string; clientSecret: string; redirectUri: string } {
+  const clientId = env.GMAIL_CLIENT_ID?.trim() ?? "";
+  const clientSecret = env.GMAIL_CLIENT_SECRET?.trim() ?? "";
+  const redirectUri = env.GMAIL_REDIRECT_URI?.trim() ?? "";
+  if (!clientId || !clientSecret || !redirectUri || !env.GMAIL_TOKEN_ENCRYPTION_KEY) {
+    throw new Error("GMAIL_OAUTH_NOT_CONFIGURED");
+  }
+  const parsed = new URL(redirectUri);
+  if (parsed.protocol !== "https:" || parsed.pathname !== "/api/v1/integrations/gmail/callback" || parsed.search || parsed.hash) {
+    throw new Error("GMAIL_REDIRECT_URI_INVALID");
+  }
+  return { clientId, clientSecret, redirectUri };
+}
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function decodeBase64Url(value: string): Uint8Array {
+  const normal = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normal + "=".repeat((4 - normal.length % 4) % 4));
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+
+async function sha256(value: string): Promise<string> {
+  return base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+}
+
+async function encryptionKey(env: GmailEnv): Promise<CryptoKey> {
+  const raw = decodeBase64Url(env.GMAIL_TOKEN_ENCRYPTION_KEY!.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, ""));
+  if (raw.byteLength !== 32) throw new Error("GMAIL_ENCRYPTION_KEY_INVALID");
+  return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+async function encryptSecret(value: string, env: GmailEnv): Promise<string> {
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, await encryptionKey(env), new TextEncoder().encode(value));
+  return base64Url(nonce) + "." + base64Url(new Uint8Array(encrypted));
+}
+
+async function decryptSecret(value: string, env: GmailEnv): Promise<string> {
+  const [nonceText, encryptedText] = value.split(".");
+  if (!nonceText || !encryptedText) throw new Error("GMAIL_TOKEN_CIPHERTEXT_INVALID");
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: decodeBase64Url(nonceText) },
+    await encryptionKey(env),
+    decodeBase64Url(encryptedText)
+  );
+  return new TextDecoder().decode(decrypted);
+}
+
+async function dbRequest(env: GmailEnv, path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(serviceHeaders(env));
+  new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+  return fetch(new URL("/rest/v1/" + path, env.SUPABASE_URL!), {
+    ...init,
+    headers,
+    signal: init.signal ?? AbortSignal.timeout(12000)
+  });
+}
+
+async function verifiedOwner(request: Request, verifyUser: (token: string) => Promise<string | null>): Promise<string | null> {
+  const header = request.headers.get("authorization") ?? "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  return match ? verifyUser(match[1]) : null;
+}
+
+function safeAppUrl(request: Request, env: GmailEnv, status: string): string {
+  const configuredOrigin = env.GMAIL_APP_ORIGIN?.trim();
+  const origin = configuredOrigin ? new URL(configuredOrigin) : new URL(request.url);
+  if (origin.protocol !== "https:" || origin.origin !== (configuredOrigin ?? origin.origin)) throw new Error("GMAIL_APP_ORIGIN_INVALID");
+  const target = new URL("/settings", origin.origin);
+  target.searchParams.set("gmail", status);
+  return target.toString();
+}
+
+async function oauthStart(request: Request, env: GmailEnv, ownerId: string): Promise<Response> {
+  const config = requiredConfig(env);
+  if (request.method !== "POST") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
+  const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = await sha256(verifier);
+  const [stateHash, verifierCiphertext] = await Promise.all([sha256(state), encryptSecret(verifier, env)]);
+  const insert = await dbRequest(env, "gmail_oauth_states", {
+    method: "POST",
+    headers: { prefer: "return=minimal" },
+    body: JSON.stringify({
+      state_hash: stateHash,
+      user_id: ownerId,
+      code_verifier_ciphertext: verifierCiphertext,
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+    })
+  });
+  if (!insert.ok) return reply({ error: { code: "GMAIL_STATE_CREATE_FAILED", message: "Could not safely start Gmail authorization. Apply the Gmail OAuth migration first." } }, 503);
+
+  const auth = new URL(GOOGLE_AUTH);
+  auth.searchParams.set("client_id", config.clientId);
+  auth.searchParams.set("redirect_uri", config.redirectUri);
+  auth.searchParams.set("response_type", "code");
+  auth.searchParams.set("scope", GMAIL_SEND_SCOPE);
+  auth.searchParams.set("access_type", "offline");
+  auth.searchParams.set("prompt", "consent select_account");
+  auth.searchParams.set("include_granted_scopes", "false");
+  auth.searchParams.set("state", state);
+  auth.searchParams.set("code_challenge", challenge);
+  auth.searchParams.set("code_challenge_method", "S256");
+  return reply({ data: { authorization_url: auth.toString(), scope: GMAIL_SEND_SCOPE, sender: EXPECTED_SENDER } });
+}
+
+async function oauthCallback(request: Request, env: GmailEnv): Promise<Response> {
+  const config = requiredConfig(env);
+  const url = new URL(request.url);
+  const state = url.searchParams.get("state") ?? "";
+  const code = url.searchParams.get("code") ?? "";
+  const googleError = url.searchParams.get("error");
+  if (!state || state.length > 200) return reply({ error: { code: "GMAIL_OAUTH_STATE_INVALID" } }, 400);
+  const stateHash = await sha256(state);
+  const now = new Date().toISOString();
+  const consumed = await dbRequest(env, "gmail_oauth_states?state_hash=eq." + encodeURIComponent(stateHash) + "&consumed_at=is.null&expires_at=gt." + encodeURIComponent(now) + "&select=user_id,code_verifier_ciphertext", {
+    method: "PATCH",
+    headers: { prefer: "return=representation" },
+    body: JSON.stringify({ consumed_at: now })
+  });
+  if (!consumed.ok) return reply({ error: { code: "GMAIL_OAUTH_STATE_CHECK_FAILED" } }, 503);
+  const rows = await consumed.json() as DbRow[];
+  if (!Array.isArray(rows) || rows.length !== 1 || typeof rows[0].user_id !== "string" || typeof rows[0].code_verifier_ciphertext !== "string") {
+    return reply({ error: { code: "GMAIL_OAUTH_STATE_EXPIRED_OR_REPLAYED" } }, 400);
+  }
+  const ownerId = rows[0].user_id;
+  await dbRequest(env, "gmail_oauth_states?state_hash=eq." + encodeURIComponent(stateHash), { method: "DELETE" });
+
+  if (googleError || !code || code.length > 4096) {
+    return Response.redirect(safeAppUrl(request, env, "cancelled"), 303);
+  }
+
+  const verifier = await decryptSecret(rows[0].code_verifier_ciphertext, env);
+  const tokenResponse = await fetch(GOOGLE_TOKEN, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      redirect_uri: config.redirectUri,
+      grant_type: "authorization_code",
+      code_verifier: verifier
+    }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const tokenPayload = await tokenResponse.json().catch(() => ({})) as DbRow;
+  if (!tokenResponse.ok || typeof tokenPayload.refresh_token !== "string") {
+    return Response.redirect(safeAppUrl(request, env, "error"), 303);
+  }
+  const scopes = typeof tokenPayload.scope === "string" ? tokenPayload.scope.split(" ") : [];
+  if (!scopes.includes(GMAIL_SEND_SCOPE) || scopes.some(scope => scope !== GMAIL_SEND_SCOPE)) {
+    return Response.redirect(safeAppUrl(request, env, "scope-error"), 303);
+  }
+
+  const ciphertext = await encryptSecret(tokenPayload.refresh_token, env);
+  const saved = await dbRequest(env, "gmail_owner_connections?on_conflict=user_id", {
+    method: "POST",
+    headers: { prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({
+      user_id: ownerId,
+      sender_email: EXPECTED_SENDER,
+      refresh_token_ciphertext: ciphertext,
+      granted_scope: GMAIL_SEND_SCOPE,
+      identity_verified: false,
+      connected_at: new Date().toISOString(),
+      revoked_at: null
+    })
+  });
+  if (!saved.ok) return Response.redirect(safeAppUrl(request, env, "save-error"), 303);
+  return Response.redirect(safeAppUrl(request, env, "connected"), 303);
+}
+
+async function getConnection(env: GmailEnv, ownerId: string): Promise<DbRow | null> {
+  const response = await dbRequest(env, "gmail_owner_connections?user_id=eq." + encodeURIComponent(ownerId) + "&select=sender_email,refresh_token_ciphertext,granted_scope,identity_verified,connected_at&limit=1");
+  if (!response.ok) throw new Error("GMAIL_CONNECTION_READ_FAILED");
+  const rows = await response.json() as DbRow[];
+  return rows.length === 1 ? rows[0] : null;
+}
+
+async function gmailTestSend(request: Request, env: GmailEnv, ownerId: string): Promise<Response> {
+  if (request.method !== "POST") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
+  const config = requiredConfig(env);
+  const connection = await getConnection(env, ownerId);
+  if (!connection || typeof connection.refresh_token_ciphertext !== "string") {
+    return reply({ error: { code: "GMAIL_NOT_CONNECTED", message: "Connect the intended Gmail account before sending a test." } }, 409);
+  }
+
+  const reservation = await dbRequest(env, "rpc/gigo_reserve_gmail_daily_send", {
+    method: "POST",
+    body: JSON.stringify({ p_owner_id: ownerId, p_daily_limit: 10 })
+  });
+  if (!reservation.ok) {
+    const detail = await reservation.text();
+    return reply({ error: { code: "GMAIL_DAILY_LIMIT_OR_RESERVATION_FAILED", message: detail.includes("GMAIL_DAILY_LIMIT_REACHED") ? "GiGo's 10-email daily limit has been reached. Try again tomorrow." : "Could not reserve a safe daily send slot. No email was sent." } }, 429);
+  }
+
+  const refreshToken = await decryptSecret(connection.refresh_token_ciphertext, env);
+  const refreshResponse = await fetch(GOOGLE_TOKEN, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const refreshed = await refreshResponse.json().catch(() => ({})) as DbRow;
+  if (!refreshResponse.ok || typeof refreshed.access_token !== "string") {
+    return reply({ error: { code: "GMAIL_REAUTH_REQUIRED", message: "Google could not refresh the Gmail authorization. Reconnect Gmail; no test email was sent." } }, 409);
+  }
+
+  const subject = "GiGo Gmail connection test";
+  const body = "This is a one-time test from GiGo. It confirms that the connected Gmail account can send through the Gmail API. No campaign email has been sent.\r\n\r\n— STANLEE";
+  const mime = [
+    "From: STANLEE <" + EXPECTED_SENDER + ">",
+    "To: " + EXPECTED_SENDER,
+    "Subject: " + subject,
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: 8bit",
+    "",
+    body
+  ].join("\r\n");
+  const raw = base64Url(new TextEncoder().encode(mime));
+  const sendResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: { authorization: "Bearer " + refreshed.access_token, "content-type": "application/json" },
+    body: JSON.stringify({ raw }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const sent = await sendResponse.json().catch(() => ({})) as DbRow;
+  if (!sendResponse.ok || typeof sent.id !== "string") {
+    return reply({ error: { code: "GMAIL_TEST_SEND_FAILED", message: "Gmail rejected the test. The reserved daily slot remains consumed to prevent exceeding the safety cap." } }, sendResponse.status === 429 ? 429 : 502);
+  }
+  return reply({ data: { sent: true, message_id: sent.id, to: EXPECTED_SENDER, expected_from: EXPECTED_SENDER, identity_verification_required: true, daily_limit: 10, note: "Check the received message's actual From address. GiGo has not enabled campaign sending." } });
+}
+
+export async function handleGmailIntegrationRequest(
+  request: Request,
+  env: GmailEnv,
+  verifyUser: (token: string) => Promise<string | null>
+): Promise<Response | null> {
+  const path = new URL(request.url).pathname;
+  if (!path.startsWith("/api/v1/integrations/gmail/")) return null;
+  try {
+    if (path === "/api/v1/integrations/gmail/callback") {
+      if (request.method !== "GET") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
+      return await oauthCallback(request, env);
+    }
+    const ownerId = await verifiedOwner(request, verifyUser);
+    if (!ownerId) return reply({ error: { code: "UNAUTHENTICATED", message: "Sign in as the GiGo owner to manage Gmail." } }, 401);
+    if (path === "/api/v1/integrations/gmail/connect") return await oauthStart(request, env, ownerId);
+    if (path === "/api/v1/integrations/gmail/status") {
+      if (request.method !== "GET") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
+      const connection = await getConnection(env, ownerId);
+      return reply({ data: { connected: Boolean(connection), sender_email: connection?.sender_email ?? EXPECTED_SENDER, identity_verified: connection?.identity_verified === true, connected_at: connection?.connected_at ?? null, campaign_sending_enabled: false } });
+    }
+    if (path === "/api/v1/integrations/gmail/test-send") return await gmailTestSend(request, env, ownerId);
+    return reply({ error: { code: "NOT_FOUND" } }, 404);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "GMAIL_INTEGRATION_FAILED";
+    const status = code === "GMAIL_OAUTH_NOT_CONFIGURED" || code === "GMAIL_DATABASE_NOT_CONFIGURED" ? 503 : 500;
+    return reply({ error: { code: status === 503 ? code : "GMAIL_INTEGRATION_FAILED", message: status === 503 ? "Gmail integration configuration is incomplete. No email was sent." : "The Gmail integration request failed safely. No credentials or provider response were exposed." } }, status);
+  }
+}
