@@ -167,6 +167,7 @@ test("Gmail OAuth callback rejects a missing, expired or replayed state before t
 
 test("Gmail integration is not a general-purpose mail sender and status never returns token material", async () => {
   const source = readFileSync(new URL("../src/integrations/gmail.ts", import.meta.url), "utf8");
+  const worker = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
   assert.ok(source.includes('const EXPECTED_SENDER = "thegreatmind601@gmail.com"'));
   assert.ok(source.includes('To: " + EXPECTED_SENDER'));
   assert.ok(source.includes('campaign_sending_enabled: false'));
@@ -175,6 +176,8 @@ test("Gmail integration is not a general-purpose mail sender and status never re
   assert.ok(!source.includes("messages.get"));
   assert.ok(!source.includes("gmail.readonly"));
   assert.ok(!source.includes("mail.google.com/"));
+  assert.ok(worker.includes('const isGmailOAuthCallback = url.pathname === "/api/v1/integrations/gmail/callback"'));
+  assert.ok(worker.includes("&& !isGmailOAuthCallback"));
 });
 
 test("Gmail OAuth tables are service-role-only and daily reservation cannot exceed ten attempts", () => {
