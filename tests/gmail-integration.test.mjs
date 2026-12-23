@@ -62,6 +62,70 @@ test("Gmail OAuth endpoints reject requests without an authenticated owner sessi
   assert.equal(response.status, 401);
 });
 
+test("Gmail OAuth callback consumes state, validates PKCE and stores only an encrypted refresh token", async () => {
+  const originalFetch = globalThis.fetch;
+  let stateRecord = null;
+  let connectionRecord = null;
+  let exchangeBody = null;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/gmail_oauth_states" && init.method === "POST") {
+      stateRecord = JSON.parse(init.body);
+      return new Response(null, { status: 201 });
+    }
+    if (url.pathname === "/rest/v1/gmail_oauth_states" && init.method === "PATCH") {
+      assert.ok(stateRecord);
+      assert.ok(url.searchParams.get("state_hash"));
+      return new Response(JSON.stringify([{
+        user_id: ownerId,
+        code_verifier_ciphertext: stateRecord.code_verifier_ciphertext
+      }]), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.pathname === "/rest/v1/gmail_oauth_states" && init.method === "DELETE") return new Response(null, { status: 204 });
+    if (url.origin === "https://oauth2.googleapis.com" && url.pathname === "/token") {
+      exchangeBody = new URLSearchParams(init.body);
+      assert.equal(exchangeBody.get("code"), "one-time-google-code");
+      assert.ok(exchangeBody.get("code_verifier"));
+      return new Response(JSON.stringify({
+        refresh_token: "refresh-token-that-must-not-be-stored-in-plaintext",
+        scope: "https://www.googleapis.com/auth/gmail.send"
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.pathname === "/rest/v1/gmail_owner_connections") {
+      connectionRecord = JSON.parse(init.body);
+      return new Response(null, { status: 201 });
+    }
+    throw new Error("Unexpected fetch in Gmail OAuth callback test: " + url.toString());
+  };
+  try {
+    const start = await handleGmailIntegrationRequest(
+      new Request("https://gigo-api.example.workers.dev/api/v1/integrations/gmail/connect", {
+        method: "POST", headers: { authorization: "Bearer owner-session" }
+      }),
+      env,
+      verifyUser
+    );
+    const authUrl = new URL((await start.json()).data.authorization_url);
+    const callback = await handleGmailIntegrationRequest(
+      new Request("https://gigo-api.example.workers.dev/api/v1/integrations/gmail/callback?state=" +
+        encodeURIComponent(authUrl.searchParams.get("state")) + "&code=one-time-google-code"),
+      env,
+      verifyUser
+    );
+    assert.equal(callback.status, 303);
+    assert.match(callback.headers.get("location"), /gmail=connected/);
+    assert.ok(exchangeBody);
+    assert.equal(connectionRecord.user_id, ownerId);
+    assert.equal(connectionRecord.sender_email, "thegreatmind601@gmail.com");
+    assert.equal(connectionRecord.granted_scope, "https://www.googleapis.com/auth/gmail.send");
+    assert.equal(connectionRecord.identity_verified, false);
+    assert.ok(connectionRecord.refresh_token_ciphertext.includes("."));
+    assert.ok(!connectionRecord.refresh_token_ciphertext.includes("refresh-token-that-must-not-be-stored-in-plaintext"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Gmail OAuth callback rejects a missing, expired or replayed state before token exchange", async () => {
   const originalFetch = globalThis.fetch;
   let tokenExchangeAttempted = false;
