@@ -213,6 +213,8 @@ async function oauthCallback(request: Request, env: GmailEnv): Promise<Response>
       refresh_token_ciphertext: ciphertext,
       granted_scope: GMAIL_SEND_SCOPE,
       identity_verified: false,
+      identity_verified_at: null,
+      last_test_sent_at: null,
       connected_at: new Date().toISOString(),
       revoked_at: null
     })
