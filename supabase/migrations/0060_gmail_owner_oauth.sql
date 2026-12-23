@@ -40,6 +40,7 @@ alter table public.gmail_daily_send_usage enable row level security;
 revoke all on public.gmail_oauth_states from public, anon, authenticated;
 revoke all on public.gmail_owner_connections from public, anon, authenticated;
 revoke all on public.gmail_daily_send_usage from public, anon, authenticated;
+grant select, insert, update, delete on public.gmail_oauth_states, public.gmail_owner_connections to service_role;
 
 create or replace function public.gigo_reserve_gmail_daily_send(
   p_owner_id uuid,
@@ -59,12 +60,12 @@ begin
     raise exception 'GMAIL_OWNER_REQUIRED' using errcode = '22023';
   end if;
 
-  insert into public.gmail_daily_send_usage(user_id, local_send_date, attempted_count)
+  insert into public.gmail_daily_send_usage as usage(user_id, local_send_date, attempted_count)
   values (p_owner_id, local_date, 1)
   on conflict (user_id, local_send_date) do update
-    set attempted_count = public.gmail_daily_send_usage.attempted_count + 1,
+    set attempted_count = usage.attempted_count + 1,
         updated_at = now()
-    where public.gmail_daily_send_usage.attempted_count < safe_limit
+    where usage.attempted_count < safe_limit
   returning attempted_count into reserved_count;
 
   if reserved_count is null then
