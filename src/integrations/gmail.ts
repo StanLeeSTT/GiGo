@@ -149,6 +149,7 @@ async function oauthStart(request: Request, env: GmailEnv, ownerId: string): Pro
 
   const auth = new URL(GOOGLE_AUTH);
   auth.searchParams.set("client_id", config.clientId);
+  auth.searchParams.set("login_hint", EXPECTED_SENDER);
   auth.searchParams.set("redirect_uri", config.redirectUri);
   auth.searchParams.set("response_type", "code");
   auth.searchParams.set("scope", GMAIL_SEND_SCOPE);
@@ -339,7 +340,7 @@ export async function handleGmailIntegrationRequest(
     return reply({ error: { code: "NOT_FOUND" } }, 404);
   } catch (error) {
     const code = error instanceof Error ? error.message : "GMAIL_INTEGRATION_FAILED";
-    const status = code === "GMAIL_OAUTH_NOT_CONFIGURED" || code === "GMAIL_DATABASE_NOT_CONFIGURED" ? 503 : 500;
+    const status = code === "GMAIL_OAUTH_NOT_CONFIGURED" || code === "GMAIL_DATABASE_NOT_CONFIGURED" || code === "GMAIL_REDIRECT_URI_INVALID" ? 503 : 500;
     return reply({ error: { code: status === 503 ? code : "GMAIL_INTEGRATION_FAILED", message: status === 503 ? "Gmail integration configuration is incomplete. No email was sent." : "The Gmail integration request failed safely. No credentials or provider response were exposed." } }, status);
   }
 }
