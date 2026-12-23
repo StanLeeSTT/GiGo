@@ -40,6 +40,7 @@ test("Gmail OAuth connect is owner-authenticated, uses PKCE and requests only gm
     assert.equal(authorization.searchParams.get("access_type"), "offline");
     assert.equal(authorization.searchParams.get("code_challenge_method"), "S256");
     assert.equal(authorization.searchParams.get("response_type"), "code");
+    assert.equal(authorization.searchParams.get("login_hint"), "thegreatmind601@gmail.com");
     assert.ok(authorization.searchParams.get("state").length >= 40);
     assert.ok(authorization.searchParams.get("code_challenge").length >= 40);
     assert.equal(payload.data.sender, "thegreatmind601@gmail.com");
