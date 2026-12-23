@@ -69,6 +69,12 @@ function decodeBase64Url(value: string): Uint8Array {
   return Uint8Array.from(binary, character => character.charCodeAt(0));
 }
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
 async function sha256(value: string): Promise<string> {
   return base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
 }
@@ -76,12 +82,12 @@ async function sha256(value: string): Promise<string> {
 async function encryptionKey(env: GmailEnv): Promise<CryptoKey> {
   const raw = decodeBase64Url(env.GMAIL_TOKEN_ENCRYPTION_KEY!.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, ""));
   if (raw.byteLength !== 32) throw new Error("GMAIL_ENCRYPTION_KEY_INVALID");
-  return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+  return crypto.subtle.importKey("raw", toArrayBuffer(raw), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 
 async function encryptSecret(value: string, env: GmailEnv, context: string): Promise<string> {
   const nonce = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, additionalData: new TextEncoder().encode(context) }, await encryptionKey(env), new TextEncoder().encode(value));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: toArrayBuffer(nonce), additionalData: toArrayBuffer(new TextEncoder().encode(context)) }, await encryptionKey(env), toArrayBuffer(new TextEncoder().encode(value)));
   return base64Url(nonce) + "." + base64Url(new Uint8Array(encrypted));
 }
 
@@ -89,9 +95,9 @@ async function decryptSecret(value: string, env: GmailEnv, context: string): Pro
   const [nonceText, encryptedText] = value.split(".");
   if (!nonceText || !encryptedText) throw new Error("GMAIL_TOKEN_CIPHERTEXT_INVALID");
   const decrypted = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: decodeBase64Url(nonceText), additionalData: new TextEncoder().encode(context) },
+    { name: "AES-GCM", iv: toArrayBuffer(decodeBase64Url(nonceText)), additionalData: toArrayBuffer(new TextEncoder().encode(context)) },
     await encryptionKey(env),
-    decodeBase64Url(encryptedText)
+    toArrayBuffer(decodeBase64Url(encryptedText))
   );
   return new TextDecoder().decode(decrypted);
 }
@@ -127,7 +133,8 @@ async function oauthStart(request: Request, env: GmailEnv, ownerId: string): Pro
   const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = await sha256(verifier);
-  const [stateHash, verifierCiphertext] = await Promise.all([sha256(state), encryptSecret(verifier, env, stateHash)]);
+  const stateHash = await sha256(state);
+  const verifierCiphertext = await encryptSecret(verifier, env, stateHash);
   const insert = await dbRequest(env, "gmail_oauth_states", {
     method: "POST",
     headers: { prefer: "return=minimal" },
@@ -322,7 +329,7 @@ export async function handleGmailIntegrationRequest(
       if (request.method !== "POST") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
       const connection = await getConnection(env, ownerId);
       if (!connection || typeof connection.refresh_token_ciphertext !== "string") return reply({ data: { disconnected: true } });
-      const refreshToken = await decryptSecret(connection.refresh_token_ciphertext, env);
+      const refreshToken = await decryptSecret(connection.refresh_token_ciphertext, env, ownerId);
       const revoked = await fetch(GOOGLE_REVOKE, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: refreshToken }), signal: AbortSignal.timeout(12000) });
       if (!revoked.ok) return reply({ error: { code: "GMAIL_REVOKE_FAILED", message: "Google did not confirm token revocation. The saved connection remains in place; revoke GiGo under your Google Account security settings if needed." } }, 502);
       const deleted = await dbRequest(env, "gmail_owner_connections?user_id=eq." + encodeURIComponent(ownerId), { method: "DELETE" });
