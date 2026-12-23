@@ -280,7 +280,8 @@ async function gmailTestSend(request: Request, env: GmailEnv, ownerId: string): 
   if (!sendResponse.ok || typeof sent.id !== "string") {
     return reply({ error: { code: "GMAIL_TEST_SEND_FAILED", message: "Gmail rejected the test. The reserved daily slot remains consumed to prevent exceeding the safety cap." } }, sendResponse.status === 429 ? 429 : 502);
   }
-  await dbRequest(env, "gmail_owner_connections?user_id=eq." + encodeURIComponent(ownerId), { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ last_test_sent_at: new Date().toISOString() }) });
+  const recorded = await dbRequest(env, "gmail_owner_connections?user_id=eq." + encodeURIComponent(ownerId), { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ last_test_sent_at: new Date().toISOString() }) });
+  if (!recorded.ok) return reply({ error: { code: "GMAIL_TEST_SENT_AUDIT_FAILED", message: "Gmail accepted the test, but GiGo could not record the test status. Do not resend until the connection status is checked." } }, 502);
   return reply({ data: { sent: true, message_id: sent.id, to: EXPECTED_SENDER, expected_from: EXPECTED_SENDER, identity_verification_required: true, daily_limit: 10, note: "Check the received message's actual From address. GiGo has not enabled campaign sending." } });
 }
 
