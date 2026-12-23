@@ -29,6 +29,52 @@ if(signatureInput&&signatureButton&&signatureStatus){
   });
 }
 
+const gmailStatus=document.querySelector("#gmail-status"),gmailConnect=document.querySelector("#gmail-connect"),gmailTestSend=document.querySelector("#gmail-test-send"),gmailConfirm=document.querySelector("#gmail-confirm-identity"),gmailDisconnect=document.querySelector("#gmail-disconnect");
+async function loadGmailConnection(){
+  if(!gmailStatus)return;
+  try{
+    const data=await api.request("/api/v1/integrations/gmail/status");
+    if(data.connected){
+      gmailStatus.textContent=data.identity_verified?"Gmail OAuth connected. You manually confirmed the test message From address as "+data.sender_email+". Campaign sending remains disabled.":"Gmail OAuth connection saved. Intended sender: "+data.sender_email+". This address is not yet verified; send the test, inspect the actual From address, then confirm it. Campaign sending remains disabled.";
+      gmailTestSend.disabled=false;gmailConfirm.disabled=!data.connected||data.identity_verified||!data.test_sent;gmailDisconnect.disabled=false;
+      gmailConnect.textContent="Reconnect Gmail";
+    }else{
+      gmailStatus.textContent="Not connected. Connect the intended Gmail account to continue. No email can be sent yet.";
+      gmailTestSend.disabled=true;gmailConfirm.disabled=true;gmailDisconnect.disabled=true;gmailConnect.textContent="Connect intended Gmail account";
+    }
+    const outcome=new URLSearchParams(location.search).get("gmail");
+    if(outcome)gmailStatus.textContent+=" OAuth result: "+outcome+".";
+  }catch(error){
+    gmailStatus.textContent="Gmail connection status unavailable: "+error.message+" Confirm migration 0060 and server secrets are configured.";
+    gmailTestSend.disabled=true;gmailConfirm.disabled=true;gmailDisconnect.disabled=true;
+  }
+}
+if(gmailConnect)gmailConnect.addEventListener("click",async()=>{
+  gmailConnect.disabled=true;gmailStatus.textContent="Preparing secure Google authorization…";
+  try{const data=await api.request("/api/v1/integrations/gmail/connect",{method:"POST",body:JSON.stringify({})});if(!data.authorization_url)throw new Error("Google authorization URL was not returned.");location.assign(data.authorization_url);}
+  catch(error){gmailStatus.textContent="Could not start Gmail connection: "+error.message;gmailConnect.disabled=false;}
+});
+if(gmailTestSend)gmailTestSend.addEventListener("click",async()=>{
+  if(!confirm("Send one test email to the intended Gmail address "+ "thegreatmind601@gmail.com" + "? This uses one of the 10 daily send slots."))return;
+  gmailTestSend.disabled=true;gmailStatus.textContent="Sending the one-time Gmail connection test to your own address…";
+  try{const data=await api.request("/api/v1/integrations/gmail/test-send",{method:"POST",body:JSON.stringify({})});gmailStatus.textContent="Test accepted by Gmail. Check the received email and verify its actual From address is "+data.expected_from+". Campaign sending is still disabled.";gmailConfirm.disabled=false;}
+  catch(error){gmailStatus.textContent="Gmail test was not confirmed: "+error.message;}
+  finally{gmailTestSend.disabled=false;}
+});
+if(gmailConfirm)gmailConfirm.addEventListener("click",async()=>{
+  const typed=prompt("Only after checking the received test email, type its exact From address:","");
+  if(typed===null)return;
+  try{await api.request("/api/v1/integrations/gmail/identity-confirm",{method:"POST",body:JSON.stringify({sender_email:typed.trim().toLowerCase()})});gmailStatus.textContent="Sender address manually confirmed. Campaign sending remains disabled until the separate send-worker review.";gmailConfirm.disabled=true;}
+  catch(error){gmailStatus.textContent="Sender confirmation failed: "+error.message;}
+});
+if(gmailDisconnect)gmailDisconnect.addEventListener("click",async()=>{
+  if(!confirm("Disconnect GiGo from Gmail and revoke its Google refresh token?"))return;
+  gmailDisconnect.disabled=true;gmailStatus.textContent="Revoking Gmail authorization…";
+  try{await api.request("/api/v1/integrations/gmail/disconnect",{method:"POST",body:JSON.stringify({})});gmailStatus.textContent="Gmail disconnected and authorization revoked.";await loadGmailConnection();}
+  catch(error){gmailStatus.textContent="Gmail disconnect failed: "+error.message;gmailDisconnect.disabled=false;}
+});
+loadGmailConnection();
+
 const autonomyStatus=document.querySelector("#autonomy-status"),initializeAutonomy=document.querySelector("#initialize-autonomy"),toggleAutonomyPause=document.querySelector("#toggle-autonomy-pause"),autonomyPolicies=document.querySelector("#autonomy-policies"),autonomyAudit=document.querySelector("#autonomy-audit"),autonomyApprovals=document.querySelector("#autonomy-approvals");
 if(autonomyStatus&&initializeAutonomy&&toggleAutonomyPause&&autonomyPolicies){
   let autonomyState=null;

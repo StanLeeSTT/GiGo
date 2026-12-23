@@ -1790,3 +1790,39 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - No Apify or Decodo provider request has been made yet. No collection batch has run. To perform the explicitly authorized one-shot check, dispatch only `GiGo targeted Apify and Decodo credential health check` on main from GitHub Actions: `https://github.com/StanLeeSTT/GiGo/actions/workflows/provider-targeted-health.yml`. The connected GitHub actions toolset does not expose workflow dispatch, so owner UI action is required.
 - External execution policy toggle is enabled, but the runtime still does not have a complete campaign-bound approval consumption and sender activation path. No real email, publishing or outreach is operational. Financial execution stays hard-denied.
 - Next priority for tomorrow: verify targeted provider workflow result; verify/deploy merged Worker changes to Cloudflare production; perform a controlled signed-in smoke test of chat, projects/tasks, research save/list, scheduler/Telegram briefing and autonomy audit; fix only blockers found. Do not promise full launch until production checks pass.
+
+
+# GiGo Gmail integration checkpoint — 2026-12-23
+
+- Created isolated branch `feat/gmail-owner-oauth` from main commit `be6384e53bdfe3853e28c652459552d4d4de4349`. No production deployment, Supabase migration, OAuth client creation, Google authorization, DNS change or email send occurred.
+- Added `src/integrations/gmail.ts` with owner-authenticated Gmail OAuth connect/status/test-send/identity-confirm/disconnect routes. OAuth uses state stored hashed in Supabase, one-time 10-minute consumption, PKCE S256, offline access and exactly `https://www.googleapis.com/auth/gmail.send`. It does not request inbox read scopes.
+- Refresh tokens and short-lived PKCE verifiers are encrypted using AES-256-GCM in the Worker, with additional authenticated data bound to owner ID or OAuth state. Encryption key is a Cloudflare Worker secret.
+- The only implemented send action is an explicit one-time test to `thegreatmind601@gmail.com`. The daily reservation RPC is atomic, Nigeria/Africa-Lagos local-date based and cannot exceed 10 attempts per day; test attempts count. Campaign sending remains hard-disabled.
+- Added migration `0060_gmail_owner_oauth.sql` with service-role-only OAuth/connection/quota tables and daily send reservation RPC. It is committed on the feature branch but NOT applied to Supabase.
+- Added Settings UI controls for connect, test-send, manual sender identity confirmation and disconnect. Added `tests/gmail-integration.test.mjs` and `docs/GMAIL_OWNER_CONNECTION.md`.
+- Important Google limitation confirmed from current official docs: External OAuth app in Testing mode with Gmail send scope receives refresh tokens that expire after 7 days. This is unsuitable for a long-running sender. Google classifies `gmail.send` as sensitive and production verification may be required. Do not publish/submit verification until the app privacy/support/homepage/consent details are ready.
+- Exact callback URI intended for Google OAuth Web client: `https://gigo.jo3.org/api/v1/integrations/gmail/callback`. It is not yet registered in Google Console; no OAuth client has been created. The code rejects the shared `workers.dev` hostname because Google policy requires using a domain GiGo owns or is authorized to use. The DNSExit-assigned `gigo.jo3.org` hostname must be verified, live on HTTPS and routed through the separately audited Pages/API proxy before OAuth setup.
+- Next: inspect branch diff carefully, fix any defects, run exact-head CI (typecheck, all tests, Worker build, migration bundle parity), open a draft PR, then ask owner approval before merge/deploy/migration or Google Console changes. Once deployed and migration applied, owner can create OAuth client, add exact callback, configure secrets, connect the intended Gmail account and manually inspect the test From header.
+- Do not enable campaign sending until the separate durable send worker rechecks campaign approval, contact authorization, suppression, schedule, signature, global pause and the 10/day quota immediately before every send.
+
+
+## Gmail PR #80 follow-up — 2026-12-23
+
+- Latest code includes stricter callback-host validation for `gigo.jo3.org`; a test explicitly rejects the shared `workers.dev` host. Settings now prevents sender confirmation until a test message has actually been sent and recorded.
+- Added a full OAuth callback test that verifies one-time state consumption, PKCE verifier exchange and encrypted refresh-token persistence. Latest complete test run before the final callback-host/docs refinements passed 423/423 tests, typecheck, Worker build, migration bundle parity and high-severity dependency audit. Exact-head CI is being rerun after the final refinements; do not claim it passed until the run for the current head completes.
+- Current PR #80 remains draft: https://github.com/StanLeeSTT/GiGo/pull/80. No merge, deploy, migration apply, Google OAuth client creation, secret configuration, authorization or email send has occurred.
+- Do not use `workers.dev` as the OAuth redirect URI. Google policy says redirect URIs must use domains the app owner owns or is authorized to use; Google production verification also requires verified domains and a public app homepage with privacy/terms information. Official policy: https://developers.google.com/identity/protocols/oauth2/policies.
+- The Gmail feature branch is updated iteratively; retrieve the live PR #80 head SHA from GitHub before relying on any CI result or proceeding with review.
+- Next: verify exact-head CI; review PR #80; separately complete a source-level security audit of draft PR #79 and verify control of `gigo.jo3.org`. Do not merge or deploy either PR until the owner explicitly approves. After domain readiness, apply migration 0060, configure OAuth secrets in Cloudflare, create the Web OAuth client with the exact callback, connect the intended Gmail account, send one self-test, and manually inspect the From header. Only after that should the separate campaign worker be designed and reviewed.
+
+
+
+## Gmail OAuth domain eligibility checkpoint — 2026-12-23
+
+- PR #80 routing defect fixed: normal Gmail GET/POST dispatch now occurs after the OPTIONS preflight branch. Added a regression assertion that fails if Gmail dispatch is moved back inside OPTIONS.
+- Exact validation run for the routing fix: GitHub Actions run `51437874896` completed successfully. YAML validation, dependency install/audit, TypeScript, Worker build, migration bundle check and full test suite all passed.
+- PR #80 remains draft/open. No merge, deploy, migration 0060 application, Google OAuth client, Worker secret, Google authorization, DNS change or email send occurred.
+- Critical domain eligibility finding: `gigo.jo3.org` is a DNSExit-issued subdomain under `jo3.org`, not the top-private domain. Google's OAuth brand verification requires verification of the top-private domain (e.g. for `sub.example.com`, verify `example.com`). A TXT record on only `gigo.jo3.org` is not sufficient if the owner cannot verify `jo3.org`.
+- Updated `docs/GMAIL_OWNER_CONNECTION.md` to state this blocker and stop instructions to create/register the Google OAuth client against `gigo.jo3.org`. Code still temporarily pins that host and must be revised after an eligible owner-controlled domain is selected.
+- Next: obtain/use a domain where the owner can verify the top-private domain in Google Search Console; then update callback host, app origin and Pages deployment plan. Do not create OAuth credentials, configure secrets, apply migration 0060, change DNS, deploy or send until the domain and separate Pages proxy are reviewed and explicitly approved.
+- Official Google references: https://developers.google.com/identity/verification/authentication-verification and https://developers.google.com/identity/verification/authentication-policy-compliance.
