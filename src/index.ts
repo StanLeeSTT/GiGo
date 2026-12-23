@@ -1702,8 +1702,11 @@ export default {
     const origin = request.headers.get("origin");
     const headers = corsHeaders(origin, env);
 
+    const isGmailOAuthCallback = url.pathname === "/api/v1/integrations/gmail/callback";
     if (request.method === "OPTIONS") {
-      const isGmailOAuthCallback = url.pathname === "/api/v1/integrations/gmail/callback";
+      if (origin && !allowedOrigin(origin, env) && !isGmailOAuthCallback) return json({ error: { code: "ORIGIN_NOT_ALLOWED", message: "This origin is not allowed." } }, 403);
+      return new Response(null, { status: 204, headers });
+    }
     if (origin && !allowedOrigin(origin, env) && !isGmailOAuthCallback) return json({ error: { code: "ORIGIN_NOT_ALLOWED", message: "This origin is not allowed." } }, 403);
 
     const gmailResponse = await handleGmailIntegrationRequest(request, env, token => verifiedUserId(token, env));
@@ -1712,9 +1715,6 @@ export default {
       headers.forEach((value, key) => responseHeaders.set(key, value));
       return new Response(gmailResponse.body, { status: gmailResponse.status, statusText: gmailResponse.statusText, headers: responseHeaders });
     }
-      return new Response(null, { status: 204, headers });
-    }
-    if (origin && !allowedOrigin(origin, env)) return json({ error: { code: "ORIGIN_NOT_ALLOWED", message: "This origin is not allowed." } }, 403);
 
 
 
