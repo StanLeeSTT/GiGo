@@ -22,9 +22,15 @@ test("new policy is paused and starts at ten; increases follow the staged ramp",
 
 test("functions use invoker rights and owner policy is protected by RLS", () => {
   assert.equal((migration.match(/security invoker/gi) ?? []).length, 3);
-  assert.doesNotMatch(migration, /security definer/i);
+  assert.match(migration, /create or replace function private\.gigo_set_outbound_send_policy/);
+  assert.match(migration, /create or replace function public\.gigo_set_outbound_send_policy[\s\S]*?security invoker/);
+  assert.match(migration, /create or replace function private\.gigo_set_outbound_send_policy[\s\S]*?security definer/);
+  assert.match(migration, /owner_id uuid := auth\.uid\(\)/);
+  assert.doesNotMatch(migration, /create or replace function public\.gigo_set_outbound_send_policy[\s\S]*?security definer/);
   assert.match(migration, /owner_outbound_send_policy_insert/);
   assert.match(migration, /owner_outbound_send_policy_update/);
+  assert.match(migration, /grant select on public\.owner_outbound_send_policy to authenticated/);
+  assert.doesNotMatch(migration, /grant (?:select, )?insert, update on public\.owner_outbound_send_policy to authenticated/);
   assert.match(migration, /with check \(\(select auth\.uid\(\)\) = user_id\)/);
 });
 
