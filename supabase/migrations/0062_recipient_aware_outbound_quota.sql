@@ -94,6 +94,8 @@ $$;
 revoke all on function public.gigo_reserve_outbound_attempt(uuid, text) from public, anon, authenticated, service_role;
 grant execute on function public.gigo_reserve_outbound_attempt(uuid, text) to service_role;
 
+comment on table public.outbound_daily_usage is
+  'One shared recipient delivery attempt counter per owner and Africa/Lagos calendar date, regardless of provider.';
 comment on column public.outbound_send_attempts.recipient_count is
   'Number of recipient delivery attempts charged to the shared daily budget for this provider request.';
 comment on function public.gigo_reserve_outbound_attempt(uuid, text, integer) is
