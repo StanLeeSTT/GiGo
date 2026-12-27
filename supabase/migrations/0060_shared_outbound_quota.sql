@@ -52,7 +52,7 @@ create policy owner_outbound_send_policy_read on public.owner_outbound_send_poli
   for select to authenticated using ((select auth.uid()) = user_id);
 
 create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
+revoke create on schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
 
 create or replace function private.gigo_set_outbound_send_policy(
