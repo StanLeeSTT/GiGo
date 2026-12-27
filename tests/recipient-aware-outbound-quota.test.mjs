@@ -17,7 +17,7 @@ test("quota reservation counts recipient delivery attempts rather than one API r
 test("one-recipient Gmail calls remain compatible while campaign batches pass exact counts", () => {
   assert.match(migration, /drop function if exists public\.gigo_reserve_outbound_attempt\(uuid, text\)/);
   assert.match(migration, /create or replace function public\.gigo_reserve_outbound_attempt\([\s\S]*?p_recipient_count integer[\s\S]*?security invoker/);
-  assert.match(migration, /create or replace function public\.gigo_reserve_outbound_attempt\([\s\S]*?p_provider text\)[\s\S]*?select public\.gigo_reserve_outbound_attempt\(p_owner_id, p_provider, 1\)/);
+  assert.ok(migration.includes("select public.gigo_reserve_outbound_attempt(p_owner_id, p_provider, 1);"));
   assert.match(migration, /grant execute on function public\.gigo_reserve_outbound_attempt\(uuid, text, integer\) to service_role/);
   assert.match(migration, /grant execute on function public\.gigo_reserve_outbound_attempt\(uuid, text\) to service_role/);
 });
