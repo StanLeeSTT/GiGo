@@ -127,7 +127,7 @@ create or replace function public.gigo_reserve_outbound_attempt(
 )
 returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
@@ -195,7 +195,7 @@ create or replace function public.gigo_record_outbound_attempt_result(
 )
 returns boolean
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
