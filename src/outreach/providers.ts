@@ -247,8 +247,8 @@ export function createBrevoAdapter(config: BrevoAdapterConfig): OutboundProvider
         !validEmail(input.to) ? "INVALID_RECIPIENT_EMAIL" :
         !validEmail(input.fromEmail) ? "INVALID_SENDER_EMAIL" :
         (input.replyTo !== undefined && !validEmail(input.replyTo)) ? "INVALID_REPLY_TO" :
-        (!input.fromName.trim() || /[\\r\\n]/.test(input.fromName)) ? "INVALID_SENDER_NAME" :
-        (!input.subject.trim() || input.subject.length > 255 || /[\\r\\n]/.test(input.subject)) ? "INVALID_SUBJECT" :
+        (!input.fromName.trim() || /[\r\n]/.test(input.fromName)) ? "INVALID_SENDER_NAME" :
+        (!input.subject.trim() || input.subject.length > 255 || /[\r\n]/.test(input.subject)) ? "INVALID_SUBJECT" :
         (!input.text.trim() || input.text.length > 20000) ? "INVALID_BODY_LENGTH" :
         !input.text.trimEnd().endsWith("— STANLEE") ? "MISSING_REQUIRED_SIGNATURE" :
         idempotencyKey !== outboundIdempotencyKey(input.id) ? "IDEMPOTENCY_KEY_MISMATCH" : null;
