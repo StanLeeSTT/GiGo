@@ -20,6 +20,14 @@ test("new policy is paused and starts at ten; increases follow the staged ramp",
   assert.match(migration, /when 10 then 15 when 15 then 20 when 20 then 30/);
 });
 
+test("functions use invoker rights and owner policy is protected by RLS", () => {
+  assert.equal((migration.match(/security invoker/gi) ?? []).length, 3);
+  assert.doesNotMatch(migration, /security definer/i);
+  assert.match(migration, /owner_outbound_send_policy_insert/);
+  assert.match(migration, /owner_outbound_send_policy_update/);
+  assert.match(migration, /with check \(\(select auth\.uid\(\)\) = user_id\)/);
+});
+
 test("only the trusted service role can reserve or finalize provider attempts", () => {
   assert.match(migration, /revoke all on function public\.gigo_reserve_outbound_attempt\(uuid, text\) from public, anon, authenticated/i);
   assert.match(migration, /grant execute on function public\.gigo_reserve_outbound_attempt\(uuid, text\) to service_role/i);
