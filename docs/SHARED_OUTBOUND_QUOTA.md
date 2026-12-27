@@ -30,7 +30,7 @@ A process crash after reservation still consumes the attempt. This is intentiona
 - Owner policy changes require an authenticated owner session and accept only the staged values.
 - The quota is shared across providers, not 30 per provider.
 - The migration does not activate a sender, register an adapter, create an API key, send an email or change production configuration.
-- The Gmail-only 10/day reservation in draft PR #80 must be replaced with this shared reservation before Gmail send activation. Do not allow a sender to bypass the global budget.
+- Draft PR #80 currently uses a separate Gmail-only 10/day reservation and its migration also uses version 0060. Before that PR can merge, its Gmail migration must be renumbered to 0061 and its sender/test-send code must call this shared reservation instead of the Gmail-only RPC. Do not allow a sender to bypass the global budget.
 - The Brevo transactional adapter merged in PR #81 remains unregistered. Partnership outreach must use a separately reviewed Marketing API path, not the transactional endpoint.
 
 ## Activation blockers
