@@ -211,7 +211,7 @@ async function encryptedRefreshToken() {
     key,
     plaintext
   );
-  const encode = value => Buffer.from(value).toString("base64").replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  const encode = value => Buffer.from(value).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   return encode(iv) + "." + encode(new Uint8Array(encrypted));
 }
 
