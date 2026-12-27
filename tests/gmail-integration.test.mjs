@@ -185,12 +185,147 @@ test("Gmail integration is not a general-purpose mail sender and status never re
   assert.ok(gmailDispatch > optionsEnd, "Gmail routes must dispatch after preflight handling, not inside OPTIONS");
 });
 
-test("Gmail OAuth tables are service-role-only and daily reservation cannot exceed ten attempts", () => {
-  const sql = readFileSync(new URL("../supabase/migrations/0060_gmail_owner_oauth.sql", import.meta.url), "utf8");
+test("Gmail OAuth tables are service-role-only and use the shared quota migration", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/0061_gmail_owner_oauth.sql", import.meta.url), "utf8");
+  const sharedQuota = readFileSync(new URL("../supabase/migrations/0060_shared_outbound_quota.sql", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/integrations/gmail.ts", import.meta.url), "utf8");
   assert.ok(sql.includes("enable row level security"));
-  assert.ok(sql.includes("revoke all on public.gmail_owner_connections from public, anon, authenticated"));
-  assert.ok(sql.includes("grant execute on function public.gigo_reserve_gmail_daily_send(uuid, integer) to service_role"));
-  assert.ok(sql.includes("least(coalesce(p_daily_limit, 10), 10)"));
-  assert.ok(sql.includes("GMAIL_DAILY_LIMIT_REACHED"));
-  assert.ok(sql.includes("Africa/Lagos"));
+  assert.ok(sql.includes("revoke all on public.gmail_owner_connections from public, anon, authenticated, service_role"));
+  assert.ok(sql.includes("grant select, insert, update, delete on public.gmail_oauth_states, public.gmail_owner_connections to service_role"));
+  assert.ok(!sql.includes("gmail_daily_send_usage"));
+  assert.ok(!sql.includes("gigo_reserve_gmail_daily_send"));
+  assert.ok(sharedQuota.includes("gigo_reserve_outbound_attempt"));
+  assert.ok(sharedQuota.includes("Africa/Lagos"));
+  assert.ok(source.includes("rpc/gigo_reserve_outbound_attempt"));
+  assert.ok(source.includes("rpc/gigo_record_outbound_attempt_result"));
+  assert.ok(!source.includes("gigo_reserve_gmail_daily_send"));
+});
+
+async function encryptedRefreshToken() {
+  const keyBytes = Buffer.alloc(32, 7);
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plaintext = new TextEncoder().encode("gmail-refresh-token-for-test");
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(ownerId) },
+    key,
+    plaintext
+  );
+  const encode = value => Buffer.from(value).toString("base64").replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return encode(iv) + "." + encode(new Uint8Array(encrypted));
+}
+
+test("Gmail self-test reserves the shared quota immediately before sending and finalizes acceptance", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let reservationArgs = null;
+  let finalizationArgs = null;
+  const refreshCiphertext = await encryptedRefreshToken();
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/gmail_owner_connections" && init.method === undefined) {
+      calls.push("connection-read");
+      return new Response(JSON.stringify([{
+        sender_email: "thegreatmind601@gmail.com",
+        refresh_token_ciphertext: refreshCiphertext,
+        granted_scope: "https://www.googleapis.com/auth/gmail.send"
+      }]), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.origin === "https://oauth2.googleapis.com" && url.pathname === "/token") {
+      calls.push("token-refresh");
+      return new Response(JSON.stringify({ access_token: "test-access-token" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.pathname === "/rest/v1/rpc/gigo_reserve_outbound_attempt") {
+      calls.push("quota-reserve");
+      reservationArgs = JSON.parse(init.body);
+      return new Response(JSON.stringify({
+        reserved: true,
+        attempt_id: "223e4567-e89b-42d3-a456-426614174001",
+        daily_attempt_limit: 10,
+        attempts_remaining: 9
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.origin === "https://gmail.googleapis.com" && url.pathname.endsWith("/messages/send")) {
+      calls.push("gmail-send");
+      return new Response(JSON.stringify({ id: "gmail-test-message-id" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.pathname === "/rest/v1/rpc/gigo_record_outbound_attempt_result") {
+      calls.push("quota-finalize");
+      finalizationArgs = JSON.parse(init.body);
+      return new Response("true", { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.pathname === "/rest/v1/gmail_owner_connections" && init.method === "PATCH") {
+      calls.push("connection-audit");
+      return new Response(null, { status: 204 });
+    }
+    throw new Error("Unexpected fetch in Gmail shared-quota test: " + url.toString());
+  };
+  try {
+    const response = await handleGmailIntegrationRequest(
+      new Request("https://gigo-api.example.workers.dev/api/v1/integrations/gmail/test-send", {
+        method: "POST", headers: { authorization: "Bearer owner-session" }
+      }),
+      env,
+      verifyUser
+    );
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.data.daily_limit, 10);
+    assert.deepEqual(reservationArgs, { p_owner_id: ownerId, p_provider: "gmail" });
+    assert.deepEqual(finalizationArgs, {
+      p_attempt_id: "223e4567-e89b-42d3-a456-426614174001",
+      p_outcome: "accepted",
+      p_provider_message_id: "gmail-test-message-id",
+      p_error_code: null
+    });
+    assert.deepEqual(calls, ["connection-read", "token-refresh", "quota-reserve", "gmail-send", "quota-finalize", "connection-audit"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Gmail network ambiguity is finalized as unknown and never retried automatically", async () => {
+  const originalFetch = globalThis.fetch;
+  let finalizationArgs = null;
+  const refreshCiphertext = await encryptedRefreshToken();
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/gmail_owner_connections" && init.method === undefined) {
+      return new Response(JSON.stringify([{
+        sender_email: "thegreatmind601@gmail.com",
+        refresh_token_ciphertext: refreshCiphertext,
+        granted_scope: "https://www.googleapis.com/auth/gmail.send"
+      }]), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.origin === "https://oauth2.googleapis.com" && url.pathname === "/token") {
+      return new Response(JSON.stringify({ access_token: "test-access-token" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.pathname === "/rest/v1/rpc/gigo_reserve_outbound_attempt") {
+      return new Response(JSON.stringify({ attempt_id: "223e4567-e89b-42d3-a456-426614174001", daily_attempt_limit: 10 }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.origin === "https://gmail.googleapis.com" && url.pathname.endsWith("/messages/send")) {
+      throw new Error("network disconnected after request");
+    }
+    if (url.pathname === "/rest/v1/rpc/gigo_record_outbound_attempt_result") {
+      finalizationArgs = JSON.parse(init.body);
+      return new Response("true", { status: 200, headers: { "content-type": "application/json" } });
+    }
+    throw new Error("Unexpected fetch in Gmail unknown-outcome test: " + url.toString());
+  };
+  try {
+    const response = await handleGmailIntegrationRequest(
+      new Request("https://gigo-api.example.workers.dev/api/v1/integrations/gmail/test-send", {
+        method: "POST", headers: { authorization: "Bearer owner-session" }
+      }),
+      env,
+      verifyUser
+    );
+    assert.equal(response.status, 502);
+    const payload = await response.json();
+    assert.equal(payload.error.code, "GMAIL_OUTCOME_UNKNOWN");
+    assert.equal(finalizationArgs.p_outcome, "unknown");
+    assert.equal(finalizationArgs.p_error_code, "GMAIL_NETWORK_OUTCOME_UNKNOWN");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
