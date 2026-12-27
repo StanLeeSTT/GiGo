@@ -39,9 +39,9 @@ alter table public.owner_outbound_send_policy enable row level security;
 alter table public.outbound_daily_usage enable row level security;
 alter table public.outbound_send_attempts enable row level security;
 
-revoke all on public.owner_outbound_send_policy from public, anon, authenticated;
-revoke all on public.outbound_daily_usage from public, anon, authenticated;
-revoke all on public.outbound_send_attempts from public, anon, authenticated;
+revoke all on public.owner_outbound_send_policy from public, anon, authenticated, service_role;
+revoke all on public.outbound_daily_usage from public, anon, authenticated, service_role;
+revoke all on public.outbound_send_attempts from public, anon, authenticated, service_role;
 grant select, insert, update on public.owner_outbound_send_policy to authenticated;
 grant select, insert, update on public.owner_outbound_send_policy to service_role;
 grant select, insert, update on public.outbound_daily_usage to service_role;
@@ -184,7 +184,7 @@ begin
 end;
 $$;
 
-revoke all on function public.gigo_reserve_outbound_attempt(uuid, text) from public, anon, authenticated;
+revoke all on function public.gigo_reserve_outbound_attempt(uuid, text) from public, anon, authenticated, service_role;
 grant execute on function public.gigo_reserve_outbound_attempt(uuid, text) to service_role;
 
 create or replace function public.gigo_record_outbound_attempt_result(
@@ -235,7 +235,7 @@ begin
 end;
 $$;
 
-revoke all on function public.gigo_record_outbound_attempt_result(uuid, text, text, text) from public, anon, authenticated;
+revoke all on function public.gigo_record_outbound_attempt_result(uuid, text, text, text) from public, anon, authenticated, service_role;
 grant execute on function public.gigo_record_outbound_attempt_result(uuid, text, text, text) to service_role;
 
 comment on table public.owner_outbound_send_policy is
