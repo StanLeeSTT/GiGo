@@ -125,9 +125,9 @@ returns jsonb
 language sql
 security invoker
 set search_path = ''
-as $
+as $$
   select private.gigo_set_outbound_send_policy(p_daily_attempt_limit, p_globally_paused);
-$;
+$$;
 
 revoke all on function public.gigo_set_outbound_send_policy(integer, boolean) from public, anon, service_role;
 grant execute on function public.gigo_set_outbound_send_policy(integer, boolean) to authenticated;
