@@ -42,7 +42,7 @@ alter table public.outbound_send_attempts enable row level security;
 revoke all on public.owner_outbound_send_policy from public, anon, authenticated, service_role;
 revoke all on public.outbound_daily_usage from public, anon, authenticated, service_role;
 revoke all on public.outbound_send_attempts from public, anon, authenticated, service_role;
-grant select, insert, update on public.owner_outbound_send_policy to authenticated;
+grant select on public.owner_outbound_send_policy to authenticated;
 grant select, insert, update on public.owner_outbound_send_policy to service_role;
 grant select, insert, update on public.outbound_daily_usage to service_role;
 grant select, insert, update on public.outbound_send_attempts to service_role;
@@ -59,13 +59,17 @@ create policy owner_outbound_send_policy_update on public.owner_outbound_send_po
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
-create or replace function public.gigo_set_outbound_send_policy(
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+
+create or replace function private.gigo_set_outbound_send_policy(
   p_daily_attempt_limit integer default null,
   p_globally_paused boolean default null
 )
 returns jsonb
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $$
 declare
@@ -117,6 +121,21 @@ begin
   );
 end;
 $$;
+
+revoke all on function private.gigo_set_outbound_send_policy(integer, boolean) from public, anon;
+grant execute on function private.gigo_set_outbound_send_policy(integer, boolean) to authenticated;
+
+create or replace function public.gigo_set_outbound_send_policy(
+  p_daily_attempt_limit integer default null,
+  p_globally_paused boolean default null
+)
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $
+  select private.gigo_set_outbound_send_policy(p_daily_attempt_limit, p_globally_paused);
+$;
 
 revoke all on function public.gigo_set_outbound_send_policy(integer, boolean) from public, anon;
 grant execute on function public.gigo_set_outbound_send_policy(integer, boolean) to authenticated;
