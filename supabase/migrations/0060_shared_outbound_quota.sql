@@ -50,14 +50,6 @@ grant select, insert, update on public.outbound_send_attempts to service_role;
 drop policy if exists owner_outbound_send_policy_read on public.owner_outbound_send_policy;
 create policy owner_outbound_send_policy_read on public.owner_outbound_send_policy
   for select to authenticated using ((select auth.uid()) = user_id);
-drop policy if exists owner_outbound_send_policy_insert on public.owner_outbound_send_policy;
-create policy owner_outbound_send_policy_insert on public.owner_outbound_send_policy
-  for insert to authenticated with check ((select auth.uid()) = user_id);
-drop policy if exists owner_outbound_send_policy_update on public.owner_outbound_send_policy;
-create policy owner_outbound_send_policy_update on public.owner_outbound_send_policy
-  for update to authenticated
-  using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -122,7 +114,7 @@ begin
 end;
 $$;
 
-revoke all on function private.gigo_set_outbound_send_policy(integer, boolean) from public, anon;
+revoke all on function private.gigo_set_outbound_send_policy(integer, boolean) from public, anon, authenticated, service_role;
 grant execute on function private.gigo_set_outbound_send_policy(integer, boolean) to authenticated;
 
 create or replace function public.gigo_set_outbound_send_policy(
@@ -137,7 +129,7 @@ as $
   select private.gigo_set_outbound_send_policy(p_daily_attempt_limit, p_globally_paused);
 $;
 
-revoke all on function public.gigo_set_outbound_send_policy(integer, boolean) from public, anon;
+revoke all on function public.gigo_set_outbound_send_policy(integer, boolean) from public, anon, service_role;
 grant execute on function public.gigo_set_outbound_send_policy(integer, boolean) to authenticated;
 
 create or replace function public.gigo_reserve_outbound_attempt(
