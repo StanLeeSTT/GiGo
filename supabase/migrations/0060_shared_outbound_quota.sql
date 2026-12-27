@@ -42,11 +42,22 @@ alter table public.outbound_send_attempts enable row level security;
 revoke all on public.owner_outbound_send_policy from public, anon, authenticated;
 revoke all on public.outbound_daily_usage from public, anon, authenticated;
 revoke all on public.outbound_send_attempts from public, anon, authenticated;
-grant select on public.owner_outbound_send_policy to authenticated;
+grant select, insert, update on public.owner_outbound_send_policy to authenticated;
+grant select, insert, update on public.owner_outbound_send_policy to service_role;
+grant select, insert, update on public.outbound_daily_usage to service_role;
+grant select, insert, update on public.outbound_send_attempts to service_role;
 
 drop policy if exists owner_outbound_send_policy_read on public.owner_outbound_send_policy;
 create policy owner_outbound_send_policy_read on public.owner_outbound_send_policy
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists owner_outbound_send_policy_insert on public.owner_outbound_send_policy;
+create policy owner_outbound_send_policy_insert on public.owner_outbound_send_policy
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists owner_outbound_send_policy_update on public.owner_outbound_send_policy;
+create policy owner_outbound_send_policy_update on public.owner_outbound_send_policy
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 create or replace function public.gigo_set_outbound_send_policy(
   p_daily_attempt_limit integer default null,
@@ -54,7 +65,7 @@ create or replace function public.gigo_set_outbound_send_policy(
 )
 returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
