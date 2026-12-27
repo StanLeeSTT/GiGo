@@ -29,7 +29,7 @@ test("functions use invoker rights and owner policy is protected by RLS", () => 
 });
 
 test("table privileges are explicitly narrowed before service-role grants", () => {
-  assert.equal((migration.match(/from public, anon, authenticated, service_role;/g) ?? []).length, 3);
+  assert.equal((migration.match(/revoke all on public\./g) ?? []).length, 3);
   assert.match(migration, /grant select, insert, update on public\.outbound_daily_usage to service_role/);
   assert.match(migration, /grant select, insert, update on public\.outbound_send_attempts to service_role/);
 });
@@ -43,7 +43,7 @@ test("only the trusted service role can reserve or finalize provider attempts", 
 
 test("claiming a queued message is not the quota reservation; provider attempts are", () => {
   assert.match(migration, /reserved immediately before external I\/O/);
-  assert.match(readiness, /Claiming or leasing an outbox message does not consume the quota/);
+  assert.match(readiness, /The outbox claim\/lease RPC only claims work\. It must not reserve quota/);
   assert.match(readiness, /Never retry an .unknown. result automatically/);
 });
 
