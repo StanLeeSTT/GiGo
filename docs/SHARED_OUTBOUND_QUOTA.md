@@ -36,3 +36,7 @@ A process crash after reservation still consumes the attempt. This is intentiona
 ## Activation blockers
 
 This migration is a quota primitive, not a complete sending system. Before activation, implement the durable worker, provider-specific marketing/transactional separation, consent and contact eligibility, suppression lifecycle, signed webhooks, event deduplication, reconciliation, campaign approval rechecks, global and campaign pause, audit UI, dry-run and owner-approved sender configuration.
+
+## Database security model
+
+The owner policy RPC uses `SECURITY INVOKER` with explicit authenticated grants and owner-scoped RLS. Reservation and result RPCs also use `SECURITY INVOKER`; only `service_role` can execute them, and that trusted server role has the narrowly required table privileges. No public `SECURITY DEFINER` RPC is introduced.
