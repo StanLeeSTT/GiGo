@@ -128,7 +128,7 @@ begin
   if p_owner_id is null then
     raise exception 'OUTBOUND_OWNER_REQUIRED' using errcode = '22023';
   end if;
-  if p_provider not in ('gmail', 'brevo', 'resend') then
+  if p_provider is null or p_provider not in ('gmail', 'brevo', 'resend') then
     raise exception 'OUTBOUND_PROVIDER_INVALID' using errcode = '22023';
   end if;
 
@@ -190,7 +190,7 @@ as $$
 declare
   attempt_row public.outbound_send_attempts%rowtype;
 begin
-  if p_attempt_id is null or p_outcome not in ('accepted', 'rejected', 'unknown') then
+  if p_attempt_id is null or p_outcome is null or p_outcome not in ('accepted', 'rejected', 'unknown') then
     raise exception 'OUTBOUND_ATTEMPT_RESULT_INVALID' using errcode = '22023';
   end if;
   if p_provider_message_id is not null and char_length(p_provider_message_id) > 500 then
