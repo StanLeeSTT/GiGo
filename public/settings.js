@@ -45,7 +45,7 @@ async function loadGmailConnection(){
     const outcome=new URLSearchParams(location.search).get("gmail");
     if(outcome)gmailStatus.textContent+=" OAuth result: "+outcome+".";
   }catch(error){
-    gmailStatus.textContent="Gmail connection status unavailable: "+error.message+" Confirm migration 0060 and server secrets are configured.";
+    gmailStatus.textContent="Gmail connection status unavailable: "+error.message+" Confirm shared quota migration 0060, Gmail OAuth migration 0061 and server secrets are configured.";
     gmailTestSend.disabled=true;gmailConfirm.disabled=true;gmailDisconnect.disabled=true;
   }
 }
@@ -55,7 +55,7 @@ if(gmailConnect)gmailConnect.addEventListener("click",async()=>{
   catch(error){gmailStatus.textContent="Could not start Gmail connection: "+error.message;gmailConnect.disabled=false;}
 });
 if(gmailTestSend)gmailTestSend.addEventListener("click",async()=>{
-  if(!confirm("Send one test email to the intended Gmail address "+ "thegreatmind601@gmail.com" + "? This uses one of the 10 daily send slots."))return;
+  if(!confirm("Send one test email to the intended Gmail address "+ "thegreatmind601@gmail.com" + "? This uses one attempt from GiGo's shared daily outbound budget (initially 10/day; hard ceiling 30)."))return;
   gmailTestSend.disabled=true;gmailStatus.textContent="Sending the one-time Gmail connection test to your own address…";
   try{const data=await api.request("/api/v1/integrations/gmail/test-send",{method:"POST",body:JSON.stringify({})});gmailStatus.textContent="Test accepted by Gmail. Check the received email and verify its actual From address is "+data.expected_from+". Campaign sending is still disabled.";gmailConfirm.disabled=false;}
   catch(error){gmailStatus.textContent="Gmail test was not confirmed: "+error.message;}
