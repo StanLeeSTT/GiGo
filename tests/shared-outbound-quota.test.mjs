@@ -49,7 +49,7 @@ test("only the trusted service role can reserve or finalize provider attempts", 
 
 test("claiming a queued message is not the quota reservation; provider attempts are", () => {
   assert.match(migration, /reserved immediately before external I\/O/);
-  assert.match(readiness, /The outbox claim\/lease RPC only claims work\. It must not reserve quota/);
+  assert.ok(readiness.includes("Claiming or leasing an outbox message does not consume the quota"));
   assert.match(readiness, /Never retry an .unknown. result automatically/);
 });
 
