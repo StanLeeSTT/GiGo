@@ -9,7 +9,7 @@ test("shared quota is provider-neutral, Africa/Lagos based, and hard bounded at 
   assert.match(migration, /check \(daily_attempt_limit in \(10, 15, 20, 30\)\)/);
   assert.match(migration, /check \(attempted_count between 0 and 30\)/);
   assert.match(migration, /Africa\/Lagos/);
-  assert.match(migration, /p_provider in \('gmail', 'brevo', 'resend'\)/);
+  assert.match(migration, /p_provider is null or p_provider not in \('gmail', 'brevo', 'resend'\)/);
   assert.match(migration, /OUTBOUND_DAILY_LIMIT_REACHED/);
 });
 
