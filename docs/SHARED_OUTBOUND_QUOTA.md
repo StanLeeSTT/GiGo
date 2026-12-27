@@ -18,7 +18,7 @@ Quota is measured in recipients, not provider HTTP requests. This distinction is
 1. Claim eligible outbox rows. Claiming or leasing an outbox message does not consume the quota.
 2. Re-check owner/global pause, campaign pause and approval, recipient eligibility and documented lawful basis/consent, suppressions, unsubscribe/bounce/complaint state, sender/reply-to, content/signature and schedule immediately before provider I/O.
 3. Freeze the exact recipient set for the send. Do not use a mutable or unbounded list whose membership could change between quota reservation and provider dispatch.
-4. Call `gigo_reserve_outbound_attempt(owner_id, provider, recipient_count)` immediately before the provider send request, passing the exact number of eligible recipients in that frozen batch. Gmail's existing two-argument call remains a one-recipient wrapper.
+4. Call `gigo_reserve_outbound_attempt(owner_id, provider, recipient_count)` immediately before the provider send request to reserve the exact number of eligible recipients in that frozen batch. Gmail's existing two-argument call remains a one-recipient wrapper.
 5. The reservation is all-or-nothing. A batch that exceeds the remaining budget is rejected in full; no partial reservation is made.
 6. Only after reservation succeeds, make exactly one provider request.
 7. Record the provider result using `gigo_record_outbound_attempt_result`: `accepted`, `rejected` or `unknown`.
