@@ -55,6 +55,6 @@ test("claiming a queued message is not the quota reservation; provider attempts 
 
 test("failed and uncertain provider outcomes never refund the shared attempt", () => {
   assert.match(migration, /Quota is intentionally never refunded/);
-  assert.ok(readiness.includes("Each provider attempt counts, including confirmed rejection and uncertain network/server outcomes"));
+  assert.ok(readiness.includes("Each recipient delivery attempt counts, including confirmed rejection and uncertain network/server outcomes"));
   assert.match(readiness, /10 -> 15 -> 20 -> 30/);
 });
