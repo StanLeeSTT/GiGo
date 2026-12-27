@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const migration = await readFile(new URL("../supabase/migrations/0061_shared_outbound_quota.sql", import.meta.url), "utf8");
+const readiness = await readFile(new URL("../docs/SHARED_OUTBOUND_QUOTA.md", import.meta.url), "utf8");
+
+test("shared quota is provider-neutral, Africa/Lagos based, and hard bounded at 30", () => {
+  assert.match(migration, /check \(daily_attempt_limit in \(10, 15, 20, 30\)\)/);
+  assert.match(migration, /check \(attempted_count between 0 and 30\)/);
+  assert.match(migration, /Africa\/Lagos/);
+  assert.match(migration, /p_provider in \('gmail', 'brevo', 'resend'\)/);
+  assert.match(migration, /OUTBOUND_DAILY_LIMIT_REACHED/);
+});
+
+test("new policy is paused and starts at ten; increases follow the staged ramp", () => {
+  assert.match(migration, /daily_attempt_limit integer not null default 10/);
+  assert.match(migration, /globally_paused boolean not null default true/);
+  assert.match(migration, /OUTBOUND_DAILY_LIMIT_RAMP_REQUIRED/);
+  assert.match(migration, /when 10 then 15 when 15 then 20 when 20 then 30/);
+});
+
+test("only the trusted service role can reserve or finalize provider attempts", () => {
+  assert.match(migration, /revoke all on function public\.gigo_reserve_outbound_attempt\(uuid, text\) from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.gigo_reserve_outbound_attempt\(uuid, text\) to service_role/i);
+  assert.match(migration, /revoke all on function public\.gigo_record_outbound_attempt_result\(uuid, text, text, text\) from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.gigo_record_outbound_attempt_result\(uuid, text, text, text\) to service_role/i);
+});
+
+test("claiming a queued message is not the quota reservation; provider attempts are", () => {
+  assert.match(migration, /reserved immediately before external I\/O/);
+  assert.match(readiness, /Claiming or leasing an outbox message does not consume the quota/);
+  assert.match(readiness, /unknown outcomes are never automatically retried/);
+});
+
+test("failed and uncertain provider outcomes never refund the shared attempt", () => {
+  assert.match(migration, /Quota is intentionally never refunded/);
+  assert.match(readiness, /Failed and uncertain attempts remain counted/);
+  assert.match(readiness, /10 -> 15 -> 20 -> 30/);
+});
