@@ -39,4 +39,4 @@ This migration is a quota primitive, not a complete sending system. Before activ
 
 ## Database security model
 
-The owner policy RPC uses `SECURITY INVOKER` with explicit authenticated grants and owner-scoped RLS. Reservation and result RPCs also use `SECURITY INVOKER`; only `service_role` can execute them, and that trusted server role has the narrowly required table privileges. No public `SECURITY DEFINER` RPC is introduced.
+The public owner-policy RPC is a `SECURITY INVOKER` wrapper. It delegates writes to a narrowly scoped, owner-checked `SECURITY DEFINER` helper in the non-exposed `private` schema; authenticated users have read-only table access and cannot bypass the staged ramp with direct table writes. Reservation and result RPCs also use `SECURITY INVOKER`; only `service_role` can execute them, with narrowly granted table privileges. No public `SECURITY DEFINER` RPC is introduced.
