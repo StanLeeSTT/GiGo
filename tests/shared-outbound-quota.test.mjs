@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migration = await readFile(new URL("../supabase/migrations/0061_shared_outbound_quota.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../supabase/migrations/0060_shared_outbound_quota.sql", import.meta.url), "utf8");
 const readiness = await readFile(new URL("../docs/SHARED_OUTBOUND_QUOTA.md", import.meta.url), "utf8");
 
 test("shared quota is provider-neutral, Africa/Lagos based, and hard bounded at 30", () => {
