@@ -27,8 +27,8 @@ test("functions use invoker rights and owner policy is protected by RLS", () => 
   assert.match(migration, /create or replace function private\.gigo_set_outbound_send_policy[\s\S]*?security definer/);
   assert.match(migration, /owner_id uuid := auth\.uid\(\)/);
   assert.doesNotMatch(migration, /create or replace function public\.gigo_set_outbound_send_policy[\s\S]*?security definer/);
-  assert.match(migration, /owner_outbound_send_policy_insert/);
-  assert.match(migration, /owner_outbound_send_policy_update/);
+  assert.match(migration, /owner_outbound_send_policy_read/);
+  assert.doesNotMatch(migration, /owner_outbound_send_policy_insert|owner_outbound_send_policy_update/);
   assert.match(migration, /grant select on public\.owner_outbound_send_policy to authenticated/);
   assert.doesNotMatch(migration, /grant (?:select, )?insert, update on public\.owner_outbound_send_policy to authenticated/);
   assert.match(migration, /with check \(\(select auth\.uid\(\)\) = user_id\)/);
@@ -41,7 +41,7 @@ test("table privileges are explicitly narrowed before service-role grants", () =
 });
 
 test("only the trusted service role can reserve or finalize provider attempts", () => {
-  assert.match(migration, /revoke all on function public\.gigo_reserve_outbound_attempt\(uuid, text\) from public, anon, authenticated/i);
+  assert.match(migration, /revoke all on function public\.gigo_reserve_outbound_attempt\(uuid, text\) from public, anon, authenticated, service_role/i);
   assert.match(migration, /grant execute on function public\.gigo_reserve_outbound_attempt\(uuid, text\) to service_role/i);
   assert.match(migration, /revoke all on function public\.gigo_record_outbound_attempt_result\(uuid, text, text, text\) from public, anon, authenticated/i);
   assert.match(migration, /grant execute on function public\.gigo_record_outbound_attempt_result\(uuid, text, text, text\) to service_role/i);
