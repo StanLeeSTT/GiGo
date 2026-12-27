@@ -7,6 +7,7 @@
 - The current Brevo key was deliberately restricted to Transactional email. It is suitable only for the adapter's narrow transactional API use, not for GiGo partnership campaigns.
 - No Brevo request or email has been sent by GiGo. No production Worker deployment, database migration or sender activation has occurred.
 - A Cloudflare PR preview may be created automatically by repository integration; it is not the production Worker.
+- Proposed Reply-To destination: `thegreatmind601@gmail.com`. This is a proposal only; it is not configured in Brevo or the Worker and must not be used until the owner reviews the implementation and explicitly approves activation.
 
 ## Important distinction: transactional mail vs partnership outreach
 
@@ -45,7 +46,7 @@ The existing outreach claim RPC only leases eligible messages; it does not call 
 
 1. Implement and test the durable provider worker and global shared quota reservation; keep the default rollout at 10 and hard ceiling at 30.
 2. Implement the correct Brevo Marketing API adapter separately from the transactional adapter.
-3. Add verified sender/reply destination handling. The DNSExit subdomain sender does not itself provide an inbox; the owner must choose a reply address they control.
+3. Add verified sender/reply destination handling. The DNSExit subdomain sender does not itself provide an inbox. The proposed Reply-To is `thegreatmind601@gmail.com`, but it must remain unconfigured until owner review and explicit activation approval.
 4. Implement signed webhook verification, event deduplication, suppression updates and reconciliation for ambiguous delivery outcomes.
 5. Add owner global pause, campaign pause, dry-run, audit and explicit per-campaign approval rechecks.
 6. Run exact-head CI and security review before merge. No sender activation merely because an API key exists.
