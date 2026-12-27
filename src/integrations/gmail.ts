@@ -251,15 +251,7 @@ async function gmailTestSend(request: Request, env: GmailEnv, ownerId: string): 
     return reply({ error: { code: "GMAIL_NOT_CONNECTED", message: "Connect the intended Gmail account before sending a test." } }, 409);
   }
 
-  const reservation = await dbRequest(env, "rpc/gigo_reserve_gmail_daily_send", {
-    method: "POST",
-    body: JSON.stringify({ p_owner_id: ownerId, p_daily_limit: 10 })
-  });
-  if (!reservation.ok) {
-    const detail = await reservation.text();
-    return reply({ error: { code: "GMAIL_DAILY_LIMIT_OR_RESERVATION_FAILED", message: detail.includes("GMAIL_DAILY_LIMIT_REACHED") ? "GiGo's 10-email daily limit has been reached. Try again tomorrow." : "Could not reserve a safe daily send slot. No email was sent." } }, 429);
-  }
-
+  // Refresh first. A failed token refresh is not an outbound provider attempt.
   const refreshToken = await decryptSecret(connection.refresh_token_ciphertext, env, ownerId);
   const refreshResponse = await fetch(GOOGLE_TOKEN, {
     method: "POST",
@@ -269,7 +261,7 @@ async function gmailTestSend(request: Request, env: GmailEnv, ownerId: string): 
   });
   const refreshed = await refreshResponse.json().catch(() => ({})) as DbRow;
   if (!refreshResponse.ok || typeof refreshed.access_token !== "string") {
-    return reply({ error: { code: "GMAIL_REAUTH_REQUIRED", message: "Google could not refresh the Gmail authorization. Reconnect Gmail; no test email was sent." } }, 409);
+    return reply({ error: { code: "GMAIL_REAUTH_REQUIRED", message: "Google could not refresh the Gmail authorization. Reconnect Gmail; no test email was sent and no outbound attempt was reserved." } }, 409);
   }
 
   const subject = "GiGo Gmail connection test";
@@ -285,19 +277,107 @@ async function gmailTestSend(request: Request, env: GmailEnv, ownerId: string): 
     body
   ].join("\r\n");
   const raw = base64Url(new TextEncoder().encode(mime));
-  const sendResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+
+  // Reserve the one global GiGo attempt immediately before the Gmail send request.
+  const reservation = await dbRequest(env, "rpc/gigo_reserve_outbound_attempt", {
     method: "POST",
-    headers: { authorization: "Bearer " + refreshed.access_token, "content-type": "application/json" },
-    body: JSON.stringify({ raw }),
-    signal: AbortSignal.timeout(15000)
+    body: JSON.stringify({ p_owner_id: ownerId, p_provider: "gmail" })
   });
-  const sent = await sendResponse.json().catch(() => ({})) as DbRow;
-  if (!sendResponse.ok || typeof sent.id !== "string") {
-    return reply({ error: { code: "GMAIL_TEST_SEND_FAILED", message: "Gmail rejected the test. The reserved daily slot remains consumed to prevent exceeding the safety cap." } }, sendResponse.status === 429 ? 429 : 502);
+  if (!reservation.ok) {
+    const detail = await reservation.text();
+    const limitReached = detail.includes("OUTBOUND_DAILY_LIMIT_REACHED");
+    const paused = detail.includes("OUTBOUND_SENDING_PAUSED");
+    return reply({
+      error: {
+        code: limitReached ? "OUTBOUND_DAILY_LIMIT_REACHED" : paused ? "OUTBOUND_SENDING_PAUSED" : "OUTBOUND_RESERVATION_FAILED",
+        message: limitReached
+          ? "GiGo's shared daily outbound attempt limit has been reached. Try again after the Africa/Lagos day resets."
+          : paused
+            ? "GiGo outbound sending is globally paused or its owner quota policy has not been initialized. No email was sent."
+            : "Could not reserve a shared outbound attempt. No email was sent."
+      }
+    }, limitReached ? 429 : 409);
   }
-  const recorded = await dbRequest(env, "gmail_owner_connections?user_id=eq." + encodeURIComponent(ownerId), { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ last_test_sent_at: new Date().toISOString() }) });
+
+  const reservationData = await reservation.json().catch(() => null) as DbRow | null;
+  const attemptId = typeof reservationData?.attempt_id === "string" ? reservationData.attempt_id : "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId)) {
+    return reply({ error: { code: "OUTBOUND_RESERVATION_RESPONSE_INVALID", message: "GiGo reserved or may have reserved the daily slot but did not return a valid attempt reference. No email was sent; do not retry until the quota ledger is checked." } }, 503);
+  }
+
+  const finalizeAttempt = async (outcome: "accepted" | "rejected" | "unknown", providerMessageId?: string, errorCode?: string): Promise<boolean> => {
+    const finalized = await dbRequest(env, "rpc/gigo_record_outbound_attempt_result", {
+      method: "POST",
+      body: JSON.stringify({
+        p_attempt_id: attemptId,
+        p_outcome: outcome,
+        p_provider_message_id: providerMessageId ?? null,
+        p_error_code: errorCode ?? null
+      })
+    });
+    if (!finalized.ok) return false;
+    return await finalized.json().catch(() => false) === true;
+  };
+
+  let sendResponse: Response;
+  try {
+    sendResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+      method: "POST",
+      headers: { authorization: "Bearer " + refreshed.access_token, "content-type": "application/json" },
+      body: JSON.stringify({ raw }),
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch {
+    const finalized = await finalizeAttempt("unknown", undefined, "GMAIL_NETWORK_OUTCOME_UNKNOWN").catch(() => false);
+    return reply({
+      error: {
+        code: finalized ? "GMAIL_OUTCOME_UNKNOWN" : "GMAIL_OUTCOME_UNKNOWN_AUDIT_FAILED",
+        message: "The connection ended without a definitive Gmail result. The shared attempt remains counted; do not automatically retry this test."
+      }
+    }, 502);
+  }
+
+  const sent = await sendResponse.json().catch(() => ({})) as DbRow;
+  const accepted = sendResponse.ok && typeof sent.id === "string" && sent.id.length > 0;
+  const outcome = accepted ? "accepted" : sendResponse.status >= 400 && sendResponse.status < 500 ? "rejected" : "unknown";
+  const finalized = await finalizeAttempt(
+    outcome,
+    accepted ? sent.id as string : undefined,
+    accepted ? undefined : outcome === "rejected"
+      ? (sendResponse.status === 429 ? "GMAIL_RATE_LIMITED" : "GMAIL_REQUEST_REJECTED")
+      : "GMAIL_ACCEPTANCE_UNKNOWN"
+  ).catch(() => false);
+  if (!finalized) {
+    return reply({ error: { code: "GMAIL_ATTEMPT_AUDIT_FAILED", message: "Gmail may have accepted or rejected the test, but GiGo could not finalize the shared attempt record. Do not resend until it is reconciled." } }, 502);
+  }
+  if (!accepted) {
+    return reply({
+      error: {
+        code: outcome === "unknown" ? "GMAIL_OUTCOME_UNKNOWN" : "GMAIL_TEST_SEND_FAILED",
+        message: outcome === "unknown"
+          ? "Gmail did not provide a definitive result. The shared attempt remains counted; do not automatically retry."
+          : "Gmail rejected the test. The shared daily attempt remains counted."
+      }
+    }, sendResponse.status === 429 ? 429 : 502);
+  }
+
+  const recorded = await dbRequest(env, "gmail_owner_connections?user_id=eq." + encodeURIComponent(ownerId), {
+    method: "PATCH",
+    headers: { prefer: "return=minimal" },
+    body: JSON.stringify({ last_test_sent_at: new Date().toISOString() })
+  });
   if (!recorded.ok) return reply({ error: { code: "GMAIL_TEST_SENT_AUDIT_FAILED", message: "Gmail accepted the test, but GiGo could not record the test status. Do not resend until the connection status is checked." } }, 502);
-  return reply({ data: { sent: true, message_id: sent.id, to: EXPECTED_SENDER, expected_from: EXPECTED_SENDER, identity_verification_required: true, daily_limit: 10, note: "Check the received message's actual From address. GiGo has not enabled campaign sending." } });
+  return reply({
+    data: {
+      sent: true,
+      message_id: sent.id,
+      to: EXPECTED_SENDER,
+      expected_from: EXPECTED_SENDER,
+      identity_verification_required: true,
+      daily_limit: typeof reservationData?.daily_attempt_limit === "number" ? reservationData.daily_attempt_limit : 10,
+      note: "Check the received message's actual From address. GiGo has not enabled campaign sending."
+    }
+  });
 }
 
 export async function handleGmailIntegrationRequest(
