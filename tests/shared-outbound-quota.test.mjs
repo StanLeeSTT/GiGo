@@ -49,12 +49,12 @@ test("only the trusted service role can reserve or finalize provider attempts", 
 
 test("claiming a queued message is not the quota reservation; provider attempts are", () => {
   assert.match(migration, /reserved immediately before external I\/O/);
-  assert.match(readiness, /The outbox claim\/lease RPC only claims work\. It must not reserve quota/);
+  assert.ok(readiness.includes("Claiming or leasing an outbox message does not consume the quota"));
   assert.match(readiness, /Never retry an .unknown. result automatically/);
 });
 
 test("failed and uncertain provider outcomes never refund the shared attempt", () => {
   assert.match(migration, /Quota is intentionally never refunded/);
-  assert.ok(readiness.includes("Each provider attempt counts, including confirmed rejection and uncertain network/server outcomes"));
+  assert.ok(readiness.includes("Each recipient delivery attempt counts, including confirmed rejection and uncertain network/server outcomes"));
   assert.match(readiness, /10 -> 15 -> 20 -> 30/);
 });
