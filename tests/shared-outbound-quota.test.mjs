@@ -28,6 +28,12 @@ test("functions use invoker rights and owner policy is protected by RLS", () => 
   assert.match(migration, /with check \(\(select auth\.uid\(\)\) = user_id\)/);
 });
 
+test("table privileges are explicitly narrowed before service-role grants", () => {
+  assert.equal((migration.match(/from public, anon, authenticated, service_role;/g) ?? []).length, 3);
+  assert.match(migration, /grant select, insert, update on public\.outbound_daily_usage to service_role/);
+  assert.match(migration, /grant select, insert, update on public\.outbound_send_attempts to service_role/);
+});
+
 test("only the trusted service role can reserve or finalize provider attempts", () => {
   assert.match(migration, /revoke all on function public\.gigo_reserve_outbound_attempt\(uuid, text\) from public, anon, authenticated/i);
   assert.match(migration, /grant execute on function public\.gigo_reserve_outbound_attempt\(uuid, text\) to service_role/i);
