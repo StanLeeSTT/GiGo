@@ -8,7 +8,7 @@ This integration is owner-only and requests exactly:
 
 It does not request inbox-reading, message-listing, contacts, profile or full-mailbox access. The only send endpoint currently implemented is an explicit connection test addressed to `thegreatmind601@gmail.com`. Campaign/outreach delivery remains disabled.
 
-The refresh token is encrypted with AES-256-GCM in the Worker before it is stored in a service-role-only Supabase table. OAuth state is random, hashed at rest, expires after ten minutes, is consumed once, and uses PKCE S256. The daily reservation function is atomic and hard-caps all test/send attempts at ten per Africa/Lagos calendar day. Reserved attempts are not automatically refunded.
+The refresh token is encrypted with AES-256-GCM in the Worker before it is stored in a service-role-only Supabase table. OAuth state is random, hashed at rest, expires after ten minutes, is consumed once, and uses PKCE S256. Gmail test sends reserve and finalize attempts through GiGo's shared provider-neutral quota (migration 0060), so they consume the same Africa/Lagos daily budget as every other provider. The rollout starts at 10 attempts/day, increases only through 15 and 20, and has a hard ceiling of 30. Rejected and uncertain attempts are not refunded.
 
 ## Production OAuth domain blocker — do not register a callback yet
 
@@ -70,13 +70,13 @@ Official references:
 
 ## Safety and rollout gates
 
-- Apply migration `0060_gmail_owner_oauth.sql` only after reviewing and testing this branch.
+- Apply shared quota migration `0060_shared_outbound_quota.sql` first, then Gmail OAuth migration `0061_gmail_owner_oauth.sql`, only after reviewing and testing both migrations.
 - Configure the secrets only after the Worker deployment contains the callback.
 - No OAuth client has been created by this change.
 - No Gmail authorization has been performed by this change.
 - No refresh token, client secret or encryption key is stored in GitHub.
 - The test message can only be sent to the configured owner address; there is no arbitrary-recipient endpoint.
-- The daily cap is ten attempts per Nigeria local calendar day and includes test messages.
+- Each Gmail test consumes the global shared attempt budget. Initial rollout is 10 attempts per Africa/Lagos day; staged increases are 15 and 20, with an absolute hard ceiling of 30 across all providers.
 - A successful Gmail API response means Gmail accepted the message; it does not prove inbox placement.
 - The sender identity is not automatically read from Gmail because the integration deliberately does not request extra profile or metadata scopes. The owner must inspect the received test's actual From header and confirm it manually.
 - Campaign sending remains disabled. A separate campaign worker, owner approval rechecks, consent/suppression checks, pause controls and exact-head CI are still required before any outreach send is enabled.
