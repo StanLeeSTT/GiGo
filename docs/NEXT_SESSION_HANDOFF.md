@@ -2029,21 +2029,26 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Next after PR review: only after owner approval, apply migrations 0063–0065 in order; separately enable the flag; run a controlled read-only workflow and verify persisted status/result/evidence and audit trail. Then build pause/resume/cancel and Operations Centre workflow progress UI. Keep draft/internal_execute/external/financial actions excluded until idempotent write adapters and separate approvals exist.
 
 
-## Current checkpoint — 2026-12-28 workflow executor merged; lifecycle controls in progress
+## Current checkpoint — 2026-12-28
 
-### Production state
-- PR #98 merged to main: `c7945bdea84f1d5e726d836a820e2c2b52f91a18`.
-- Exact-head CI passed: `GiGo checks` run `52250524743`, `TypeScript typecheck` run `52250524705`.
-- Supabase production project `evluebrvgleewebddhjl`: applied `0063_durable_workflows`, `0064_owner_workflow_creation`, `0065_pause_aware_workflow_claims` in order. Recorded migration versions: `20261228094702`, `20261228094705`, `20261228094706`.
-- Verified workflow tables and three workflow RPCs exist; RLS enabled on both workflow tables.
-- `WORKFLOW_EXECUTOR_ENABLED=false` remains unchanged. Do not enable without explicit separate owner approval and a controlled read-only end-to-end test. No emails, external messages or financial actions were executed.
+### Merged and production database
+- PR #98 merged: `c7945bdea84f1d5e726d836a820e2c2b52f91a18`; exact-head checks passed.
+- Supabase project `evluebrvgleewebddhjl`: applied migrations 0063, 0064, 0065 in order. History versions: `20261228094702`, `20261228094705`, `20261228094706`.
+- Verified `workflows` and `workflow_steps` tables, three workflow RPCs, and RLS on both tables.
+- `WORKFLOW_EXECUTOR_ENABLED=false` remains in production Wrangler config. Do not enable without separate explicit owner approval and a controlled read-only test. No workflow execution, emails, external messages or financial actions.
 
-### Current branch: `feat/workflow-lifecycle-controls`
-- Adds `GET/PATCH /api/v1/operations/workflows` using the signed-in owner's JWT and RLS.
-- Adds Operations Centre workflow progress with step states and owner Pause / Resume / Cancel controls.
-- Adds migration `0066_workflow_owner_controls.sql`: owner-bound SECURITY DEFINER RPC, legal state transitions, autonomy audit insert, pending-step cancellation; in-flight read-only steps remain visible. Resume rejects plans with failed/blocked/cancelled steps.
-- Adds `tests/workflow-lifecycle.test.mjs` and updates workflow engine docs.
-- Migration 0066 is not applied and must not be applied without separate owner approval. Do not merge lifecycle UI/API until the migration is approved and applied, or guard the controls behind a clear unavailable state.
-- Next: run exact-head CI/typecheck and inspect Cloudflare build. Verify production deployment of PR #98 while keeping executor flag false. Inspect unrelated open PRs (# domain setup and SearXNG workflow) separately; do not merge without reviewing their exact-head CI and scope. Once migration 0066 is approved, apply it, verify function grants/owner isolation/audit, then merge lifecycle controls and test pause/resume/cancel with a controlled internal read-only workflow only after separate executor activation approval.
+### In progress — PR #99
+- Branch `feat/workflow-lifecycle-controls`, PR #99.
+- Adds authenticated `GET/PATCH /api/v1/operations/workflows`, owner-only pause/resume/cancel UI and step progress.
+- Migration `0066_workflow_owner_controls.sql` defines owner-bound audited transitions. Resume rejects terminal/failed/blocked plans. Cancel marks pending steps cancelled and keeps already-processing read-only steps visible. Pause prevents future claims; in-flight work may finish.
+- Exact-head `GiGo checks` push run `52269812917` passed; exact-head `TypeScript typecheck` run `52269816378` passed; PR check run `52269816331` and Cloudflare preview build are still being finalized at this checkpoint.
+- Migration 0066 is not applied and requires separate owner approval. Keep PR #99 open until owner authorizes it and the function's grants/audit behavior are verified.
+- Supabase advisor noted `workflow_steps(workflow_id,user_id)` composite FK index absence; PR #99 adds the index.
+- Unrelated PR #67 SearXNG YAML repair is still open but currently not mergeable against main; rebase/review before merging. PR #79 custom-domain Pages bridge is draft and remains blocked on verified owner-controlled domain/activation; do not merge or change DNS.
 
-- PR #99 review correction: fixed Operations Centre Promise.all destructuring so the workflows response is available to the renderer; added `workflow_steps_parent_owner_idx(workflow_id,user_id)` to migration 0066 to cover the composite FK flagged by the Supabase performance advisor. Re-run exact-head CI after this correction.
+## Next checkpoint — workflow lifecycle controls
+
+- PR #99 branch `feat/workflow-lifecycle-controls`, exact head `f4bc7a3569a49bed1441009890cfd2236372a668`; exact-head `GiGo checks` run `52269816331` and `TypeScript typecheck` run `52269816378` passed; Cloudflare preview build passed.
+- Adds Operations Centre workflow progress and Pause/Resume/Cancel actions through owner-authenticated API and an audited RPC.
+- Migration `0066_workflow_owner_controls.sql` is NOT applied and needs separate explicit owner approval before merge/application. It also adds `workflow_steps_parent_owner_idx(workflow_id,user_id)`.
+- Production `WORKFLOW_EXECUTOR_ENABLED=false`; keep it off pending separate approval and controlled read-only execution verification.
