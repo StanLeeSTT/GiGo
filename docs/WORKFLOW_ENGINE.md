@@ -35,7 +35,7 @@ Standalone migration `0063_durable_workflows.sql` adds owner-scoped `workflows` 
 - `gigo_finish_workflow_step` accepts only the current, unexpired lease token. It can complete, fail, block or retry a step; retry delay and attempts are bounded. Stale workers cannot finalize a step after another worker has reclaimed its lease.
 - External, financial and unknown action classes are excluded by the database constraint as a second boundary behind plan validation.
 
-This was the storage-only boundary at the time PR #96 was merged. The follow-on owner creation tools and bounded read-only scheduled Worker are now on main. Migrations 0063–0065 were applied to the production GiGo Supabase project on 2026-12-28 after explicit owner authorization and verified in migration history. The Worker remains disabled by the production feature flag until a separate activation decision.
+This was the storage-only boundary at the time PR #96 was merged. Follow-on owner creation tools and the bounded read-only scheduled Worker are now on main. Migrations 0063–0065 were applied to production on 2026-12-28 after explicit owner authorization and verified in migration history. The Worker remains disabled by the production feature flag pending a separate activation decision.
 
 
 ## Third implementation slice: owner workflow creation and read tools
@@ -44,7 +44,7 @@ Standalone migration `0064_owner_workflow_creation.sql` adds `gigo_create_workfl
 
 GiGo now exposes `workflows_create`, `workflows_list` and `workflows_get` assistant tools. Creation is restricted to `projects_list`, `tasks_list`, `research_list`, `products_list`, `partners_list`, `leads_list` and `offers_list` (plus `workspace_snapshot`) with empty input objects. The tool uses the current durable autonomy gate and a message-scoped idempotency key when the model does not supply one.
 
-**Important:** plan creation stores a validated workflow; the scheduled read-only Worker now exists on main. It is still inert while `WORKFLOW_EXECUTOR_ENABLED=false`. The assistant must check persisted workflow and step status before claiming work has started or completed.
+**Important:** plan creation stores a validated workflow; the scheduled read-only Worker now exists on main. It is still inert while `WORKFLOW_EXECUTOR_ENABLED=false`. The assistant must inspect persisted workflow and step status before claiming work has started or completed.
 
 
 ## Fourth implementation slice: scheduled read-only worker
@@ -67,8 +67,17 @@ Migration order is 0063, 0064, then 0065. None is applied to production by this 
 The production Wrangler config explicitly sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. The scheduler exits before attempting a claim unless the variable is explicitly changed to `"true"`. This flag is intentionally not enabled by this PR. Enabling requires the owner to review/apply migrations 0063, 0064 and 0065 in order, then separately approve the production flag change.
 
 
-## Sixth implementation slice: owner workflow lifecycle controls and Operations Centre progress
+## 2026-12-28 — production workflow executor checkpoint
 
-Migration `0066_workflow_owner_controls.sql` adds an authenticated, owner-bound `gigo_control_workflow` RPC for pause, resume and cancel. It locks the owner-owned workflow row, validates state transitions, writes a durable autonomy audit event and never permits a browser role to write workflow tables directly. Resume is rejected when any step has failed, blocked or been cancelled; those plans need an explicit repair/replan rather than silently skipping work. Cancel marks pending steps cancelled and leaves any already-processing read-only step visible because it cannot be safely interrupted mid-query.
+- PR #98 merged to main as `c7945bdea84f1d5e726d836a820e2c2b52f91a18`; exact-head CI and TypeScript checks passed.
+- Supabase production project `evluebrvgleewebddhjl`: applied migrations 0063, 0064 and 0065 in order. The migration history records `20261228094702`, `20261228094705`, and `20261228094706`. Verified workflow tables, three RPCs, and RLS on both workflow tables.
+- Production `WORKFLOW_EXECUTOR_ENABLED=false` remains unchanged. No workflow execution, email, external message or financial action was performed.
+- PR #99 (`feat/workflow-lifecycle-controls`) adds owner-only workflow pause/resume/cancel API and Operations Centre progress UI plus migration 0066. It is open; migration 0066 is not applied. The PR must remain unmerged until the owner separately authorizes migration 0066 and the RPC is verified.
 
-The Operations Centre adds a durable workflow list with per-step progress, status, errors and owner controls. The API uses the signed-in owner's JWT for RLS-protected reads and the authenticated RPC for transitions. It does not expose service-role credentials. This feature is gated by migration 0066; do not enable the controls until that migration is applied and CI passes. The scheduled executor remains disabled by `WORKFLOW_EXECUTOR_ENABLED=false`.
+## Sixth implementation slice: owner workflow lifecycle controls
+
+PR #99 (`feat/workflow-lifecycle-controls`) adds an owner-authenticated `GET/PATCH /api/v1/operations/workflows` API and Operations Centre progress UI. The page shows workflow status, step progress, errors and owner-only Pause, Resume and Cancel actions.
+
+Migration `0066_workflow_owner_controls.sql` adds the authenticated, owner-bound `gigo_control_workflow` RPC. It locks the owner-owned workflow row, validates state transitions and writes an autonomy audit event. Resume is rejected if a step has failed, blocked or been cancelled; those plans need explicit repair/replanning. Cancel marks pending steps cancelled and leaves any already-processing read-only step visible because it cannot be safely interrupted mid-query. Pause prevents future claims while an already-processing step may finish. Migration 0066 is not applied and needs separate owner approval before merge/application.
+
+The migration also adds `workflow_steps_parent_owner_idx(workflow_id,user_id)` to cover the composite parent/owner FK flagged by the Supabase performance advisor. Production `WORKFLOW_EXECUTOR_ENABLED=false` remains unchanged.
