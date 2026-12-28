@@ -91,7 +91,7 @@ async function collectWorkspaceSnapshot(
   const projectModule = result.projects as WorkflowWorkerRow | undefined;
   const projectRows = Array.isArray(projectModule?.records) ? projectModule.records as WorkflowWorkerRow[] : [];
   const learningRows = projectRows.filter(row => typeof row.name === "string" && row.name.toLowerCase().startsWith("learning"));
-  result.learning = { status: projectModule?.status ?? "unavailable", count: learningRows.length, possibly_truncated: false, records: learningRows, derived_from: "projects" };
+  result.learning = { status: projectModule?.status ?? "unavailable", count: learningRows.length, possibly_truncated: projectModule?.possibly_truncated === true, records: learningRows, derived_from: "projects" };
   const snapshot = {
     generated_at: new Date().toISOString(),
     owner_scope: "authenticated workflow owner",
