@@ -35,7 +35,7 @@ Standalone migration `0063_durable_workflows.sql` adds owner-scoped `workflows` 
 - `gigo_finish_workflow_step` accepts only the current, unexpired lease token. It can complete, fail, block or retry a step; retry delay and attempts are bounded. Stale workers cannot finalize a step after another worker has reclaimed its lease.
 - External, financial and unknown action classes are excluded by the database constraint as a second boundary behind plan validation.
 
-This is storage and concurrency control only. The Worker does not yet create workflow rows, call these RPCs, execute step tools, re-authorize against live autonomy settings, verify tool side effects, or expose workflow controls in Operations Centre. Migration 0063 is a standalone incremental migration and is not applied by CI or included in the historical one-file baseline bundle. Apply it only after a separate live schema review and explicit owner approval.
+This was the storage-only boundary at the time PR #96 was merged. The follow-on owner creation tools and bounded read-only scheduled Worker are now on main. Migrations 0063–0065 were applied to the production GiGo Supabase project on 2026-12-28 after explicit owner authorization and verified in migration history. The Worker remains disabled by the production feature flag until a separate activation decision.
 
 
 ## Third implementation slice: owner workflow creation and read tools
@@ -44,7 +44,7 @@ Standalone migration `0064_owner_workflow_creation.sql` adds `gigo_create_workfl
 
 GiGo now exposes `workflows_create`, `workflows_list` and `workflows_get` assistant tools. Creation is restricted to `projects_list`, `tasks_list`, `research_list`, `products_list`, `partners_list`, `leads_list` and `offers_list` (plus `workspace_snapshot`) with empty input objects. The tool uses the current durable autonomy gate and a message-scoped idempotency key when the model does not supply one.
 
-**Important:** these tools save and inspect workflow plans only. The worker executor has not yet been connected, so newly created workflows remain queued and no step has run. The next slice must implement a bounded worker that re-authorizes each step against current owner policy, writes an audit decision before execution, uses the lease-token RPCs, stores results/evidence and verifies completion. Until then, the assistant must not say a workflow is running or completed.
+**Important:** plan creation stores a validated workflow; the scheduled read-only Worker now exists on main. It is still inert while `WORKFLOW_EXECUTOR_ENABLED=false`. The assistant must check persisted workflow and step status before claiming work has started or completed.
 
 
 ## Fourth implementation slice: scheduled read-only worker
