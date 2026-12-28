@@ -106,7 +106,7 @@ async function collectWorkspaceSnapshot(
     if (!largest) throw new Error("WORKFLOW_SNAPSHOT_EXCEEDS_SAFE_SIZE");
     const module = largest[1] as WorkflowWorkerRow;
     (module.records as unknown[]).pop();
-    module.count = Number(module.count ?? 0);
+    module.returned_count = (module.records as unknown[]).length;
     module.possibly_truncated = true;
   }
   return snapshot;
@@ -210,7 +210,7 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     user_id: userId,
     tool_name: "workflow:" + action,
     action_class: "observe",
-    decision: permitted ? "allowed" : pause?.is_paused === true ? "paused" : "denied",
+    decision: permitted ? "allowed" : reason === "AUTONOMY_PAUSED_OR_UNINITIALIZED" ? "paused" : "denied",
     reason_code: reason,
     policy_version: typeof policy?.policy_version === "number" ? policy.policy_version : null,
     target_ref: "workflow:" + String(step.workflow_id) + "/step:" + stepId,
