@@ -1,3 +1,13 @@
+## Assistant briefing reliability follow-up — 2026-12-28
+
+- Reviewed the owner-provided GiGo conversation transcript. It showed that “what is today's briefing?” returned a generic greeting, a subsequent unfinished-work request failed once, and a later response mixed test/demo records with apparent real priorities while making an unverified prediction that a processing job would finish shortly.
+- Source inspection found that `shouldLoadWorkspaceContext()` did not recognise “briefing”, “brief me”, “what remains”, or “unfinished work” wording. The START / RESUME playbook also matched “daily briefing” but not common variants such as “today's briefing” and did not explicitly require each reported module to be inspected in the current turn.
+- Opened follow-up PR #89: recognize briefing intent, load the existing owner-scoped projects/tasks/jobs snapshot for these requests, and instruct GiGo to call relevant available module list tools before reporting their state; label test/demo records separately; report job status exactly as observed and never predict completion. Added regression tests. This is source/test work only; not deployed.
+- PR #87 registry-parity tests initially failed in CI because the new test split source using a literal backslash-n rather than actual newline characters, and incorrectly escaped the dot-to-underscore conversion. Do not merge #87 until corrected tests pass.
+- Opened PR #88 to fix those test expressions. At last check its GiGo checks run was in progress; re-check exact-head CI before merging. PR #87 remains open and unmerged.
+- The transcript is user-supplied evidence, not a live production trace. We have not independently retrieved the corresponding live GiGo conversation/job records or confirmed production behavior.
+- Keep `memory.md` and this handoff current for every meaningful GiGo change. No migrations, database writes, secrets, provider activation, email sending or deployment were performed.
+
 ## Source-level agentic readiness audit — 2026-12-27
 
 - Added `docs/GIGO_AGENTIC_READINESS_AUDIT_2026-12-27.md`, based on source inspection at main head `535bd0f836b2958dbacb26e69c7e13d5639ae4c7`. It distinguishes existing foundations from the missing durable multi-stage agent runner.
