@@ -1,3 +1,11 @@
+## Source-level agentic readiness audit — 2026-12-27
+
+- Added `docs/GIGO_AGENTIC_READINESS_AUDIT_2026-12-27.md`, based on source inspection at main head `535bd0f836b2958dbacb26e69c7e13d5639ae4c7`. It distinguishes existing foundations from the missing durable multi-stage agent runner.
+- Confirmed source-level limits: Assistant tool loop is at most four rounds and five tool calls per round; generic durable jobs have five allowlisted types; `custom` produces an AI report but does not execute Assistant tools; scheduler claims at most one generic due job per tick; Telegram uses a separate restricted read-only tool path; context retrieval is bounded lexical search, not semantic/full-history recall.
+- Confirmed that `outreach.send` remains planned and the external execution gate blocks sender actions. Merged outbound migrations 0060–0062 remain unapplied; Brevo adapter is transactional-only/inactive; Gmail OAuth domain blocker remains unresolved.
+- Recommended next engineering priority is a persistent, resumable, internal-only agent workflow executor with explicit plan/step state, tool registry parity tests, idempotency, verification, checkpoints and Operations Centre visibility. Do not treat the generic `custom` report job as this capability.
+- This audit is source-level only. Reconcile current live deployment, Supabase migration ledger/schema, owner policies, scheduler and Telegram state separately before claiming production readiness. Do not deploy or apply migrations without explicit approval.
+
 # Current authoritative handoff — GiGo agentic operating partner (2026-12-27)
 
 **Product identity:** GiGo is a private, single-owner autonomous personal AI assistant and business operating system. It is an AI operating partner. It is not an email-sending product. Email, partner outreach and every other module are tools the central AI Brain selects and coordinates to accomplish the owner's goals. The detailed controlling contract is in `memory.md` and the opening section of `docs/GIGO_MASTER_PRODUCT_BLUEPRINT.md`.
