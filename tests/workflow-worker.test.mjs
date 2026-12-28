@@ -130,9 +130,9 @@ test("read-only workflow worker rejects non-observe action classes and non-empty
   }
 });
 
-test("scheduled workflow executor is explicitly disabled in the production Wrangler config", () => {
+test("scheduled workflow executor is explicitly enabled in the production Wrangler config after owner approval", () => {
   const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
   const index = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
-  assert.match(wrangler, /WORKFLOW_EXECUTOR_ENABLED = "false"/);
+  assert.match(wrangler, /WORKFLOW_EXECUTOR_ENABLED = "true"/);
   assert.match(index, /if \(env\.WORKFLOW_EXECUTOR_ENABLED !== "true"\) return/);
 });
