@@ -3628,3 +3628,20 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - `docs/WORKFLOW_ENGINE.md` explicitly distinguishes this pure validation slice from a production durable runner. Atomic DB claims/leases, persisted workflow/step rows, retries/checkpoints, per-step re-authorization, result verification, pause/resume/cancel and Operations Centre UI are still future work.
 - No migration was added or applied, no workflow was enqueued/executed, no secrets/provider settings changed, and no outbound email was sent. PR/CI status must be checked before merge.
 - Current main as of this update: `f1251b6619cd94d2f88b5fb1a386d05e2973ba22`; post-merge `GiGo checks` run `52245313852` completed successfully on that exact docs-updated main SHA. Cloudflare screenshot supplied by owner still showed active production version `49708e79` while newer builds were listed; do not claim the latest main is active until the active version changes and is verified.
+
+
+## PR #95 merged — workflow plan validation core — 2026-12-28
+
+- PR #95 merged as `beee696cf27351cce2330457e3d972a803795e78`.
+- Exact-head checks on `0cf3c408a5f41ef60bfcafe5222029ff7672d706`: `GiGo checks` run `52246198586` passed; `TypeScript typecheck` run `52246198596` passed.
+- Post-merge `GiGo checks` run `52246306327` completed successfully on merge commit; `typecheck` passed. The Workers Builds check also completed successfully, but its detail URL was a branch preview build, not proof that the new version is active on production.
+- Added pure validator `src/operations/workflow-plan.ts` and tests. It validates 1–20 steps, action classification (only observe/analyse/draft/internal_execute), unique IDs and idempotency keys, dependency graph existence/acyclicity, deterministic ordering and ready-step selection.
+- This is not yet a durable workflow executor. No database schema or production execution was activated by PR #95.
+
+## PR #96 in progress — durable workflow storage and leases — 2026-12-28
+
+- Branch `feat/durable-workflow-storage` / PR pending. Adds standalone migration `0063_durable_workflows.sql` with owner-scoped `workflows` and `workflow_steps`, composite workflow-owner foreign key, RLS owner read-only policies, service-role-only writes and RPCs.
+- `gigo_claim_workflow_step` atomically claims one dependency-ready step with `FOR UPDATE SKIP LOCKED`, bounded expiring lease and a new lease token. Expired leases can be reclaimed; exhausted attempts fail; dependent steps become blocked.
+- `gigo_finish_workflow_step` requires the current unexpired lease token and bounds retries. Tests cover tenant isolation, action class denylist, lease claims/fencing, retry limits and client write restrictions.
+- Updated `docs/WORKFLOW_ENGINE.md`. Migration is standalone, is not included in the historical one-file baseline bundle, and is not applied to Supabase. Worker integration, current-policy reauthorization, side-effect verification, pause/resume/cancel and Operations Centre UI remain future stages.
+- No production DB/schema changes, workflow execution, secrets, provider settings or emails. Keep production deployment claims separate from GitHub CI and preview checks.
