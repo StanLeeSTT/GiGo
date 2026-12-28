@@ -139,3 +139,45 @@ test("Outreach Assistant tools only prepare owner-approved message drafts and ne
   assert.ok(!runtime.includes('name: "outreach_send_message"'));
   assert.ok(registry.includes('id:"outreach.prepare_campaign"'));
 });
+
+
+test("assistant registry stays in parity with model tool definitions and executable handlers", () => {
+  const registry = readFileSync(new URL("../src/assistant/registry.ts", import.meta.url), "utf8");
+  const runtime = readFileSync(new URL("../src/assistant/runtime.ts", import.meta.url), "utf8");
+  const entries = registry.split("\\n").map(line => {
+    const id = line.match(/id:"([^"]+)"/)?.[1];
+    const state = line.match(/state:"([^"]+)"/)?.[1];
+    return id && state ? { id, state, runtimeName: id.replace(/\\./g, "_") } : null;
+  }).filter(Boolean);
+
+  assert.ok(entries.length > 0, "registry should contain tool entries");
+  assert.equal(new Set(entries.map(entry => entry.id)).size, entries.length, "registry IDs must be unique");
+
+  const available = entries.filter(entry => entry.state === "available");
+  const planned = entries.filter(entry => entry.state === "planned");
+  assert.ok(available.length > 0, "registry should expose available tools");
+
+  for (const entry of available) {
+    assert.ok(runtime.includes(`name: "${entry.runtimeName}"`), `${entry.id} must have a model tool definition`);
+    assert.ok(runtime.includes(`if (name === "${entry.runtimeName}")`), `${entry.id} must have an executable handler`);
+  }
+  for (const entry of planned) {
+    assert.ok(!runtime.includes(`name: "${entry.runtimeName}"`), `${entry.id} must not be advertised before implementation`);
+    assert.ok(!runtime.includes(`if (name === "${entry.runtimeName}")`), `${entry.id} must not have an accidental handler`);
+  }
+});
+
+test("every assistant tool definition has a corresponding registry entry and permission classification", () => {
+  const registry = readFileSync(new URL("../src/assistant/registry.ts", import.meta.url), "utf8");
+  const runtime = readFileSync(new URL("../src/assistant/runtime.ts", import.meta.url), "utf8");
+  const { classifyToolAction } = await import("../src/assistant/autonomy.ts");
+  const registryNames = new Set(
+    registry.split("\\n").map(line => line.match(/id:"([^"]+)"/)?.[1]).filter(Boolean).map(id => id.replace(/\\./g, "_"))
+  );
+  const definitionNames = [...runtime.matchAll(/name: "([a-z0-9_]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(definitionNames).size, definitionNames.length, "model tool names must be unique");
+  for (const name of definitionNames) {
+    assert.ok(registryNames.has(name), `${name} must have a registry entry`);
+    assert.notEqual(classifyToolAction(name), "unknown", `${name} must have a permission classification`);
+  }
+});
