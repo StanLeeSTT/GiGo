@@ -3686,3 +3686,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Scheduler integration is behind `WORKFLOW_EXECUTOR_ENABLED`; `wrangler.toml` explicitly sets it to `false`. No production enablement. Migrations 0063–0065 are committed but not applied; no workflow created/executed; no external messaging or financial action.
 - Tests added for policy denial, audit-before-read, owner filter, unsupported action, non-observe class, non-empty input, stale lease, default-off flag, and pause-aware claim SQL. Exact-head CI for final branch SHA is pending.
 - Do not merge/deploy until CI passes and owner explicitly approves production activation. Before activation, review and apply migrations 0063, 0064, 0065 in order; separately change the flag to true only after owner approval. Then verify one controlled read-only workflow end-to-end.
+
+
+## 2026-12-28 — workflow executor merged and production migrations applied
+
+- Owner explicitly authorized merge of PR #98 and production application of migrations 0063, 0064 and 0065.
+- PR #98 merged as `c7945bdea84f1d5e726d836a820e2c2b52f91a18`; exact-head `GiGo checks` run `52250524743` and `TypeScript typecheck` run `52250524705` passed.
+- Supabase project `evluebrvgleewebddhjl`: migrations applied in order as `0063_durable_workflows`, `0064_owner_workflow_creation`, `0065_pause_aware_workflow_claims`. History versions `20261228094702`, `20261228094705`, `20261228094706`. Verified both workflow tables, all three workflow RPCs and RLS enabled on both tables.
+- Production `WORKFLOW_EXECUTOR_ENABLED=false`; do not enable without separate owner approval and a controlled read-only end-to-end verification. No workflow execution, emails, external messages or financial actions were performed.
+- PR #99 `feat/workflow-lifecycle-controls` adds owner-authenticated pause/resume/cancel controls and Operations Centre workflow progress. Migration 0066 is un-applied and requires separate owner approval before merge/application.
+- Supabase advisors: the existing SECURITY DEFINER pattern for `gigo_create_workflow` is flagged because authenticated owners can execute it; this is intentional and owner-bound via `auth.uid()`, strict read-only action allowlist, empty search_path and explicit grants. Other reported RLS-without-policy warnings concern existing service-only tables; performance advisor flags the new composite workflow-step owner FK, addressed by an index in PR #99 migration 0066.
