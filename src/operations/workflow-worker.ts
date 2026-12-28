@@ -63,7 +63,7 @@ async function collectWorkspaceSnapshot(
   rest: WorkflowWorkerRest,
   userId: string
 ): Promise<WorkflowWorkerRow> {
-  const modules = [
+  const moduleSpecs: Array<[string, string, string]> = [
     ["projects", "projects", ACTION_TABLES.projects_list.select],
     ["tasks", "tasks", ACTION_TABLES.tasks_list.select],
     ["jobs", "jobs", "id,job_type,status,run_after,last_error,created_at,updated_at"],
@@ -75,9 +75,9 @@ async function collectWorkspaceSnapshot(
     ["marketing_assets", "marketing_assets", "id,title,status,asset_type,created_at,updated_at"],
     ["creative_briefs", "creative_briefs", "id,title,status,brief,created_at,updated_at"],
     ["customer_cases", "customer_support_cases", "id,subject,status,priority,created_at,updated_at"]
-  ] as const;
+  ];
 
-  const entries = await Promise.all(modules.map(async ([key, table, select]) => {
+  const entries = await Promise.all(moduleSpecs.map(async ([key, table, select]) => {
     try {
       const rows = await readOwnerTable(rest, table, select, userId, 10);
       return [key, { status: "available", count: rows.length, possibly_truncated: rows.length === 10, records: rows }] as const;
