@@ -3666,3 +3666,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Adds assistant tools `workflows_create`, `workflows_list`, `workflows_get`; current durable autonomy gate applies. Creation supports only read-only workspace actions and saves a plan only. Response explicitly says `plan_saved_not_executing`; there is still no worker execution.
 - Added migration tests and registry/runtime parity coverage. No migration applied, no production DB changed, no workflow created/enqueued, no external communication or financial action.
 - Next: verify exact-head CI, merge only if clean. Then implement the dedicated worker for read-only workspace steps and analysis, with current policy reauthorization, audit-before-execution, lease fencing, result/evidence persistence and verification. Do not enable draft/internal_execute actions until idempotent write adapters exist.
+
+
+## PR #97 merged — owner workflow plan creation/read tools — 2026-12-28
+
+- PR #97 merged as `99b3168c4936170cbf40c5950532e443cb6a3095`. Exact-head `GiGo checks` run `52247997268` and `TypeScript typecheck` run `52247997222` passed.
+- Migration `0064_owner_workflow_creation.sql` adds `gigo_create_workflow`: owner-bound via auth.uid(), SECURITY DEFINER with empty search_path, revoked from PUBLIC/anon/service_role and executable only by authenticated; validates 1–20 step version-1 plans, strict fields, read-only action allowlist, unique IDs/idempotency, dependency references and cycles; atomic parent+step insert and idempotency replay matching.
+- Assistant tools `workflows_create/list/get` are available in registry and runtime, with durable autonomy gate. Creation only supports read-only workspace actions and returns `plan_saved_not_executing`; no executor is connected yet. Migration 0064 is NOT applied.
+- New branch `feat/workflow-readonly-executor` begins the next slice: a bounded cron-driven read-only step runner using migration 0063 claim/finish RPCs. It must re-read pause state and policy per step, audit before execution, support only explicit read-only actions, persist result/evidence with current lease token, and never replay writes or perform external/financial actions.
+- No production schema changes, no workflow created/enqueued, no external communication, no financial execution.
