@@ -11,6 +11,7 @@ export interface AssistantTool {
 }
 export const ASSISTANT_TOOLS: AssistantTool[] = [
   { id:"jobs.list", module:"Autonomous Operations", description:"List the owner's durable jobs and current queue status; queued does not mean executing.", state:"available", method:"GET", endpoint:"/api/v1/operations/jobs", approval:"none" },
+  { id:"jobs.get", module:"Autonomous Operations", description:"Read one owner-owned job and its saved report, if completed.", state:"available", method:"GET", endpoint:"/api/v1/operations/jobs?id={id}", approval:"none" },
   { id:"jobs.create", module:"Autonomous Operations", description:"Queue an internal task for future execution; does not start work or permit external actions.", state:"available", method:"POST", endpoint:"/api/v1/operations/jobs", approval:"none" },
   { id:"jobs.cancel", module:"Autonomous Operations", description:"Cancel a pending job before execution.", state:"available", method:"PATCH", endpoint:"/api/v1/operations/jobs?id={id}", approval:"none" },
   { id:"projects.list", module:"Projects", description:"List the owner's projects.", state:"available", method:"GET", endpoint:"/api/v1/projects", approval:"none" },

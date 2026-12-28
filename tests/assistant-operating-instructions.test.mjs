@@ -69,6 +69,14 @@ test("briefing requests trigger a verified workspace-wide review rather than uns
   assert.match(briefing, /never predict that a processing job will finish shortly/i);
 });
 
+test("today briefing playbook retrieves the saved report from the latest completed daily briefing job", () => {
+  const briefing = getOperatingPlaybook("What is today's briefing?");
+  assert.match(briefing, /call jobs_list/i);
+  assert.match(briefing, /newest daily_briefing job/i);
+  assert.match(briefing, /call jobs_get with that exact ID/i);
+  assert.match(briefing, /state the persisted status/i);
+});
+
 test("research playbook includes the full niche portfolio and evidence-led scoring rules", () => {
   const research = getOperatingPlaybook("Research market niches and identify business opportunities");
   for (const niche of [

@@ -58,6 +58,7 @@ const TOOL_ACTIONS: Readonly<Record<string, ToolActionClass>> = {
   outreach_add_template: "draft",
   outreach_prepare_campaign: "internal_execute",
   jobs_list: "observe",
+  jobs_get: "observe",
   jobs_create: "draft",
   jobs_cancel: "internal_execute",
   projects_list: "observe",
