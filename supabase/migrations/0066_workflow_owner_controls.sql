@@ -1,3 +1,7 @@
+-- Cover the composite workflow_steps parent/owner foreign key for efficient cascades and owner-scoped joins.
+create index if not exists workflow_steps_parent_owner_idx
+  on public.workflow_steps(workflow_id,user_id);
+
 -- Owner-authenticated workflow lifecycle controls.
 -- Browser users cannot write workflow tables directly; this narrow RPC enforces
 -- ownership, legal state transitions and an immutable audit record.
