@@ -2065,3 +2065,23 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - No workflows were queued during the verification query; therefore no workflow step or workflow execution audit event occurred. The executor is enabled and idle until an eligible workflow is queued and the owner's live observe policy allows it.
 - `GiGo checks` and `typecheck` passed on follow-up commit `a3e9dfce8fabc4fa0b8d9dbbbf274fa68bc30182` after updating the test to match the explicitly approved enabled state.
 - No emails, external messages, publishing or financial actions were executed.
+
+
+## 2026-12-28 — Live AI Workspace (in progress)
+User wants GiGo AI to show a live visual representation of the module/page and tool call while GiGo works, and wants the whole website to become more professional and less text-heavy.
+
+### Implemented on branch
+- Branch: feat/live-ai-workspace.
+- Added POST /api/v1/assistant/chat/stream (authenticated SSE) and progress callbacks in src/assistant/runtime.ts. Events reflect real tool start/finish/skip states; UI telemetry failures are swallowed and cannot interrupt tool execution.
+- Updated public/assistant.html, public/assistant.js and public/styles.css: compact AI command workspace, live module map, same-origin sandboxed iframe module preview, real-time tool activity list, responsive chat/execution split.
+- Added tests/assistant-live-workspace.test.mjs and docs/LIVE_AI_WORKSPACE.md.
+- No tool arguments, tool result payloads, secrets or credentials are streamed. Existing durable autonomy policy/audit path is preserved.
+- Known limitations: event stream is per request, not persisted independently; module mapping is currently based on tool-name patterns. The iframe shows the module UI as context, not a claim that backend tools operate the browser.
+- CI caught TypeScript references to missing Row/isObject in index.ts; fixed in commit 5c732f86149aa26b410dbd0f2db8d55bc8ed1f0d. Recheck the latest branch head after the final iframe/test/doc commits before PR merge.
+- Do not merge/deploy until exact-head typecheck, build, database bundle check and tests pass.
+
+### Next steps
+1. Poll CI for the latest feat/live-ai-workspace head; fix any failures.
+2. Open PR after checks pass; do not merge/deploy without reviewing the preview and stream behavior.
+3. Continue with a module-by-module UX audit and redesign: concise page titles/subtitles, key metrics/actions first, compact cards, progressive disclosure for long explanatory text, cleaner forms/empty states, consistent spacing/typography, desktop/mobile review. Preserve operational evidence and safety disclosures behind expandable details rather than deleting them.
+4. Consider a durable owner-scoped execution event feed with bounded retention after the streaming MVP is reviewed.
