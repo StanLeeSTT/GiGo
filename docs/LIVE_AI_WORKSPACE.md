@@ -49,3 +49,7 @@ Progress callbacks are best-effort: a UI telemetry failure must never interrupt 
 ## Verification
 
 The first implementation is on branch feat/live-ai-workspace. The final exact-head GitHub checks are the merge gate. No production deployment or merge is implied by this design/implementation document.
+
+
+## Initial site-wide content-density audit
+A first HTML-only sample (text extracted after removing scripts/styles/markup) found: Settings 4,709 visible text characters / 22 paragraphs / 15 headings; Research 3,846 / 15 / 16; Outreach 2,116 / 8 / 8; Operations 1,971 / 8 / 7; Analytics 1,716 / 13 / 5; Overview 1,436 / 13 / 9. None of these six pages used a details/disclosure element in the sampled HTML. This is a first-pass content signal, not a complete visual/accessibility audit. Prioritize Settings and Research for the next design slice, then standardize page headers, compact data cards, and move secondary explanations into expandable help without hiding critical status, safety or provenance information.
