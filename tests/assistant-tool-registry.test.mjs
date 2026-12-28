@@ -25,6 +25,20 @@ test("jobs_get is a read-only owner-scoped report retrieval tool", () => {
   assert.match(runtime, /report: typeof progress\.result === "string" \? progress\.result\.slice\(0, 14000\) : null/);
 });
 
+test("workspace_snapshot is a read-only consolidated owner-scoped module inventory", () => {
+  assert.match(registry, /id:"workspace\.snapshot".*state:"available".*approval:"none"/);
+  assert.match(runtime, /name: "workspace_snapshot".*bounded, consolidated owner-scoped snapshot/);
+  assert.match(runtime, /if \(name === "workspace_snapshot"\)/);
+  assert.match(runtime, /"partner_candidates"/);
+  assert.match(runtime, /"customer_support_cases"/);
+  assert.match(runtime, /"outreach_campaigns"/);
+  assert.match(runtime, /"creative_briefs"/);
+  assert.match(runtime, /possibly_truncated: safeRows\.length === 40/);
+  assert.match(runtime, /status: "unavailable", error:/);
+  assert.match(runtime, /Classification note|Records are not automatically classified as test or real business work/);
+  assert.match(runtime, /workspace_snapshot: "observe"/);
+});
+
 test("every available assistant capability maps to one real runtime tool", () => {
   const entries = registryEntries();
   const available = entries.filter((entry) => entry.state === "available");
