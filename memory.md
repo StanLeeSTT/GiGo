@@ -1,9 +1,12 @@
-## Daily briefing execution-path finding — 2026-12-28
+## Production briefing verification and report retrieval fix — 2026-12-28
 
-- Additional source review of `src/index.ts` found that a dedicated `daily_briefing` durable-job handler already exists. It gathers tasks, approvals, recent jobs, operation events, research briefs/opportunities, partners, leads, products and offers before generating its internal report.
-- The direct chat request path is different: its automatic workspace snapshot currently loads only projects, tasks and jobs. The new PR #90 playbook therefore instructs the model to call the relevant module list tools in the current turn before reporting other module states; it does not silently treat the small snapshot as a full business-wide briefing.
-- The scheduler claims at most one generic due job per tick (`gigo_claim_due_jobs`, `p_limit:1`). A queued or processing job must not be described as likely to finish shortly; report the persisted state and only report completion after the result is saved and verified.
-- This is source inspection, not a live scheduler or production verification. No job was queued and no production state was changed.
+- Owner supplied Cloudflare dashboard evidence showing Worker gigo-api production version 49708e79 Ready at 100% traffic, built from main after PR #90/#92. This confirms deployment rollout, not correctness by itself.
+- Read-only inspection of Supabase production records confirmed the owner’s actual GiGo conversation at 2026-12-28 06:36–06:54 UTC. The first today’s briefing response said it could not retrieve the generated report. The subsequent unfinished-work request did call live list tools and produced a detailed response, while explicitly marking partners, leads, offers, marketing, creative, customer cases, learning and integrations as uninspected due to a tool batch limit.
+- The actual 2026-12-28 daily_briefing job b4524dbf-0c84-46f9-8bdc-b2ed4a9d061c was persisted as completed, started 06:00:34 UTC and finished 06:00:39 UTC. Its report incorrectly described itself as still processing and predicted it would finish shortly. Source cause: the worker included the current job in its own recent_jobs context before marking it completed.
+- New source fix branch excludes the current daily-briefing job from its own recent-job context and explicitly prohibits self-status claims or future completion predictions. Adds a regression test.
+- Adds a focused read-only jobs.get assistant tool so GiGo can retrieve one owner-scoped persisted job report without listing up to 100 large job progress payloads. Includes registry/model-schema/handler parity and source-level tests. It returns only the selected job’s saved report (bounded to 14,000 chars) and persisted status; it does not mutate jobs.
+- These changes are in a new PR and are not yet merged/deployed. Re-check exact-head CI before merge; after merge, verify Cloudflare deployment and repeat a live read-only today’s briefing test.
+- The production DB/log inspection was read-only. No job was queued, no workspace record was modified, and no migration, provider, secret, email or external action was performed.
 
 ## GiGo assistant reliability follow-up — 2026-12-28
 
