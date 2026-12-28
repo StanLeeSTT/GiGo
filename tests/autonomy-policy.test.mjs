@@ -170,7 +170,6 @@ test("assistant registry stays in parity with model tool definitions and executa
 test("every assistant tool definition has a corresponding registry entry and permission classification", () => {
   const registry = readFileSync(new URL("../src/assistant/registry.ts", import.meta.url), "utf8");
   const runtime = readFileSync(new URL("../src/assistant/runtime.ts", import.meta.url), "utf8");
-  const { classifyToolAction } = await import("../src/assistant/autonomy.ts");
   const registryNames = new Set(
     registry.split("\\n").map(line => line.match(/id:"([^"]+)"/)?.[1]).filter(Boolean).map(id => id.replace(/\\./g, "_"))
   );
