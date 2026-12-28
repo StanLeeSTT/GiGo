@@ -84,3 +84,9 @@ A passing CI run proves only tested source. A merged PR is not a deployed Worker
 - Do not enable broad external execution merely to meet the deadline.
 - Do not claim the January 1 target is guaranteed. Prioritise the smallest dependable useful core and report any remaining release blocker honestly.
 - Keep the owner in control of financial actions and binding agreements; financial execution remains permanently denied.
+
+
+## Follow-up update — 2026-12-28
+
+- PR #86 merged; partnership outreach documentation now reflects scoped autonomous sending after exact owner authorisation and implementation, rather than blanket per-recipient approvals.
+- Added initial registry/model-schema/handler/permission parity tests on branch `feat/assistant-tool-registry-parity`. CI result pending; not yet merged.
