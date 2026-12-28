@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const runtime = readFileSync(new URL("../src/assistant/runtime.ts", import.meta.url), "utf8");
 const registry = readFileSync(new URL("../src/assistant/registry.ts", import.meta.url), "utf8");
+const autonomy = readFileSync(new URL("../src/assistant/autonomy.ts", import.meta.url), "utf8");
 
 function registryEntries() {
   return registry.split("\n").flatMap((line) => {
@@ -36,7 +37,7 @@ test("workspace_snapshot is a read-only consolidated owner-scoped module invento
   assert.match(runtime, /possibly_truncated: safeRows\.length === 40/);
   assert.match(runtime, /status: "unavailable", error:/);
   assert.match(runtime, /Classification note|Records are not automatically classified as test or real business work/);
-  assert.match(runtime, /workspace_snapshot: "observe"/);
+  assert.match(autonomy, /workspace_snapshot: "observe"/);
 });
 
 test("every available assistant capability maps to one real runtime tool", () => {
