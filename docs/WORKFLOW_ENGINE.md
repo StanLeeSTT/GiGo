@@ -81,3 +81,12 @@ PR #99 (`feat/workflow-lifecycle-controls`) adds an owner-authenticated `GET/PAT
 Migration `0066_workflow_owner_controls.sql` adds the authenticated, owner-bound `gigo_control_workflow` RPC. It locks the owner-owned workflow row, validates state transitions and writes an autonomy audit event. Resume is rejected if a step has failed, blocked or been cancelled; those plans need explicit repair/replanning. Cancel marks pending steps cancelled and leaves any already-processing read-only step visible because it cannot be safely interrupted mid-query. Pause prevents future claims while an already-processing step may finish. Migration 0066 is not applied and needs separate owner approval before merge/application.
 
 The migration also adds `workflow_steps_parent_owner_idx(workflow_id,user_id)` to cover the composite parent/owner FK flagged by the Supabase performance advisor. Production `WORKFLOW_EXECUTOR_ENABLED=false` remains unchanged.
+
+
+## Seventh implementation slice: owner lifecycle controls and executor activation
+
+PR #99 merged to main as `3175679adc88ae56e2d09528d185593f62a6dff2`. Migration `0066_workflow_owner_controls` was applied to production on 2026-12-28 (history version `20261228095945`). It adds owner-authenticated pause/resume/cancel controls, writes autonomy audit events for transitions, and adds `workflow_steps_parent_owner_idx`. Verified the SECURITY DEFINER RPC `gigo_control_workflow(uuid,text)` is executable by `authenticated` only; `anon` and `service_role` cannot execute it.
+
+The owner explicitly approved enabling the scheduled read-only workflow executor. `wrangler.toml` was changed to `WORKFLOW_EXECUTOR_ENABLED = "true"` in commit `85ed0d818395e23f9cd5c1a18a1b7a14fe131ad8`. This flag only enables the already-bounded workflow tick inside the existing scheduled Worker. The tick executes at most one step and only from the read-only allowlist, rechecks current owner pause state and enabled non-approval `observe` policy, writes an autonomy audit decision before owner-scoped data reads, and finalizes using the lease token. No AI calls, drafts, internal writes, external messages, publishing, account changes or financial actions are in scope.
+
+At the time of this documentation update, GitHub push CI for `85ed0d8` is still being checked and Cloudflare production deployment plus the first post-deploy tick/heartbeat have not yet been independently verified. Do not claim runtime activation until both are confirmed. No emails, external messages or financial actions were executed.
