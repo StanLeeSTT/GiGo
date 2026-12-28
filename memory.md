@@ -3618,3 +3618,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 
 - PR #94 merge commit `0574ad4fbb9c28bbd1d2b63adc4d0b5642e860ce` is on main. Post-merge `GiGo checks` workflow run `52245181026` completed successfully after the docs handoff update. The feature PR's exact-head `GiGo checks` and `TypeScript typecheck` also both passed.
 - This verifies repository CI, not Cloudflare production rollout or live Supabase runtime behavior. Production deployment/version and the two user-facing assistant tests remain unverified.
+
+
+## Workflow plan validation foundation — 2026-12-28
+
+- Branch `feat/workflow-plan-validation-core` adds `src/operations/workflow-plan.ts`, a deterministic validator for versioned internal workflow plans, dependency graphs, stable per-step idempotency keys, topological ordering and dependency-ready step selection.
+- The validator fails closed for external execution, financial actions and unknown tool names. Only observe, analyse, draft and internal_execute classifications are eligible. The current action classifier must be supplied by the caller; plans do not grant permission.
+- Tests cover valid dependency ordering, external/financial/unknown denial, missing dependencies, cycles, duplicate IDs/idempotency keys, ready-step selection and workflow-scoped idempotency keys.
+- `docs/WORKFLOW_ENGINE.md` explicitly distinguishes this pure validation slice from a production durable runner. Atomic DB claims/leases, persisted workflow/step rows, retries/checkpoints, per-step re-authorization, result verification, pause/resume/cancel and Operations Centre UI are still future work.
+- No migration was added or applied, no workflow was enqueued/executed, no secrets/provider settings changed, and no outbound email was sent. PR/CI status must be checked before merge.
+- Current main as of this update: `f1251b6619cd94d2f88b5fb1a386d05e2973ba22`; post-merge `GiGo checks` run `52245313852` completed successfully on that exact docs-updated main SHA. Cloudflare screenshot supplied by owner still showed active production version `49708e79` while newer builds were listed; do not claim the latest main is active until the active version changes and is verified.
