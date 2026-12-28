@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import vm from "node:vm";
 
 const [migration, api, html, ui] = await Promise.all([
   readFile(new URL("../supabase/migrations/0066_workflow_owner_controls.sql", import.meta.url), "utf8"),
@@ -32,4 +33,8 @@ test("Operations Centre uses owner-authenticated workflow API and exposes pause 
   assert.match(ui, /data-workflow-action="pause"/);
   assert.match(ui, /data-workflow-action="resume"/);
   assert.match(ui, /data-workflow-action="cancel"/);
+  assert.match(ui, /jobs,workflows\]=await Promise\.all/);
+  assert.doesNotThrow(() => new vm.Script(ui), "Operations Centre JavaScript must parse");
+  assert.match(api, /workflow_id=in\.\(/);
+  assert.match(api, /user_id=eq\./);
 });
