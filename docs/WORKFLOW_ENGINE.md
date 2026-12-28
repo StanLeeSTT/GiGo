@@ -56,3 +56,12 @@ Supported worker actions: `projects_list`, `tasks_list`, `research_list`, `produ
 The scheduled integration is fail-closed behind `WORKFLOW_EXECUTOR_ENABLED=true`. The default is disabled; `wrangler.toml` does not enable it. This is deliberate because migrations 0063 and 0064 are committed but have not been applied. The owner must separately review/apply both migrations and explicitly enable the Worker flag before any queued workflow can execute. If the flag is off, plans remain queued. If the schema is missing after the flag is enabled, the scheduler logs the failure and continues its existing work.
 
 Tests cover paused-owner denial, audit-before-read ordering, owner filtering, unsupported-action denial, result evidence, and stale lease rejection. This worker is read-only and bounded to one step per cron tick.
+
+
+## Fifth implementation slice: pause-aware claim eligibility
+
+Standalone migration `0065_pause_aware_workflow_claims.sql` tightens the claim RPC itself. It joins the current owner control row and observe policy before selecting a candidate. A paused owner, missing governance row, disabled observe scope, or approval-required observe scope is not claimed, so a paused workflow does not burn retry attempts or leases. The Worker still re-reads the same policy after claim to handle a pause/policy change racing with the claim.
+
+Migration order is 0063, 0064, then 0065. None is applied to production by this branch.
+
+The production Wrangler config explicitly sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. The scheduler exits before attempting a claim unless the variable is explicitly changed to `"true"`. This flag is intentionally not enabled by this PR. Enabling requires the owner to review/apply the three migrations and then separately approve the production flag change.
