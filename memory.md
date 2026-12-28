@@ -3708,3 +3708,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Owner explicitly approved enabling the scheduled read-only workflow executor. `wrangler.toml` changed to `WORKFLOW_EXECUTOR_ENABLED = "true"` in commit `85ed0d818395e23f9cd5c1a18a1b7a14fe131ad8`. This changes the repository production config; Cloudflare production deployment and first successful scheduled tick still require independent verification.
 - Executor remains constrained to one read-only, allowlisted workflow step per scheduled tick, current owner pause/observe-policy checks, audit-before-read, owner-scoped queries and lease-token completion. No AI tool calls, draft writes, external messages, publishing, account changes or financial actions.
 - No emails or external messages were sent; no financial action executed. Do not claim the production runtime is active until Cloudflare confirms the `85ed0d8` deployment and a post-deploy heartbeat/tick is observed.
+
+
+### Activation verification follow-up
+- Cloudflare Workers build for production Worker `gigo-api` on commit `85ed0d818395e23f9cd5c1a18a1b7a14fe131ad8` completed successfully at 2026-12-28 10:01:16 UTC; Cloudflare reported deployed Version ID `2c46846e-9a2d-4a79-858f-5d86453f5974`. This commit contains `WORKFLOW_EXECUTOR_ENABLED = "true"`.
+- Post-deployment Supabase scheduler heartbeat was observed at `2026-12-28 10:01:35.670 UTC`, `last_outcome=success`, `error_code=null`. Thus the scheduled Worker is running with the activated configuration.
+- No durable workflows were queued at verification time, so no workflow step had executed and no workflow audit events were expected. Executor is enabled and waiting for an eligible owner-approved read-only workflow.
+- Follow-up GitHub checks on the test-adjustment commit `a3e9dfce8fabc4fa0b8d9dbbbf274fa68bc30182`: `GiGo checks` passed and `typecheck` passed. The test now asserts the explicitly owner-approved enabled state.
+- No emails, external messages, publishing or financial actions were performed.
