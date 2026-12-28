@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runOneReadOnlyWorkflowStep } from "../src/operations/workflow-worker.ts";
+import { readFileSync } from "node:fs";
 
 function claimedStep(overrides = {}) {
   return {
@@ -127,4 +128,11 @@ test("read-only workflow worker rejects non-observe action classes and non-empty
     const audit = calls.find(call => call.path.includes("autonomy_audit_events"));
     assert.equal(audit.body.decision, "denied");
   }
+});
+
+test("scheduled workflow executor is explicitly disabled in the production Wrangler config", () => {
+  const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const index = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
+  assert.match(wrangler, /WORKFLOW_EXECUTOR_ENABLED = "false"/);
+  assert.match(index, /if \(env\.WORKFLOW_EXECUTOR_ENABLED !== "true"\) return/);
 });
