@@ -36,7 +36,7 @@ test("worker claims at most one generic job and uses bounded retry backoff", () 
 test("daily briefing never reports its own job as still processing", () => {
   assert.match(worker, /allRecentJobs/);
   assert.match(worker, /allRecentJobs\.filter\(\(row\) => String\(row\.id \?\? ""\) !== job\.id\)/);
-  assert.match(worker, /Never describe this report own job as processing, completed or likely to finish soon/i);
+  assert.match(worker, /Never describe the current briefing job as processing or completed inside its own report/i);
   assert.match(worker, /report only the persisted status observed when context was collected/i);
 });
 
