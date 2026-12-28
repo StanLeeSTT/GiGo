@@ -2049,3 +2049,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - PR #99 latest head `7f553274166c5f108e6feb2080cf0267df5dc4e4` is clean/mergeable; exact-head `GiGo checks` run `52270241012` and `TypeScript typecheck` run `52270240982` passed. Hold merge pending separate approval for migration 0066; 0063–0065 are already applied.
 
 - PR #99 latest head `169fec4379ba492853330275b45e9551ef82fac1`; exact-head `GiGo checks` run `52270479093` and `TypeScript typecheck` run `52270479109` passed. PR #99 is open/clean. Hold merge pending separate owner approval for migration 0066; migrations 0063–0065 are already applied.
+
+
+## 2026-12-28 — production lifecycle controls and executor enablement
+- PR #99 merged to `main` as `3175679adc88ae56e2d09528d185593f62a6dff2`; owner workflow list/progress and pause/resume/cancel controls are now merged.
+- Applied Supabase production migration `0066_workflow_owner_controls` to project `evluebrvgleewebddhjl`; history version `20261228095945`. Verified `gigo_control_workflow(uuid,text)` is SECURITY DEFINER and executable by `authenticated` only; `anon` and `service_role` execution denied. Composite workflow-step index exists.
+- User explicitly authorized enabling the scheduled read-only workflow executor. `wrangler.toml` now sets `WORKFLOW_EXECUTOR_ENABLED = "true"` in commit `85ed0d818395e23f9cd5c1a18a1b7a14fe131ad8`. GitHub push CI was still running at checkpoint; Cloudflare production deployment and first successful workflow tick were not yet independently verified.
+- Safety boundary: one allowlisted read-only step per cron tick; owner pause and `observe` policy checked before data read; audit event before owner-scoped reads; lease-token finalization. No AI provider calls, writes/drafts, external messages, publishing, account changes or financial execution. No emails/messages/financial actions were executed.
+- Next: verify CI on `85ed0d8`; verify Cloudflare production deployment for that exact commit; verify scheduler heartbeat and one safe read-only workflow tick (only if a queued plan exists and owner policy allows it); then update docs with observed result. If deployment is not visible, do not claim runtime activation.
