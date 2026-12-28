@@ -3104,7 +3104,7 @@ export default {
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
           const encoder = new TextEncoder();
-          const sendEvent = (event: Row) => controller.enqueue(encoder.encode("data: " + JSON.stringify(event) + "\\n\\n"));
+          const sendEvent = (event: Row) => controller.enqueue(encoder.encode("data: " + JSON.stringify(event) + "\n\n"));
           void (async () => {
             try {
               const userId = await verifiedUserId(token, env);
