@@ -79,8 +79,8 @@ async function collectWorkspaceSnapshot(
 
   const entries = await Promise.all(modules.map(async ([key, table, select]) => {
     try {
-      const rows = await readOwnerTable(rest, table, select, userId, 40);
-      return [key, { status: "available", count: rows.length, possibly_truncated: rows.length === 40, records: rows }] as const;
+      const rows = await readOwnerTable(rest, table, select, userId, 10);
+      return [key, { status: "available", count: rows.length, possibly_truncated: rows.length === 10, records: rows }] as const;
     } catch (error) {
       const message = error instanceof Error ? error.message.slice(0, 240) : "Unknown module read error";
       return [key, { status: "unavailable", error: message, records: [] }] as const;
@@ -91,13 +91,25 @@ async function collectWorkspaceSnapshot(
   const projectRows = Array.isArray(projectModule?.records) ? projectModule.records as WorkflowWorkerRow[] : [];
   const learningRows = projectRows.filter(row => typeof row.name === "string" && row.name.toLowerCase().startsWith("learning"));
   result.learning = { status: projectModule?.status ?? "unavailable", count: learningRows.length, possibly_truncated: false, records: learningRows, derived_from: "projects" };
-  return {
+  const snapshot = {
     generated_at: new Date().toISOString(),
     owner_scope: "authenticated workflow owner",
     modules: result,
     unavailable_modules: entries.filter(([, value]) => value.status === "unavailable").map(([key]) => key),
     note: "Empty records do not prove a module is unused. Classification of test/demo records requires evidence and must not rely on title alone."
-  };
+  } as WorkflowWorkerRow;
+  const modules = snapshot.modules as WorkflowWorkerRow;
+  while (JSON.stringify(snapshot).length > 15000) {
+    const largest = Object.entries(modules)
+      .filter(([, value]) => value && typeof value === "object" && Array.isArray((value as WorkflowWorkerRow).records) && ((value as WorkflowWorkerRow).records as unknown[]).length > 0)
+      .sort((left, right) => (((right[1] as WorkflowWorkerRow).records as unknown[]).length) - (((left[1] as WorkflowWorkerRow).records as unknown[]).length))[0];
+    if (!largest) throw new Error("WORKFLOW_SNAPSHOT_EXCEEDS_SAFE_SIZE");
+    const module = largest[1] as WorkflowWorkerRow;
+    (module.records as unknown[]).pop();
+    module.count = Number(module.count ?? 0);
+    module.possibly_truncated = true;
+  }
+  return snapshot;
 }
 
 async function collectActionResult(
@@ -170,21 +182,29 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
   ]);
   const pause = Array.isArray(pauseRows) && pauseRows.length === 1 ? pauseRows[0] : null;
   const policy = Array.isArray(policies) && policies.length === 1 ? policies[0] : null;
+  const input = step.input && typeof step.input === "object" && !Array.isArray(step.input) ? step.input as WorkflowWorkerRow : null;
+  const safeInput = Boolean(input && Object.keys(input).length === 0);
   const permitted = Boolean(
     READ_ONLY_ACTIONS.has(action) &&
+    step.action_class === "observe" &&
+    safeInput &&
     pause?.is_paused === false &&
     policy?.enabled === true &&
     policy?.require_approval === false
   );
   const reason = !READ_ONLY_ACTIONS.has(action)
     ? "WORKFLOW_ACTION_DENIED"
-    : !pause || pause.is_paused !== false
+    : step.action_class !== "observe"
+      ? "WORKFLOW_ACTION_CLASS_DENIED"
+      : !safeInput
+        ? "WORKFLOW_INPUT_NOT_SUPPORTED"
+        : !pause || pause.is_paused !== false
       ? "AUTONOMY_PAUSED_OR_UNINITIALIZED"
-      : !policy || policy.enabled !== true
-        ? "OBSERVE_POLICY_DISABLED_OR_MISSING"
-        : policy.require_approval !== false
-          ? "OBSERVE_POLICY_REQUIRES_APPROVAL"
-          : "CURRENT_OBSERVE_POLICY_ALLOWED";
+        : !policy || policy.enabled !== true
+          ? "OBSERVE_POLICY_DISABLED_OR_MISSING"
+          : policy.require_approval !== false
+            ? "OBSERVE_POLICY_REQUIRES_APPROVAL"
+            : "CURRENT_OBSERVE_POLICY_ALLOWED";
 
   const audit = await rest("/rest/v1/autonomy_audit_events", "POST", {
     user_id: userId,
