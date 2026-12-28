@@ -90,6 +90,7 @@ const TOOL_DEFINITIONS = [
   { type: "function", function: { name: "outreach_add_template", description: "Save an unapproved outreach template for owner review. The database enforces final message rendering, signature and partnership terms. Does not send messages.", parameters: { type: "object", properties: { campaign_id: { type: "string" }, sequence_number: { type: "integer", minimum: 0, maximum: 5 }, subject_template: { type: "string", minLength: 1, maxLength: 80 }, body_template: { type: "string", minLength: 1, maxLength: 340 }, personalization_fields: { type: "array", items: { type: "string", enum: ["first_name","organisation","niche","specific_observation","offer_summary"] }, maxItems: 5 } }, required: ["campaign_id","sequence_number","subject_template","body_template"], additionalProperties: false } } },
   { type: "function", function: { name: "outreach_prepare_campaign", description: "Prepare database-rendered message drafts only for recipients already approved for contact and registered with the provider. Campaign must already be owner-approved. This never sends messages.", parameters: { type: "object", properties: { campaign_id: { type: "string" } }, required: ["campaign_id"], additionalProperties: false } } },
   { type: "function", function: { name: "jobs_list", description: "List the owner's durable GiGo job queue, including pending, processing and completed jobs.", parameters: { type: "object", properties: { status: { type: "string", enum: ["pending","processing","completed","failed","paused","waiting_for_quota","waiting_for_worker","awaiting_approval","cancelled"] } }, additionalProperties: false } } },
+  { type: "function", function: { name: "jobs_get", description: "Read one of the owner durable GiGo jobs by ID, including its persisted report when available. This is read-only.", parameters: { type: "object", properties: { id: { type: "string", minLength: 36, maxLength: 36 } }, required: ["id"], additionalProperties: false } } },
   { type: "function", function: { name: "jobs_create", description: "Queue an internal GiGo task for background execution. Actual processing depends on the deployed scheduler, database setup and server-side credential; pending does not mean started. Never use it to send messages, publish, contact people, spend money or make commitments.", parameters: { type: "object", properties: { job_type: { type: "string", enum: ["research_scan","business_review","daily_briefing","lead_review","custom"] }, task_prompt: { type: "string", minLength: 1, maxLength: 5000 } }, required: ["job_type","task_prompt"], additionalProperties: false } } },
   { type: "function", function: { name: "jobs_cancel", description: "Cancel one pending or paused GiGo job owned by the user. This cannot stop a task that is already executing.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false } } },
   { type: "function", function: { name: "integrations_readiness", description: "Read safe integration configuration and capability readiness flags. Reports configuration presence only, never secret values; configured does not mean verified or live.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
@@ -551,6 +552,30 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
       params.set("status", "eq." + String(args.status));
     }
     return { jobs: await db(env, token, "/rest/v1/jobs?" + params.toString()) as Row[], execution_note: "Queue state only. Check Operations Centre scheduler health and persisted job status before assuming execution; pending means work has not started." };
+  }
+  if (name === "jobs_get") {
+    if (!validUuid(args.id)) return { error: "A valid job ID is required." };
+    const rows = await db(env, token, "/rest/v1/jobs?id=eq." + encodeURIComponent(String(args.id)) + "&select=id,job_type,status,created_at,started_at,finished_at,attempts,last_error,progress&limit=1") as Row[];
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) return { error: "Job not found in your workspace." };
+    const progress = row.progress && typeof row.progress === "object" && !Array.isArray(row.progress) ? row.progress as Row : {};
+    return {
+      job: {
+        id: row.id,
+        job_type: row.job_type,
+        status: row.status,
+        created_at: row.created_at,
+        started_at: row.started_at,
+        finished_at: row.finished_at,
+        attempts: row.attempts,
+        last_error: row.last_error,
+        stage: progress.stage ?? null,
+        provider: progress.provider ?? null,
+        model: progress.model ?? null,
+        report: typeof progress.result === "string" ? progress.result.slice(0, 14000) : null
+      },
+      note: "Read-only persisted job detail. A report is available only when the worker saved one; status is the persisted database status."
+    };
   }
   if (name === "jobs_create") {
     const types = ["research_scan","business_review","daily_briefing","lead_review","custom"];
