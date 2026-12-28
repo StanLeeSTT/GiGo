@@ -3656,3 +3656,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Tests cover owner scoping, action class exclusion, lease claim/fencing/retry constraints, terminal states and restricted grants. `docs/WORKFLOW_ENGINE.md` documents the boundaries.
 - Migration 0063 is committed but NOT applied. No workflow runner is wired to it yet; no production DB changes or external actions.
 - New branch `feat/workflow-create-and-execution` begins the next slice: secure owner workflow creation/listing and bounded internal-only worker execution. Keep DB migration application separate and require explicit owner approval.
+
+
+## PR #97 in progress — owner workflow creation/read tools — 2026-12-28
+
+- Branch `feat/workflow-create-and-execution`; PR #97 pending exact-head CI.
+- Adds standalone migration `0064_owner_workflow_creation.sql` with `gigo_create_workflow(text,text,text,jsonb)`. It derives the owner from `auth.uid()`, validates version 1 / 1–20 steps / strict object keys / unique IDs and idempotency keys / dependency references / cycles, restricts action names to a read-only allowlist, and inserts the workflow plus all steps atomically. Repeated idempotency key returns the existing workflow only if name/description/plan match; otherwise conflicts.
+- This RPC is SECURITY DEFINER only because browser roles have no direct write grants on workflow tables. It has an empty search_path, explicit auth.uid() owner binding, revokes execute from PUBLIC/anon/service_role, and grants only authenticated. It must receive security review and be checked with Supabase advisors before migration application.
+- Adds assistant tools `workflows_create`, `workflows_list`, `workflows_get`; current durable autonomy gate applies. Creation supports only read-only workspace actions and saves a plan only. Response explicitly says `plan_saved_not_executing`; there is still no worker execution.
+- Added migration tests and registry/runtime parity coverage. No migration applied, no production DB changed, no workflow created/enqueued, no external communication or financial action.
+- Next: verify exact-head CI, merge only if clean. Then implement the dedicated worker for read-only workspace steps and analysis, with current policy reauthorization, audit-before-execution, lease fencing, result/evidence persistence and verification. Do not enable draft/internal_execute actions until idempotent write adapters exist.
