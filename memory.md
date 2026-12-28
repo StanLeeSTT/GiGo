@@ -1,3 +1,10 @@
+## Daily briefing execution-path finding — 2026-12-28
+
+- Additional source review of `src/index.ts` found that a dedicated `daily_briefing` durable-job handler already exists. It gathers tasks, approvals, recent jobs, operation events, research briefs/opportunities, partners, leads, products and offers before generating its internal report.
+- The direct chat request path is different: its automatic workspace snapshot currently loads only projects, tasks and jobs. The new PR #90 playbook therefore instructs the model to call the relevant module list tools in the current turn before reporting other module states; it does not silently treat the small snapshot as a full business-wide briefing.
+- The scheduler claims at most one generic due job per tick (`gigo_claim_due_jobs`, `p_limit:1`). A queued or processing job must not be described as likely to finish shortly; report the persisted state and only report completion after the result is saved and verified.
+- This is source inspection, not a live scheduler or production verification. No job was queued and no production state was changed.
+
 ## GiGo assistant reliability follow-up — 2026-12-28
 
 - Reviewed the owner-provided GiGo conversation transcript. “What is today's briefing?” returned a generic greeting; a later unfinished-work request failed once; the eventual snapshot mixed test/demo records into real priorities and predicted that a processing job would finish shortly without evidence shown in the transcript.
