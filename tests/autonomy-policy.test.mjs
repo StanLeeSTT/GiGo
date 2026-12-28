@@ -144,10 +144,10 @@ test("Outreach Assistant tools only prepare owner-approved message drafts and ne
 test("assistant registry stays in parity with model tool definitions and executable handlers", () => {
   const registry = readFileSync(new URL("../src/assistant/registry.ts", import.meta.url), "utf8");
   const runtime = readFileSync(new URL("../src/assistant/runtime.ts", import.meta.url), "utf8");
-  const entries = registry.split("\\n").map(line => {
+  const entries = registry.split("\n").map(line => {
     const id = line.match(/id:"([^"]+)"/)?.[1];
     const state = line.match(/state:"([^"]+)"/)?.[1];
-    return id && state ? { id, state, runtimeName: id.replace(/\\./g, "_") } : null;
+    return id && state ? { id, state, runtimeName: id.replace(/\./g, "_") } : null;
   }).filter(Boolean);
 
   assert.ok(entries.length > 0, "registry should contain tool entries");
@@ -171,7 +171,7 @@ test("every assistant tool definition has a corresponding registry entry and per
   const registry = readFileSync(new URL("../src/assistant/registry.ts", import.meta.url), "utf8");
   const runtime = readFileSync(new URL("../src/assistant/runtime.ts", import.meta.url), "utf8");
   const registryNames = new Set(
-    registry.split("\\n").map(line => line.match(/id:"([^"]+)"/)?.[1]).filter(Boolean).map(id => id.replace(/\\./g, "_"))
+    registry.split("\n").map(line => line.match(/id:"([^"]+)"/)?.[1]).filter(Boolean).map(id => id.replace(/\./g, "_"))
   );
   const definitionNames = [...runtime.matchAll(/name: "([a-z0-9_]+)"/g)].map(match => match[1]);
   assert.equal(new Set(definitionNames).size, definitionNames.length, "model tool names must be unique");
