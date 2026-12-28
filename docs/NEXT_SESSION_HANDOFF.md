@@ -2057,3 +2057,11 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - User explicitly authorized enabling the scheduled read-only workflow executor. `wrangler.toml` now sets `WORKFLOW_EXECUTOR_ENABLED = "true"` in commit `85ed0d818395e23f9cd5c1a18a1b7a14fe131ad8`. GitHub push CI was still running at checkpoint; Cloudflare production deployment and first successful workflow tick were not yet independently verified.
 - Safety boundary: one allowlisted read-only step per cron tick; owner pause and `observe` policy checked before data read; audit event before owner-scoped reads; lease-token finalization. No AI provider calls, writes/drafts, external messages, publishing, account changes or financial execution. No emails/messages/financial actions were executed.
 - Next: verify CI on `85ed0d8`; verify Cloudflare production deployment for that exact commit; verify scheduler heartbeat and one safe read-only workflow tick (only if a queued plan exists and owner policy allows it); then update docs with observed result. If deployment is not visible, do not claim runtime activation.
+
+
+### Activation verification follow-up (2026-12-28)
+- Cloudflare production Worker `gigo-api` build for commit `85ed0d818395e23f9cd5c1a18a1b7a14fe131ad8` succeeded; deployed Version ID `2c46846e-9a2d-4a79-858f-5d86453f5974`. That deployed commit sets `WORKFLOW_EXECUTOR_ENABLED="true"`.
+- A post-deploy Supabase heartbeat was observed at `2026-12-28 10:01:35.670 UTC`, with `last_outcome=success` and no error code. The scheduled runtime is active.
+- No workflows were queued during the verification query; therefore no workflow step or workflow execution audit event occurred. The executor is enabled and idle until an eligible workflow is queued and the owner's live observe policy allows it.
+- `GiGo checks` and `typecheck` passed on follow-up commit `a3e9dfce8fabc4fa0b8d9dbbbf274fa68bc30182` after updating the test to match the explicitly approved enabled state.
+- No emails, external messages, publishing or financial actions were executed.
