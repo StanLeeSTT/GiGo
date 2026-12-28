@@ -12,7 +12,7 @@ previews = {}
 
 [vars]
 APP_ENV = "production"
-WORKFLOW_EXECUTOR_ENABLED = "true"
+WORKFLOW_EXECUTOR_ENABLED = "false"
 ALLOWED_ORIGINS = "https://gigo-api.thegreatmind601.workers.dev"
 
 [assets]
