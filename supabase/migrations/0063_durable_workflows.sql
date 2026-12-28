@@ -79,10 +79,10 @@ alter table public.workflow_steps enable row level security;
 
 drop policy if exists workflows_owner_select on public.workflows;
 create policy workflows_owner_select on public.workflows
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists workflow_steps_owner_select on public.workflow_steps;
 create policy workflow_steps_owner_select on public.workflow_steps
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 revoke all on table public.workflows, public.workflow_steps from public, anon, authenticated, service_role;
 grant select on table public.workflows, public.workflow_steps to authenticated;
@@ -100,7 +100,7 @@ create trigger workflow_steps_set_updated_at before update on public.workflow_st
 create or replace function public.gigo_claim_workflow_step(p_lease_seconds integer default 120)
 returns setof public.workflow_steps
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 begin
@@ -207,7 +207,7 @@ create or replace function public.gigo_finish_workflow_step(
 )
 returns boolean
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
