@@ -2027,3 +2027,21 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Scheduler integration is fail-closed: `WORKFLOW_EXECUTOR_ENABLED` defaults to explicit `false` in production Wrangler config. No production enablement, no workflow run, no outbound emails, no financial execution.
 - Tests added for pause/observe policy, audit-before-read, owner isolation, unsupported action, altered action class/input, stale lease, bounded/default-off configuration and SQL claim guards. Exact-head CI for latest branch SHA pending.
 - Next after PR review: only after owner approval, apply migrations 0063–0065 in order; separately enable the flag; run a controlled read-only workflow and verify persisted status/result/evidence and audit trail. Then build pause/resume/cancel and Operations Centre workflow progress UI. Keep draft/internal_execute/external/financial actions excluded until idempotent write adapters and separate approvals exist.
+
+
+## Current checkpoint — 2026-12-28
+
+### Merged and production database
+- PR #98 merged: `c7945bdea84f1d5e726d836a820e2c2b52f91a18`; exact-head checks passed.
+- Supabase project `evluebrvgleewebddhjl`: applied migrations 0063, 0064, 0065 in order. History versions: `20261228094702`, `20261228094705`, `20261228094706`.
+- Verified `workflows` and `workflow_steps` tables, three workflow RPCs, and RLS on both tables.
+- `WORKFLOW_EXECUTOR_ENABLED=false` remains in production Wrangler config. Do not enable without separate explicit owner approval and a controlled read-only test. No workflow execution, emails, external messages or financial actions.
+
+### In progress — PR #99
+- Branch `feat/workflow-lifecycle-controls`, PR #99.
+- Adds authenticated `GET/PATCH /api/v1/operations/workflows`, owner-only pause/resume/cancel UI and step progress.
+- Migration `0066_workflow_owner_controls.sql` defines owner-bound audited transitions. Resume rejects terminal/failed/blocked plans. Cancel marks pending steps cancelled and keeps already-processing read-only steps visible. Pause prevents future claims; in-flight work may finish.
+- Exact-head `GiGo checks` push run `52269812917` passed; exact-head `TypeScript typecheck` run `52269816378` passed; PR check run `52269816331` and Cloudflare preview build are still being finalized at this checkpoint.
+- Migration 0066 is not applied and requires separate owner approval. Keep PR #99 open until owner authorizes it and the function's grants/audit behavior are verified.
+- Supabase advisor noted `workflow_steps(workflow_id,user_id)` composite FK index absence; PR #99 adds the index.
+- Unrelated PR #67 SearXNG YAML repair is still open but currently not mergeable against main; rebase/review before merging. PR #79 custom-domain Pages bridge is draft and remains blocked on verified owner-controlled domain/activation; do not merge or change DNS.
