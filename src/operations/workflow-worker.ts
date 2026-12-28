@@ -74,8 +74,7 @@ async function collectWorkspaceSnapshot(
     ["offers", "offers", ACTION_TABLES.offers_list.select],
     ["marketing_assets", "marketing_assets", "id,title,status,asset_type,created_at,updated_at"],
     ["creative_briefs", "creative_briefs", "id,title,status,brief,created_at,updated_at"],
-    ["customer_cases", "customer_support_cases", "id,subject,status,priority,created_at,updated_at"],
-    ["learning", "projects", "id,name,description,status,created_at,updated_at"]
+    ["customer_cases", "customer_support_cases", "id,subject,status,priority,created_at,updated_at"]
   ] as const;
 
   const entries = await Promise.all(modules.map(async ([key, table, select]) => {
@@ -88,6 +87,10 @@ async function collectWorkspaceSnapshot(
     }
   }));
   const result = Object.fromEntries(entries) as WorkflowWorkerRow;
+  const projectModule = result.projects as WorkflowWorkerRow | undefined;
+  const projectRows = Array.isArray(projectModule?.records) ? projectModule.records as WorkflowWorkerRow[] : [];
+  const learningRows = projectRows.filter(row => typeof row.name === "string" && row.name.toLowerCase().startsWith("learning"));
+  result.learning = { status: projectModule?.status ?? "unavailable", count: learningRows.length, possibly_truncated: false, records: learningRows, derived_from: "projects" };
   return {
     generated_at: new Date().toISOString(),
     owner_scope: "authenticated workflow owner",
@@ -219,20 +222,20 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
       result_sha256: await sha256Hex(serialized),
       verification: "read_completed_and_result_serialized"
     };
-    const finished = await finishStep(rest, step, "completed", data, evidence);
-    if (!finished) return { claimed: true, outcome: "stale_lease_after_read", step_id: stepId };
     await rest("/rest/v1/autonomy_audit_events", "POST", {
       user_id: userId,
       tool_name: "workflow:" + action,
       action_class: "observe",
       decision: "completed",
-      reason_code: "READ_ONLY_STEP_COMPLETED",
-      policy_version: typeof policy?.policy_version === "number" ? policy.policy_version : null,
+      reason_code: "READ_ONLY_RESULT_VERIFIED",
+      policy_version: typeof policy?.policy_version === "number" ? Number(policy.policy_version) : null,
       target_ref: "workflow:" + String(step.workflow_id) + "/step:" + stepId,
       intent_sha256: intentHash,
       idempotency_key: idempotencyKey + ":completed",
-      result_summary: "Read-only step saved with SHA-256 result evidence."
+      result_summary: "Read-only result serialized and SHA-256 evidence recorded before lease finalization."
     }, "return=minimal");
+    const finished = await finishStep(rest, step, "completed", data, evidence);
+    if (!finished) return { claimed: true, outcome: "stale_lease_after_read", step_id: stepId };
     return { claimed: true, outcome: "completed", step_id: stepId };
   } catch (error) {
     const message = (error instanceof Error ? error.message : "WORKFLOW_STEP_EXECUTION_FAILED").slice(0, 900);
