@@ -1986,3 +1986,24 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Important boundary: this PR is storage/claim concurrency only. No Worker executor yet creates rows or invokes the RPCs. Next: run exact-head CI, review/fix SQL and test failures, merge only if all checks pass. Then wire validated plans into owner-authenticated create/list/read endpoints, a bounded Worker executor, live policy reauthorization before every tool, lease-fenced result persistence and post-action verification. Add pause/resume/cancel and Operations Centre UI. Keep all external actions outside the first runner; financial execution remains hard-denied.
 - No migration applied, no production DB changes, no workflow queued or executed, no secret/provider changes and no outbound email.
 - Current main at start of PR #96 work: `beee696cf27351cce2330457e3d972a803795e78`; post-merge CI passed. Owner-provided Cloudflare dashboard previously showed active production version `49708e79` at 100%; do not claim later code is active until the active production version is explicitly confirmed.
+
+
+## PR #96 merged — durable workflow storage — 2026-12-28
+
+- PR #96 merged as `66d399af4de7918be802455ac11228b2449b74e2`. Exact-head `GiGo checks` run `52247255021` and `TypeScript typecheck` run `52247255000` passed; post-merge `GiGo checks` run `52247346992` passed.
+- Migration `0063_durable_workflows.sql` adds owner-scoped `workflows` and `workflow_steps`, composite tenant FK, read-only owner RLS, service-role-only writes, internal-only action class constraints, unique idempotency keys, atomic dependency-aware SKIP LOCKED claims, expiring lease tokens and lease-fenced finish/retry/fail/block RPC.
+- RPCs use SECURITY INVOKER and explicit function grants; service role has the required table grants and RLS bypass. RLS uses `(select auth.uid())`.
+- Migration 0063 is committed but not applied. No production schema changed and no workflow executed.
+- Current main SHA at start of next slice: `66d399af4de7918be802455ac11228b2449b74e2`.
+- Next branch `feat/workflow-create-and-execution`: build authenticated owner create/list/read flow using atomic DB RPC with strict plan validation; add bounded internal-only workflow executor, current policy reauthorization before each step, audit before execution, persist evidence/results using lease-fenced finish. Begin with read-only workspace tools plus analysis/summarization; no external messaging or financial actions. Add interruption/replay, duplicate claim, owner isolation, paused-policy, stale lease, missing migration and result-verification tests. Add Operations Centre progress after worker behavior is verified.
+- Do not apply migration 0063 or deploy new runtime behavior without explicit owner approval. Financial execution remains hard-denied.
+
+
+## PR #97 in progress — workflow create/read tools — 2026-12-28
+
+- Branch `feat/workflow-create-and-execution` / PR #97 pending exact-head CI.
+- Added migration `0064_owner_workflow_creation.sql` with atomic owner-authenticated `gigo_create_workflow`. It derives owner from auth.uid(), validates 1–20 step version-1 plan, strict keys, action allowlist, unique IDs/idempotency keys, dependencies and cycle detection; inserts parent and steps in one transaction. Idempotency replay returns the existing workflow only if submitted name, description and plan match.
+- Function uses SECURITY DEFINER only to insert into server-write-only tables; search_path is empty, owner is bound to auth.uid(), EXECUTE is revoked from PUBLIC/anon/service_role and granted only to authenticated. Review against Supabase security docs/advisors before applying migration.
+- Added assistant runtime tools `workflows_create/list/get`, registry/autonomy entries and tests. Create is limited to read-only workspace actions with empty input objects. It saves a plan only and explicitly returns `plan_saved_not_executing`. No executor exists yet.
+- Migration 0064 is committed on branch but not applied. No production DB/schema changes, no workflow created, no external/financial action.
+- Next: exact-head CI, merge only if all checks pass. Then add worker: atomic claim, re-read current owner pause/policy per step, audit decision before running, bounded read-only adapters, save results/evidence through current lease token, verify, and only then complete. Add pause/resume/cancel and UI after the worker is proven. Keep external actions and financial execution denied.

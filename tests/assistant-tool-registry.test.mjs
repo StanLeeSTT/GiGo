@@ -99,3 +99,16 @@ test("durable job tool does not claim pending jobs are already executing", () =>
   assert.match(runtime, /Queue state only/);
   assert.doesNotMatch(runtime, /background executor is not active yet|background runner has not been deployed/);
 });
+
+test("workflow tools are owner-scoped and explicitly plan-only until the executor is wired", () => {
+  assert.match(registry, /id:"workflows\.list".*state:"available"/);
+  assert.match(registry, /id:"workflows\.get".*state:"available"/);
+  assert.match(registry, /id:"workflows\.create".*state:"available"/);
+  assert.match(runtime, /name: "workflows_create".*Save a bounded multi-step internal read-only workflow plan/);
+  assert.match(runtime, /gigo_create_workflow/);
+  assert.match(runtime, /execution_state: "plan_saved_not_executing"/);
+  assert.match(runtime, /workflows\?select=id,name,description,status/);
+  assert.match(runtime, /workflow_steps\?select=id,step_key,action_name/);
+  assert.match(autonomy, /workflows_create: "draft"/);
+  assert.match(autonomy, /workflows_get: "observe"/);
+});

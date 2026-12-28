@@ -4,6 +4,7 @@ import { getOperatingPlaybook } from "./operating-instructions";
 import { callAIModel, providerPoolStatus } from "./providers";
 import { contextTerms, rankConversationContext, rankMemoryContext, shouldLoadWorkspaceContext } from "./context-retrieval";
 import { buildIntegrationReadiness } from "./readiness";
+import { validateWorkflowPlan } from "../operations/workflow-plan";
 
 export interface AssistantRuntimeEnv {
   SUPABASE_URL?: string;
@@ -93,6 +94,9 @@ const TOOL_DEFINITIONS = [
   { type: "function", function: { name: "jobs_get", description: "Read one of the owner durable GiGo jobs by ID, including its persisted report when available. This is read-only.", parameters: { type: "object", properties: { id: { type: "string", minLength: 36, maxLength: 36 } }, required: ["id"], additionalProperties: false } } },
   { type: "function", function: { name: "jobs_create", description: "Queue an internal GiGo task for background execution. Actual processing depends on the deployed scheduler, database setup and server-side credential; pending does not mean started. Never use it to send messages, publish, contact people, spend money or make commitments.", parameters: { type: "object", properties: { job_type: { type: "string", enum: ["research_scan","business_review","daily_briefing","lead_review","custom"] }, task_prompt: { type: "string", minLength: 1, maxLength: 5000 } }, required: ["job_type","task_prompt"], additionalProperties: false } } },
   { type: "function", function: { name: "jobs_cancel", description: "Cancel one pending or paused GiGo job owned by the user. This cannot stop a task that is already executing.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false } } },
+  { type: "function", function: { name: "workflows_list", description: "List the owner's saved multi-step internal workflow plans and their persisted statuses. Queued plans are not yet executing.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  { type: "function", function: { name: "workflows_get", description: "Read one owner-owned workflow plan, its step statuses and saved step results. This is read-only.", parameters: { type: "object", properties: { id: { type: "string", minLength: 36, maxLength: 36 } }, required: ["id"], additionalProperties: false } } },
+  { type: "function", function: { name: "workflows_create", description: "Save a bounded multi-step internal read-only workflow plan for future execution. This only stores the plan; it does not start or execute it. Only projects_list, tasks_list, research_list, products_list, partners_list, leads_list, offers_list and workspace_snapshot steps are currently supported.", parameters: { type: "object", properties: { name: { type: "string", minLength: 1, maxLength: 160 }, description: { type: ["string","null"], maxLength: 2000 }, idempotency_key: { type: "string", minLength: 8, maxLength: 160 }, plan: { type: "object", properties: { version: { type: "integer", const: 1 }, steps: { type: "array", minItems: 1, maxItems: 20, items: { type: "object", properties: { id: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,63}$" }, action: { type: "string", enum: ["projects_list","tasks_list","research_list","products_list","partners_list","leads_list","offers_list","workspace_snapshot"] }, input: { type: "object", properties: {}, additionalProperties: false }, depends_on: { type: "array", items: { type: "string" } }, idempotency_key: { type: "string", minLength: 8, maxLength: 160 } }, required: ["id","action","input","idempotency_key"], additionalProperties: false } } }, required: ["version","steps"], additionalProperties: false } }, required: ["name","plan"], additionalProperties: false } } },
   { type: "function", function: { name: "workspace_snapshot", description: "Read a bounded, consolidated owner-scoped snapshot across all core GiGo business modules in one tool call. Use for comprehensive unfinished-work briefings; each module reports its own read error and truncation state. Read-only.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "integrations_readiness", description: "Read safe integration configuration and capability readiness flags. Reports configuration presence only, never secret values; configured does not mean verified or live.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "projects_list", description: "List the owner's projects.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
@@ -120,6 +124,43 @@ function validUuid(value: unknown): value is string {
 }
 
 async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, token: string, ownerId: string, excludedMessageId?: string): Promise<Row> {
+  if (name === "workflows_list") {
+    const workflows = await db(env, token, "/rest/v1/workflows?select=id,name,description,status,plan_version,started_at,finished_at,created_at,updated_at&order=created_at.desc&limit=50") as Row[];
+    return { workflows: Array.isArray(workflows) ? workflows : [], execution_state: "plan_only_until_worker_is_enabled" };
+  }
+  if (name === "workflows_get") {
+    if (!validUuid(args.id)) return { error: "A valid workflow ID is required." };
+    const workflows = await db(env, token, "/rest/v1/workflows?select=id,name,description,status,plan_version,plan,started_at,finished_at,created_at,updated_at&id=eq." + encodeURIComponent(String(args.id)) + "&limit=1") as Row[];
+    if (!Array.isArray(workflows) || !workflows.length) return { error: "Workflow not found in this workspace." };
+    const steps = await db(env, token, "/rest/v1/workflow_steps?select=id,step_key,action_name,action_class,depends_on,status,attempt_count,max_attempts,run_after,started_at,finished_at,result,evidence,last_error&workflow_id=eq." + encodeURIComponent(String(args.id)) + "&order=created_at.asc&limit=20") as Row[];
+    return { workflow: workflows[0], steps: Array.isArray(steps) ? steps : [], execution_state: "plan_only_until_worker_is_enabled" };
+  }
+  if (name === "workflows_create") {
+    const workflowName = typeof args.name === "string" ? args.name.trim() : "";
+    const description = args.description === undefined || args.description === null ? null : args.description;
+    if (!workflowName || workflowName.length > 160) return { error: "Workflow name must contain 1 to 160 characters." };
+    if (description !== null && (typeof description !== "string" || description.length > 2000)) return { error: "Workflow description must be at most 2,000 characters." };
+    if (!isObject(args.plan)) return { error: "A version-1 workflow plan is required." };
+    const validation = validateWorkflowPlan(args.plan, classifyToolAction);
+    if (!validation.valid) return { error: "Workflow plan validation failed.", validation_errors: validation.errors };
+    const supportedActions = new Set(["projects_list","tasks_list","research_list","products_list","partners_list","leads_list","offers_list","workspace_snapshot"]);
+    const steps = Array.isArray(args.plan.steps) ? args.plan.steps as Row[] : [];
+    if (steps.some(step => !supportedActions.has(String(step.action)) || (isObject(step.input) && Object.keys(step.input).length > 0))) {
+      return { error: "Only the supported read-only workspace actions with empty input objects can currently be saved in a workflow." };
+    }
+    const suppliedKey = args.idempotency_key;
+    const idempotencyKey = suppliedKey === undefined
+      ? "workflow-chat:" + (excludedMessageId || crypto.randomUUID())
+      : suppliedKey;
+    if (typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 160) return { error: "Workflow idempotency key must contain 8 to 160 characters." };
+    const created = await db(env, token, "/rest/v1/rpc/gigo_create_workflow", "POST", {
+      p_name: workflowName,
+      p_description: description,
+      p_idempotency_key: idempotencyKey,
+      p_plan: args.plan
+    }) as Row;
+    return { created, execution_state: "plan_saved_not_executing", note: "The workflow plan is saved. The workflow worker has not yet been enabled, so no steps have run." };
+  }
   if (name === "integrations_readiness") {
     let aiProviderPoolConfigured = false;
     try { aiProviderPoolConfigured = providerPoolStatus(env).configured; } catch { aiProviderPoolConfigured = false; }
@@ -926,6 +967,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
     const system = [
       "You are GiGo, the user's private personal AI assistant and business operating system.",
       "Task-aware operating playbook for this turn: " + getOperatingPlaybook(userMessage),
+      "Workflow creation currently saves bounded read-only plans only; queued workflows are not executing until the dedicated worker is connected and verified.",
       "Be practical, honest and clear. Never claim an action was completed unless an executable tool returned confirmation.",
       "Write in a natural, warm, intelligent conversational style, like a helpful general-purpose ChatGPT assistant. Match the user's tone and level of detail without pretending to be another product or model.",
       "Default to clear prose in short, readable paragraphs. Do not start every sentence or response with bullet symbols, asterisks, hyphens, or decorative markers.",

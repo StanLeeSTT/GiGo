@@ -36,3 +36,12 @@ Standalone migration `0063_durable_workflows.sql` adds owner-scoped `workflows` 
 - External, financial and unknown action classes are excluded by the database constraint as a second boundary behind plan validation.
 
 This is storage and concurrency control only. The Worker does not yet create workflow rows, call these RPCs, execute step tools, re-authorize against live autonomy settings, verify tool side effects, or expose workflow controls in Operations Centre. Migration 0063 is a standalone incremental migration and is not applied by CI or included in the historical one-file baseline bundle. Apply it only after a separate live schema review and explicit owner approval.
+
+
+## Third implementation slice: owner workflow creation and read tools
+
+Standalone migration `0064_owner_workflow_creation.sql` adds `gigo_create_workflow`. It is a narrowly granted SECURITY DEFINER RPC because workflow tables are not directly writable by browser roles. The function derives the owner from `auth.uid()`, rejects unauthenticated callers, validates the bounded plan and dependency graph, enforces an explicit read-only action allowlist, and atomically inserts the parent workflow and all steps. It rejects reused idempotency keys when the submitted plan differs.
+
+GiGo now exposes `workflows_create`, `workflows_list` and `workflows_get` assistant tools. Creation is restricted to `projects_list`, `tasks_list`, `research_list`, `products_list`, `partners_list`, `leads_list` and `offers_list` (plus `workspace_snapshot`) with empty input objects. The tool uses the current durable autonomy gate and a message-scoped idempotency key when the model does not supply one.
+
+**Important:** these tools save and inspect workflow plans only. The worker executor has not yet been connected, so newly created workflows remain queued and no step has run. The next slice must implement a bounded worker that re-authorizes each step against current owner policy, writes an audit decision before execution, uses the lease-token RPCs, stores results/evidence and verifies completion. Until then, the assistant must not say a workflow is running or completed.
