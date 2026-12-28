@@ -33,7 +33,7 @@ create table if not exists public.workflow_steps (
   action_class text not null check (action_class in ('observe','analyse','draft','internal_execute')),
   input jsonb not null default '{}'::jsonb check (jsonb_typeof(input) = 'object'),
   depends_on text[] not null default '{}'::text[],
-  idempotency_key text not null check (char_length(idempotency_key) between 8 and 160),
+  idempotency_key text not null check (char_length(idempotency_key) between 8 and 280),
   status text not null default 'pending'
     check (status in ('pending','processing','completed','failed','blocked','cancelled')),
   attempt_count integer not null default 0 check (attempt_count between 0 and 5),
