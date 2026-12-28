@@ -3726,3 +3726,10 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Current limitation: progress stream is per request and not a separate durable event history. Module mapping currently uses tool-name patterns; next improve with explicit module metadata in the tool registry. The module iframe is a view of the relevant GiGo module UI, not proof that a backend tool is browsing/interacting with that page.
 - CI initially caught missing Row/isObject references in the new Worker route; fixed them in commit 5c732f86149aa26b410dbd0f2db8d55bc8ed1f0d. Exact-head CI is still running on the latest branch head. Do not merge/deploy until all checks pass.
 - Next: verify latest CI and build, review stream behavior, open PR, then continue with a systematic module-by-module content-density and professional UI redesign. No production deployment or external actions authorized by this feature request.
+
+
+## 2026-12-28 — Live AI Workspace audit and verification notes
+- Draft PR #100: https://github.com/StanLeeSTT/GiGo/pull/100, branch feat/live-ai-workspace. Latest implementation includes real SSE tool lifecycle events, module map, sandboxed module iframe preview, compact AI layout, focused tests and docs.
+- Initial UI audit on main found Settings at 4,709 visible text chars / 22 paragraphs / 15 headings, Research 3,846 / 15 / 16, Outreach 2,116 / 8 / 8, Operations 1,971 / 8 / 7, Analytics 1,716 / 13 / 5, Overview 1,436 / 13 / 9. None of these six sample pages use details/disclosure elements. Prioritize Settings and Research for content-density redesign.
+- CI previously passed typecheck, build and db:bundle check but test suite caught two regressions/legacy expectations: exact browser voice limitation wording and timeout/recovery contract. Updated voice disclosure and restored explicit AbortSignal.timeout(180000) plus bounded fallback abort; verify all tests on the latest exact head before marking PR ready.
+- PR remains draft; do not merge/deploy until exact-head checks pass and preview is reviewed.
