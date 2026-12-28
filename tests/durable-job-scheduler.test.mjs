@@ -33,6 +33,13 @@ test("worker claims at most one generic job and uses bounded retry backoff", () 
   assert.match(worker, /status=eq\.processing/);
 });
 
+test("daily briefing never reports its own job as still processing", () => {
+  assert.match(worker, /allRecentJobs/);
+  assert.match(worker, /allRecentJobs\.filter\(\(row\) => String\(row\.id \?\? ""\) !== job\.id\)/);
+  assert.match(worker, /Never describe this report own job as processing, completed or likely to finish soon/i);
+  assert.match(worker, /report only the persisted status observed when context was collected/i);
+});
+
 test("cancellation cannot race through an already claimed processing state", () => {
   assert.match(operationsSql, /j\.status in \('pending','paused','waiting_for_worker','waiting_for_quota','awaiting_approval'\)/);
   assert.doesNotMatch(operationsSql, /j\.status in \([^)]*'processing'/);
