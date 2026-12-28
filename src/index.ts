@@ -3092,6 +3092,36 @@ export default {
       }
     }
 
+    if (request.method === "POST" && url.pathname === "/api/v1/assistant/chat/stream") {
+      const token = bearerToken(request);
+      if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to chat with GiGo." } }, 401, headers);
+      if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo storage is not configured." } }, 503, headers);
+      const streamHeaders = new Headers(headers);
+      streamHeaders.set("content-type", "text/event-stream; charset=utf-8");
+      streamHeaders.set("cache-control", "no-cache, no-transform");
+      streamHeaders.set("connection", "keep-alive");
+      streamHeaders.set("x-accel-buffering", "no");
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          const encoder = new TextEncoder();
+          const sendEvent = (event: Row) => controller.enqueue(encoder.encode("data: " + JSON.stringify(event) + "\\n\\n"));
+          void (async () => {
+            try {
+              const userId = await verifiedUserId(token, env);
+              if (!userId) { sendEvent({ type: "error", code: "INVALID_SESSION", message: "Your session has expired. Sign in again." }); return; }
+              const result = await handleAssistantChat(request, env, token, sendEvent);
+              const payload = await result.json() as Row;
+              if (!result.ok) sendEvent({ type: "error", ...(isObject(payload.error) ? payload.error : { code: "ASSISTANT_RUNTIME_ERROR", message: "GiGo could not complete this request." }) });
+              else sendEvent({ type: "final", ...(isObject(payload.data) ? payload.data : {}) });
+            } catch {
+              sendEvent({ type: "error", code: "ASSISTANT_STREAM_ERROR", message: "GiGo's live execution stream was interrupted. Check the saved conversation before retrying." });
+            } finally { controller.close(); }
+          })();
+        }
+      });
+      return new Response(stream, { status: 200, headers: streamHeaders });
+    }
+
     if (request.method === "POST" && url.pathname === "/api/v1/assistant/chat") {
       const token = bearerToken(request);
       if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to chat with GiGo." } }, 401, headers);
