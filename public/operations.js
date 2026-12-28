@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 const fmt=v=>v?new Date(v).toLocaleString(): "Not scheduled";
 const card=(title,sub,badge="")=>'<article class="data-card"><div><h3>'+api.esc(title)+'</h3><p>'+api.esc(sub||"")+'</p></div>'+(badge?'<span class="status-pill">'+api.esc(badge)+'</span>':"")+'</article>';
 async function load(){
- const [approvals,schedules,notices,events,jobs]=await Promise.all([
+ const [approvals,schedules,notices,events,jobs,workflows]=await Promise.all([
   api.request("/api/v1/operations/approvals?status=pending"),
   api.request("/api/v1/operations/schedules"),
   api.request("/api/v1/operations/notifications"),
