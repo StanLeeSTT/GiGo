@@ -35,7 +35,7 @@ Standalone migration `0063_durable_workflows.sql` adds owner-scoped `workflows` 
 - `gigo_finish_workflow_step` accepts only the current, unexpired lease token. It can complete, fail, block or retry a step; retry delay and attempts are bounded. Stale workers cannot finalize a step after another worker has reclaimed its lease.
 - External, financial and unknown action classes are excluded by the database constraint as a second boundary behind plan validation.
 
-This is storage and concurrency control only. The Worker does not yet create workflow rows, call these RPCs, execute step tools, re-authorize against live autonomy settings, verify tool side effects, or expose workflow controls in Operations Centre. Migration 0063 is a standalone incremental migration and is not applied by CI or included in the historical one-file baseline bundle. Apply it only after a separate live schema review and explicit owner approval.
+This was the storage-only boundary at the time PR #96 was merged. Follow-on owner creation tools and the bounded read-only scheduled Worker are now on main. Migrations 0063–0065 were applied to production on 2026-12-28 after explicit owner authorization and verified in migration history. The Worker remains disabled by the production feature flag pending a separate activation decision.
 
 
 ## Third implementation slice: owner workflow creation and read tools
@@ -44,7 +44,7 @@ Standalone migration `0064_owner_workflow_creation.sql` adds `gigo_create_workfl
 
 GiGo now exposes `workflows_create`, `workflows_list` and `workflows_get` assistant tools. Creation is restricted to `projects_list`, `tasks_list`, `research_list`, `products_list`, `partners_list`, `leads_list` and `offers_list` (plus `workspace_snapshot`) with empty input objects. The tool uses the current durable autonomy gate and a message-scoped idempotency key when the model does not supply one.
 
-**Important:** these tools save and inspect workflow plans only. The worker executor has not yet been connected, so newly created workflows remain queued and no step has run. The next slice must implement a bounded worker that re-authorizes each step against current owner policy, writes an audit decision before execution, uses the lease-token RPCs, stores results/evidence and verifies completion. Until then, the assistant must not say a workflow is running or completed.
+**Important:** plan creation stores a validated workflow; the scheduled read-only Worker now exists on main. It is still inert while `WORKFLOW_EXECUTOR_ENABLED=false`. The assistant must inspect persisted workflow and step status before claiming work has started or completed.
 
 
 ## Fourth implementation slice: scheduled read-only worker
@@ -65,3 +65,11 @@ Standalone migration `0065_pause_aware_workflow_claims.sql` tightens the claim R
 Migration order is 0063, 0064, then 0065. None is applied to production by this branch.
 
 The production Wrangler config explicitly sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. The scheduler exits before attempting a claim unless the variable is explicitly changed to `"true"`. This flag is intentionally not enabled by this PR. Enabling requires the owner to review/apply migrations 0063, 0064 and 0065 in order, then separately approve the production flag change.
+
+
+## 2026-12-28 — production workflow executor checkpoint
+
+- PR #98 merged to main as `c7945bdea84f1d5e726d836a820e2c2b52f91a18`; exact-head CI and TypeScript checks passed.
+- Supabase production project `evluebrvgleewebddhjl`: applied migrations 0063, 0064 and 0065 in order. The migration history records `20261228094702`, `20261228094705`, and `20261228094706`. Verified workflow tables, three RPCs, and RLS on both workflow tables.
+- Production `WORKFLOW_EXECUTOR_ENABLED=false` remains unchanged. No workflow execution, email, external message or financial action was performed.
+- PR #99 (`feat/workflow-lifecycle-controls`) adds owner-only workflow pause/resume/cancel API and Operations Centre progress UI plus migration 0066. It is open; migration 0066 is not applied. The PR must remain unmerged until the owner separately authorizes migration 0066 and the RPC is verified.
