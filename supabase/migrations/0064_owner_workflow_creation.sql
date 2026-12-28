@@ -46,7 +46,7 @@ begin
     raise exception 'workflow plan must be version 1 with a steps array' using errcode = '22023';
   end if;
   if exists (
-    select 1 from jsonb_object_keys(p_plan) as field_name
+    select 1 from jsonb_object_keys(p_plan) as fields(field_name)
     where field_name not in ('version','steps')
   ) then
     raise exception 'unsupported workflow plan field' using errcode = '22023';
@@ -62,7 +62,7 @@ begin
       raise exception 'workflow step must be an object' using errcode = '22023';
     end if;
     if exists (
-      select 1 from jsonb_object_keys(step_value) as field_name
+      select 1 from jsonb_object_keys(step_value) as fields(field_name)
       where field_name not in ('id','action','input','depends_on','idempotency_key')
     ) then
       raise exception 'unsupported workflow step field' using errcode = '22023';
