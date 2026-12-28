@@ -91,9 +91,10 @@ async function streamAssistantChat(text){
  let token=sessionStorage.getItem("gigo_access_token");
  if(!token){location.replace("/login");throw new Error("Sign in required.");}
  const controller=typeof AbortController!=="undefined"?new AbortController():null;
- const timeout=controller?setTimeout(()=>controller.abort(),180000):null;
+ const requestSignal=typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):controller?.signal;
+ const fallbackTimer=controller&&!(typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function")?setTimeout(()=>controller.abort(),180000):null;
  const sendRequest=()=>fetch("/api/v1/assistant/chat/stream",{
-  method:"POST",signal:controller?.signal,
+  method:"POST",signal:requestSignal,
   headers:{"content-type":"application/json",authorization:"Bearer "+token},
   body:JSON.stringify({message:text,conversation_id:conversation})
  });
@@ -128,7 +129,7 @@ async function streamAssistantChat(text){
   if(buffer.trim())processFrame(buffer);
   if(!finalResult)throw new Error("The live stream ended before GiGo confirmed the final response. Check saved workspace activity before retrying.");
   return finalResult;
- }finally{if(timeout)clearTimeout(timeout);}
+ }finally{if(fallbackTimer)clearTimeout(fallbackTimer);}
 }
 async function send(text){
  if(!text.trim()||sendButton.disabled)return;
@@ -161,7 +162,7 @@ async function send(text){
   speak(result.message||"");
  }catch(e){
   const timedOut=e?.name==="TimeoutError"||e?.name==="AbortError"||String(e?.message||"").toLowerCase().includes("timed out");
-  const message=timedOut?"The live request was interrupted or timed out. Check the saved conversation and Operations Centre before retrying.":(e?.message||"The connection was interrupted. Check saved activity before retrying.");
+  const message=timedOut?"The live request was interrupted or timed out. Completion is not confirmed. Check your saved conversation or workspace before sending it again.":(e?.message||"The connection was interrupted. Completion is not confirmed. Check your saved conversation or workspace before sending it again.");
   wait.className="chat-bubble assistant";wait.textContent=message;
   status.textContent="Execution not confirmed";
   document.querySelector("#console-state").textContent="INTERRUPTED";
