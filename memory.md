@@ -3688,12 +3688,17 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Do not merge/deploy until CI passes and owner explicitly approves production activation. Before activation, review and apply migrations 0063, 0064, 0065 in order; separately change the flag to true only after owner approval. Then verify one controlled read-only workflow end-to-end.
 
 
-## 2026-12-28 — workflow executor merged and production schema applied
+## 2026-12-28 — workflow executor merged and production migrations applied
 
-- Owner explicitly authorized merge of PR #98 and application of migrations 0063, 0064 and 0065.
-- PR #98 merged to main as `c7945bdea84f1d5e726d836a820e2c2b52f91a18`. Exact-head `GiGo checks` run `52250524743` and `TypeScript typecheck` run `52250524705` passed. Cloudflare preview check passed for PR head; production rollout must be verified separately.
-- Supabase project `evluebrvgleewebddhjl`: migrations applied in order through Supabase migration tool: `0063_durable_workflows`, `0064_owner_workflow_creation`, `0065_pause_aware_workflow_claims`. Production migration history records versions `20261228094702`, `20261228094705`, `20261228094706`. Read-only verification confirmed `workflows` and `workflow_steps` exist, all three workflow RPCs exist, and RLS is enabled on both tables.
-- Production `WORKFLOW_EXECUTOR_ENABLED` remains explicitly `false`; no workflow has been run by this executor. No emails, external messages or financial actions were executed.
-- New branch `feat/workflow-lifecycle-controls` adds owner-authenticated pause/resume/cancel API and Operations Centre progress display, plus migration `0066_workflow_owner_controls.sql` and tests. Migration 0066 is not applied; its PR must remain unmerged until the owner separately authorizes this additional database migration. Cancellation preserves an already-processing read-only step as visible/in-flight; resume rejects failed/blocked/cancelled plans; every transition writes an autonomy audit event.
+- Owner explicitly authorized merge of PR #98 and production application of migrations 0063, 0064 and 0065.
+- PR #98 merged as `c7945bdea84f1d5e726d836a820e2c2b52f91a18`; exact-head `GiGo checks` run `52250524743` and `TypeScript typecheck` run `52250524705` passed.
+- Supabase project `evluebrvgleewebddhjl`: migrations applied in order as `0063_durable_workflows`, `0064_owner_workflow_creation`, `0065_pause_aware_workflow_claims`. History versions `20261228094702`, `20261228094705`, `20261228094706`. Verified both workflow tables, all three workflow RPCs and RLS enabled on both tables.
+- Production `WORKFLOW_EXECUTOR_ENABLED=false`; do not enable without separate owner approval and a controlled read-only end-to-end verification. No workflow execution, emails, external messages or financial actions were performed.
+- PR #99 `feat/workflow-lifecycle-controls` adds owner-authenticated pause/resume/cancel controls and Operations Centre workflow progress. Migration 0066 is un-applied and requires separate owner approval before merge/application.
+- Supabase advisors: the existing SECURITY DEFINER pattern for `gigo_create_workflow` is flagged because authenticated owners can execute it; this is intentional and owner-bound via `auth.uid()`, strict read-only action allowlist, empty search_path and explicit grants. Other reported RLS-without-policy warnings concern existing service-only tables; performance advisor flags the new composite workflow-step owner FK, addressed by an index in PR #99 migration 0066.
 
-- PR #99 review correction: Operations Centre loader now binds the workflow list returned by its added Promise.all request; migration 0066 also adds an index covering the composite workflow_steps parent/owner FK reported by Supabase performance advisors.
+## 2026-12-28 — lifecycle controls PR #99
+
+- Branch `feat/workflow-lifecycle-controls`, PR #99. Adds owner-authenticated workflow list/control API and Operations Centre progress UI.
+- Migration `0066_workflow_owner_controls.sql` defines audited owner-only pause/resume/cancel transitions and adds the composite workflow-step parent/owner FK index. It is NOT applied; separate owner approval required.
+- Exact-head PR #99 checks passed on `f4bc7a3569a49bed1441009890cfd2236372a668`: `GiGo checks` run `52269816331`, `TypeScript typecheck` run `52269816378`, and Cloudflare preview build passed. PR remains open pending migration 0066 approval.
