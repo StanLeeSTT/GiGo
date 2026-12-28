@@ -30,6 +30,7 @@ export interface AssistantRuntimeEnv {
   WHOP_ACCOUNT_ID?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  WORKFLOW_EXECUTOR_ENABLED?: string;
 }
 
 type Row = Record<string, unknown>;
@@ -126,14 +127,14 @@ function validUuid(value: unknown): value is string {
 async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, token: string, ownerId: string, excludedMessageId?: string): Promise<Row> {
   if (name === "workflows_list") {
     const workflows = await db(env, token, "/rest/v1/workflows?select=id,name,description,status,plan_version,started_at,finished_at,created_at,updated_at&order=created_at.desc&limit=50") as Row[];
-    return { workflows: Array.isArray(workflows) ? workflows : [], execution_state: "plan_only_until_worker_is_enabled" };
+    return { workflows: Array.isArray(workflows) ? workflows : [], execution_state: env.WORKFLOW_EXECUTOR_ENABLED === "true" ? "scheduled_worker_flag_enabled; inspect persisted step statuses" : "worker_disabled; queued plans are not executing" };
   }
   if (name === "workflows_get") {
     if (!validUuid(args.id)) return { error: "A valid workflow ID is required." };
     const workflows = await db(env, token, "/rest/v1/workflows?select=id,name,description,status,plan_version,plan,started_at,finished_at,created_at,updated_at&id=eq." + encodeURIComponent(String(args.id)) + "&limit=1") as Row[];
     if (!Array.isArray(workflows) || !workflows.length) return { error: "Workflow not found in this workspace." };
     const steps = await db(env, token, "/rest/v1/workflow_steps?select=id,step_key,action_name,action_class,depends_on,status,attempt_count,max_attempts,run_after,started_at,finished_at,result,evidence,last_error&workflow_id=eq." + encodeURIComponent(String(args.id)) + "&order=created_at.asc&limit=20") as Row[];
-    return { workflow: workflows[0], steps: Array.isArray(steps) ? steps : [], execution_state: "plan_only_until_worker_is_enabled" };
+    return { workflow: workflows[0], steps: Array.isArray(steps) ? steps : [], execution_state: env.WORKFLOW_EXECUTOR_ENABLED === "true" ? "scheduled_worker_flag_enabled; inspect persisted step statuses" : "worker_disabled; queued plans are not executing" };
   }
   if (name === "workflows_create") {
     const workflowName = typeof args.name === "string" ? args.name.trim() : "";
@@ -159,7 +160,7 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
       p_idempotency_key: idempotencyKey,
       p_plan: args.plan
     }) as Row;
-    return { created, execution_state: "plan_saved_not_executing", note: "The workflow plan is saved. The workflow worker has not yet been enabled, so no steps have run." };
+    return { created, execution_state: env.WORKFLOW_EXECUTOR_ENABLED === "true" ? "queued_for_scheduled_worker" : "queued_worker_disabled", note: env.WORKFLOW_EXECUTOR_ENABLED === "true" ? "The plan was saved but has not run synchronously. The scheduled worker may claim it on a later tick." : "The plan is saved and queued, but the scheduled worker is disabled. No steps will run until the required database migrations are applied and the owner explicitly enables the worker." };
   }
   if (name === "integrations_readiness") {
     let aiProviderPoolConfigured = false;
