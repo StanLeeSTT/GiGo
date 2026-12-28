@@ -1997,3 +1997,13 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Current main SHA at start of next slice: `66d399af4de7918be802455ac11228b2449b74e2`.
 - Next branch `feat/workflow-create-and-execution`: build authenticated owner create/list/read flow using atomic DB RPC with strict plan validation; add bounded internal-only workflow executor, current policy reauthorization before each step, audit before execution, persist evidence/results using lease-fenced finish. Begin with read-only workspace tools plus analysis/summarization; no external messaging or financial actions. Add interruption/replay, duplicate claim, owner isolation, paused-policy, stale lease, missing migration and result-verification tests. Add Operations Centre progress after worker behavior is verified.
 - Do not apply migration 0063 or deploy new runtime behavior without explicit owner approval. Financial execution remains hard-denied.
+
+
+## PR #97 in progress — workflow create/read tools — 2026-12-28
+
+- Branch `feat/workflow-create-and-execution` / PR #97 pending exact-head CI.
+- Added migration `0064_owner_workflow_creation.sql` with atomic owner-authenticated `gigo_create_workflow`. It derives owner from auth.uid(), validates 1–20 step version-1 plan, strict keys, action allowlist, unique IDs/idempotency keys, dependencies and cycle detection; inserts parent and steps in one transaction. Idempotency replay returns the existing workflow only if submitted name, description and plan match.
+- Function uses SECURITY DEFINER only to insert into server-write-only tables; search_path is empty, owner is bound to auth.uid(), EXECUTE is revoked from PUBLIC/anon/service_role and granted only to authenticated. Review against Supabase security docs/advisors before applying migration.
+- Added assistant runtime tools `workflows_create/list/get`, registry/autonomy entries and tests. Create is limited to read-only workspace actions with empty input objects. It saves a plan only and explicitly returns `plan_saved_not_executing`. No executor exists yet.
+- Migration 0064 is committed on branch but not applied. No production DB/schema changes, no workflow created, no external/financial action.
+- Next: exact-head CI, merge only if all checks pass. Then add worker: atomic claim, re-read current owner pause/policy per step, audit decision before running, bounded read-only adapters, save results/evidence through current lease token, verify, and only then complete. Add pause/resume/cancel and UI after the worker is proven. Keep external actions and financial execution denied.
