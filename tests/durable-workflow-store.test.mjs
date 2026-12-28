@@ -11,6 +11,7 @@ test("workflow storage is owner-scoped and enforces tenant-consistent step paren
   assert.match(migration, /unique \(user_id, idempotency_key\)/);
   assert.match(migration, /alter table public\.workflows enable row level security/i);
   assert.match(migration, /alter table public\.workflow_steps enable row level security/i);
+  assert.match(migration, /using \(user_id = \(select auth\.uid\(\)\)\)/i);
   assert.match(migration, /using \(user_id = auth\.uid\(\)\)/i);
 });
 
@@ -39,6 +40,8 @@ test("finish RPC requires the current unexpired lease and constrains retry delay
 });
 
 test("workflow RPCs are service-role only and tables are not directly writable by clients", () => {
+  assert.match(migration, /security invoker/i);
+  assert.doesNotMatch(migration, /security definer/i);
   assert.match(migration, /revoke all on table public\.workflows, public\.workflow_steps from public, anon, authenticated, service_role/i);
   assert.match(migration, /grant select on table public\.workflows, public\.workflow_steps to authenticated/i);
   assert.match(migration, /grant select, insert, update, delete on table public\.workflows, public\.workflow_steps to service_role/i);
