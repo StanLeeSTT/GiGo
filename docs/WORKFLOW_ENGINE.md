@@ -65,3 +65,10 @@ Standalone migration `0065_pause_aware_workflow_claims.sql` tightens the claim R
 Migration order is 0063, 0064, then 0065. None is applied to production by this branch.
 
 The production Wrangler config explicitly sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. The scheduler exits before attempting a claim unless the variable is explicitly changed to `"true"`. This flag is intentionally not enabled by this PR. Enabling requires the owner to review/apply migrations 0063, 0064 and 0065 in order, then separately approve the production flag change.
+
+
+## Sixth implementation slice: owner workflow lifecycle controls and Operations Centre progress
+
+Migration `0066_workflow_owner_controls.sql` adds an authenticated, owner-bound `gigo_control_workflow` RPC for pause, resume and cancel. It locks the owner-owned workflow row, validates state transitions, writes a durable autonomy audit event and never permits a browser role to write workflow tables directly. Resume is rejected when any step has failed, blocked or been cancelled; those plans need an explicit repair/replan rather than silently skipping work. Cancel marks pending steps cancelled and leaves any already-processing read-only step visible because it cannot be safely interrupted mid-query.
+
+The Operations Centre adds a durable workflow list with per-step progress, status, errors and owner controls. The API uses the signed-in owner's JWT for RLS-protected reads and the authenticated RPC for transitions. It does not expose service-role credentials. This feature is gated by migration 0066; do not enable the controls until that migration is applied and CI passes. The scheduled executor remains disabled by `WORKFLOW_EXECUTOR_ENABLED=false`.
