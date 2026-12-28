@@ -20,7 +20,7 @@ create table if not exists public.workflows (
   unique (id, user_id),
   constraint workflow_finish_state check (
     (status in ('completed','failed','blocked','cancelled') and finished_at is not null)
-    or (status not in ('completed','failed','cancelled') and finished_at is null)
+    or (status not in ('completed','failed','blocked','cancelled') and finished_at is null)
   )
 );
 
