@@ -1720,6 +1720,85 @@ async function runDueOperations(env: Env): Promise<void> {
 }
 
 
+async function handleWorkflowResource(request: Request, env: Env, headers: Headers): Promise<Response> {
+  if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
+  const token = bearerToken(request);
+  if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to manage workflows." } }, 401, headers);
+  let ownerId: string | null;
+  try { ownerId = await verifiedUserId(token, env); }
+  catch { return json({ error: { code: "AUTH_PROVIDER_UNAVAILABLE", message: "Could not verify your account." } }, 502, headers); }
+  if (!ownerId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
+
+  const url = new URL(request.url);
+  const id = url.searchParams.get("id");
+  const requestHeaders = {
+    apikey: env.SUPABASE_ANON_KEY!,
+    authorization: `Bearer ${token}`,
+    accept: "application/json",
+    "content-type": "application/json"
+  };
+
+  if (request.method === "GET") {
+    if (id && !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: { code: "INVALID_ID", message: "A valid workflow ID is required." } }, 400, headers);
+    try {
+      let path = "/rest/v1/workflows?select=id,name,description,status,plan_version,started_at,finished_at,created_at,updated_at&order=created_at.desc&limit=50";
+      if (id) path += "&id=eq." + encodeURIComponent(id);
+      const workflowResponse = await fetch(new URL(path, env.SUPABASE_URL!), { headers: requestHeaders, signal: AbortSignal.timeout(12000) });
+      const workflowRaw = await workflowResponse.text();
+      const workflows = workflowRaw ? JSON.parse(workflowRaw) as JsonRecord[] : [];
+      if (!workflowResponse.ok || !Array.isArray(workflows)) return json({ error: { code: "WORKFLOW_READ_FAILED", message: "Workflow records could not be loaded." } }, 502, headers);
+      if (!workflows.length) return json({ data: id ? null : [] }, 200, headers);
+      const ids = workflows.map(row => typeof row.id === "string" ? row.id : "").filter(Boolean);
+      const stepPath = "/rest/v1/workflow_steps?select=id,workflow_id,step_key,action_name,status,attempt_count,max_attempts,started_at,finished_at,last_error,result,evidence,created_at,updated_at&user_id=eq." + encodeURIComponent(ownerId) + "&workflow_id=in.(" + ids.join(",") + ")&order=created_at.asc&limit=500";
+      const stepResponse = await fetch(new URL(stepPath, env.SUPABASE_URL!), { headers: requestHeaders, signal: AbortSignal.timeout(12000) });
+      const stepRaw = await stepResponse.text();
+      const steps = stepRaw ? JSON.parse(stepRaw) as JsonRecord[] : [];
+      if (!stepResponse.ok || !Array.isArray(steps)) return json({ error: { code: "WORKFLOW_STEPS_READ_FAILED", message: "Workflow progress could not be loaded." } }, 502, headers);
+      const byWorkflow = new Map<string, JsonRecord[]>();
+      for (const step of steps) {
+        const workflowId = typeof step.workflow_id === "string" ? step.workflow_id : "";
+        if (!workflowId) continue;
+        const group = byWorkflow.get(workflowId) ?? [];
+        group.push(step);
+        byWorkflow.set(workflowId, group);
+      }
+      const data = workflows.map(workflow => ({ ...workflow, steps: byWorkflow.get(String(workflow.id)) ?? [] }));
+      return json({ data: id ? data[0] ?? null : data }, 200, headers);
+    } catch {
+      return json({ error: { code: "DATABASE_UNAVAILABLE", message: "Workflow records are temporarily unavailable." } }, 502, headers);
+    }
+  }
+
+  if (request.method === "PATCH") {
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: { code: "INVALID_ID", message: "A valid workflow ID is required." } }, 400, headers);
+    const input = await readJson(request);
+    const action = input?.action;
+    if (typeof action !== "string" || !["pause", "resume", "cancel"].includes(action)) {
+      return json({ error: { code: "INVALID_WORKFLOW_ACTION", message: "Choose pause, resume or cancel." } }, 400, headers);
+    }
+    try {
+      const rpc = await fetch(new URL("/rest/v1/rpc/gigo_control_workflow", env.SUPABASE_URL!), {
+        method: "POST",
+        headers: requestHeaders,
+        body: JSON.stringify({ p_workflow_id: id, p_action: action }),
+        signal: AbortSignal.timeout(12000)
+      });
+      const raw = await rpc.text();
+      const payload = raw ? JSON.parse(raw) as JsonRecord : null;
+      if (!rpc.ok) {
+        const code = rpc.status === 404 ? "WORKFLOW_NOT_FOUND" : "WORKFLOW_TRANSITION_REJECTED";
+        const message = typeof payload?.message === "string" ? payload.message.slice(0, 240) : "The requested workflow transition was rejected.";
+        return json({ error: { code, message } }, rpc.status >= 500 ? 502 : 409, headers);
+      }
+      return json({ data: payload }, 200, headers);
+    } catch {
+      return json({ error: { code: "WORKFLOW_CONTROL_UNAVAILABLE", message: "The workflow control could not be confirmed. Refresh the workflow before retrying." } }, 502, headers);
+    }
+  }
+
+  return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only GET and PATCH are supported." } }, 405, headers);
+}
+
 export default {
   async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
     await runDueOperations(env);
@@ -2972,6 +3051,8 @@ export default {
       } }, 200, healthHeaders);
     }
 
+
+    if (url.pathname === "/api/v1/operations/workflows") return handleWorkflowResource(request, env, headers);
 
     const operationsRoutes: Record<string, OperationsResource> = {
       "/api/v1/operations/jobs": "jobs",
