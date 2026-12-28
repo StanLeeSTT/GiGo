@@ -3574,3 +3574,10 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - No Apify or Decodo provider request has been made yet. No collection batch has run. To perform the explicitly authorized one-shot check, dispatch only `GiGo targeted Apify and Decodo credential health check` on main from GitHub Actions: `https://github.com/StanLeeSTT/GiGo/actions/workflows/provider-targeted-health.yml`. The connected GitHub actions toolset does not expose workflow dispatch, so owner UI action is required.
 - External execution policy toggle is enabled, but the runtime still does not have a complete campaign-bound approval consumption and sender activation path. No real email, publishing or outreach is operational. Financial execution stays hard-denied.
 - Next priority for tomorrow: verify targeted provider workflow result; verify/deploy merged Worker changes to Cloudflare production; perform a controlled signed-in smoke test of chat, projects/tasks, research save/list, scheduler/Telegram briefing and autonomy audit; fix only blockers found. Do not promise full launch until production checks pass.
+
+
+## PR #93 CI failure and correction — 2026-12-28
+
+- Exact-head CI initially failed two parity tests because the new `jobs_get` read-only tool had no entry in `src/assistant/autonomy.ts` `TOOL_ACTIONS`; classification returned `unknown` and violated fail-closed tool classification tests. TypeScript typecheck/build passed; the test suites failed (444/446 tests in the broad suite, with the same two failures in both workflows).
+- Corrected by classifying `jobs_get` as `observe`, matching its read-only owner-scoped database lookup. This is a source-only correction on the PR branch; re-run both required workflows against the new exact head before considering merge.
+- No production deployment, database write, migration, provider activation, secret change or email send occurred.
