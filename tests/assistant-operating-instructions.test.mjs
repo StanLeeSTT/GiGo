@@ -60,6 +60,15 @@ test("planning and cross-module requests select their matching playbooks at runt
 });
 
 
+test("briefing requests trigger a verified workspace-wide review rather than unsupported summaries", () => {
+  const briefing = getOperatingPlaybook("What is today’s briefing? Brief me on what we haven’t done yet.");
+  assert.match(briefing, /START \/ RESUME \/ WORKSPACE BRIEFING/);
+  assert.match(briefing, /call the relevant available list tools for every module you report/i);
+  assert.match(briefing, /Do not report a module.s state unless its corresponding tool returned current records/i);
+  assert.match(briefing, /Separate test\/demo records from real operating work/i);
+  assert.match(briefing, /never predict that a processing job will finish shortly/i);
+});
+
 test("research playbook includes the full niche portfolio and evidence-led scoring rules", () => {
   const research = getOperatingPlaybook("Research market niches and identify business opportunities");
   for (const niche of [
