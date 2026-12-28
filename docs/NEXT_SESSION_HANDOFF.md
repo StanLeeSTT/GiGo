@@ -2085,3 +2085,10 @@ User wants GiGo AI to show a live visual representation of the module/page and t
 2. Open PR after checks pass; do not merge/deploy without reviewing the preview and stream behavior.
 3. Continue with a module-by-module UX audit and redesign: concise page titles/subtitles, key metrics/actions first, compact cards, progressive disclosure for long explanatory text, cleaner forms/empty states, consistent spacing/typography, desktop/mobile review. Preserve operational evidence and safety disclosures behind expandable details rather than deleting them.
 4. Consider a durable owner-scoped execution event feed with bounded retention after the streaming MVP is reviewed.
+
+
+### First site-wide content audit
+A first-pass HTML text sample (scripts/styles/markup excluded) showed Settings 4,709 chars / 22 paragraphs / 15 headings; Research 3,846 / 15 / 16; Outreach 2,116 / 8 / 8; Operations 1,971 / 8 / 7; Analytics 1,716 / 13 / 5; Overview 1,436 / 13 / 9. All six sampled pages had zero details/disclosure elements. Treat as a content-density signal, not a visual audit. Start the site-wide redesign with Settings and Research; prioritize information hierarchy, concise summaries, key actions and metrics, compact cards, and expandable secondary explanations. Preserve important operational evidence and safety warnings.
+
+### CI regression fixes
+An earlier full CI run passed typecheck, build and DB bundle check but failed two tests due to the compact assistant page changing expected voice limitation copy and stream timeout/recovery behavior. The latest branch updates restore the expected voice disclosure and bounded AbortSignal.timeout(180000) behavior plus clear uncertain-completion wording. Verify full tests on the latest head before marking PR #100 ready.
