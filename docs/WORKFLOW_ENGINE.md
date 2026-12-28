@@ -64,4 +64,4 @@ Standalone migration `0065_pause_aware_workflow_claims.sql` tightens the claim R
 
 Migration order is 0063, 0064, then 0065. None is applied to production by this branch.
 
-The production Wrangler config explicitly sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. The scheduler exits before attempting a claim unless the variable is explicitly changed to `"true"`. This flag is intentionally not enabled by this PR. Enabling requires the owner to review/apply the three migrations and then separately approve the production flag change.
+The production Wrangler config explicitly sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. The scheduler exits before attempting a claim unless the variable is explicitly changed to `"true"`. This flag is intentionally not enabled by this PR. Enabling requires the owner to review/apply migrations 0063, 0064 and 0065 in order, then separately approve the production flag change.
