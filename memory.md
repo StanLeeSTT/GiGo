@@ -3700,3 +3700,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - PR #99 latest head `7f553274166c5f108e6feb2080cf0267df5dc4e4`; exact-head `GiGo checks` run `52270241012` and `TypeScript typecheck` run `52270240982` passed. Migration 0066 remains unapplied and unapproved.
 
 - PR #99 latest head at 2026-12-28: `169fec4379ba492853330275b45e9551ef82fac1`. Exact-head `GiGo checks` run `52270479093` and `TypeScript typecheck` run `52270479109` passed. Migration 0066 remains unapplied; PR #99 held for separate approval.
+
+
+## 2026-12-28 — workflow lifecycle and executor activation
+- PR #99 merged to `main` as `3175679adc88ae56e2d09528d185593f62a6dff2`. It adds owner-authenticated workflow listing/progress and pause/resume/cancel controls in Operations Centre.
+- Supabase production project `evluebrvgleewebddhjl`: migration `0066_workflow_owner_controls` applied and recorded as `20261228095945`. Verified `gigo_control_workflow(uuid,text)` is SECURITY DEFINER with EXECUTE granted to `authenticated` only (not `anon` or `service_role`); verified `workflow_steps_parent_owner_idx` exists.
+- Owner explicitly approved enabling the scheduled read-only workflow executor. `wrangler.toml` changed to `WORKFLOW_EXECUTOR_ENABLED = "true"` in commit `85ed0d818395e23f9cd5c1a18a1b7a14fe131ad8`. This changes the repository production config; Cloudflare production deployment and first successful scheduled tick still require independent verification.
+- Executor remains constrained to one read-only, allowlisted workflow step per scheduled tick, current owner pause/observe-policy checks, audit-before-read, owner-scoped queries and lease-token completion. No AI tool calls, draft writes, external messages, publishing, account changes or financial actions.
+- No emails or external messages were sent; no financial action executed. Do not claim the production runtime is active until Cloudflare confirms the `85ed0d8` deployment and a post-deploy heartbeat/tick is observed.
