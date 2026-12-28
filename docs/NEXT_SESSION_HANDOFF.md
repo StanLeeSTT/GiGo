@@ -2092,3 +2092,11 @@ A first-pass HTML text sample (scripts/styles/markup excluded) showed Settings 4
 
 ### CI regression fixes
 An earlier full CI run passed typecheck, build and DB bundle check but failed two tests due to the compact assistant page changing expected voice limitation copy and stream timeout/recovery behavior. The latest branch updates restore the expected voice disclosure and bounded AbortSignal.timeout(180000) behavior plus clear uncertain-completion wording. Verify full tests on the latest head before marking PR #100 ready.
+
+
+### Live AI workspace verification checkpoint
+- Source commit 4847c5bb680f46472e07ee693cfa46b047e97e91 passed typecheck, Worker dry-run build, DB bundle check, full npm test and high-severity dependency audit gate.
+- Cloudflare Workers preview deployed: https://2780d08b-gigo-api.thegreatmind601.workers.dev. Preview only; no production deploy. PR #100 remains draft.
+- Preview is owner-authenticated; no authenticated manual visual inspection was performed. Do not claim that the page was visually walked through; only preview deployment is confirmed.
+- Site content-density sample: Settings 4,709 chars / 22 paragraphs / 15 headings; Research 3,846 / 15 / 16; Outreach 2,116 / 8 / 8; Operations 1,971 / 8 / 7; Analytics 1,716 / 13 / 5; Overview 1,436 / 13 / 9. None used details/disclosure elements. Begin next UX pass with Settings and Research.
+- PR #100 is not merged or deployed to production. Continue site-wide redesign as separate focused work after owner review.
