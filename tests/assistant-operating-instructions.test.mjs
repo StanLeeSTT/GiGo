@@ -63,10 +63,18 @@ test("planning and cross-module requests select their matching playbooks at runt
 test("briefing requests trigger a verified workspace-wide review rather than unsupported summaries", () => {
   const briefing = getOperatingPlaybook("What is today’s briefing? Brief me on what we haven’t done yet.");
   assert.match(briefing, /START \/ RESUME \/ WORKSPACE BRIEFING/);
-  assert.match(briefing, /call the relevant available list tools for every module you report/i);
-  assert.match(briefing, /Do not report a module.s state unless its corresponding tool returned current records/i);
+  assert.match(briefing, /call workspace_snapshot first/i);
+  assert.match(briefing, /Never claim modules were inspected if their snapshot\/list read failed/i);
   assert.match(briefing, /Separate test\/demo records from real operating work/i);
   assert.match(briefing, /never predict that a processing job will finish shortly/i);
+});
+
+test("workspace briefing playbook uses the consolidated snapshot and checks truncation or module errors", () => {
+  const briefing = getOperatingPlaybook("Brief me on everything unfinished across my workspace");
+  assert.match(briefing, /call workspace_snapshot first/i);
+  assert.match(briefing, /per-module errors and truncation flags/i);
+  assert.match(briefing, /inspect a module-specific list tool only when the snapshot reports an error, is truncated/i);
+  assert.match(briefing, /Call integrations_readiness separately/i);
 });
 
 test("today briefing playbook retrieves the saved report from the latest completed daily briefing job", () => {
