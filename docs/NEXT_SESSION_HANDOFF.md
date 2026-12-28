@@ -1945,3 +1945,14 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - First CI attempt on PR #94: TypeScript typecheck, build and DB bundle check passed. One new test failed because it looked for `workspace_snapshot: "observe"` in `runtime.ts`, while tool classifications are correctly maintained in `src/assistant/autonomy.ts`.
 - Corrected the test to read/assert the autonomy map directly. No runtime code change was needed for this failure.
 - New head must complete fresh exact-head test/typecheck and Cloudflare preview checks before merge. Earlier failed CI run is superseded by the new head; do not treat it as current validation.
+
+
+## PR #94 merged — consolidated workspace snapshot — 2026-12-28
+
+- PR #94 merged after both exact-head workflows (`GiGo checks` and `TypeScript typecheck`) passed on head `c519e5f175bf724aa9e771d6dafa84f31207bc2b`.
+- Squash merge commit: `0574ad4fbb9c28bbd1d2b63adc4d0b5642e860ce`.
+- The snapshot tool is now on main: read-only owner-scoped parallel reads for projects, tasks, jobs, research, products, partners, leads, offers, outreach, marketing, creative and customer support; Learning plans are derived from Learning-prefixed projects. Each module returns its own status, up to 40 records and possible truncation flag. Errors are isolated by module. No deletion/archive or automatic test-vs-business classification occurs.
+- Workspace briefing playbook directs the assistant to call `workspace_snapshot` first and drill into individual list tools only for failed/truncated modules or deeper detail; integration readiness is checked separately.
+- PR #94 post-merge CI on merge commit is still running as of this note. The feature branch exact-head CI passed; wait for post-merge check before declaring the main build fully green.
+- Cloudflare production deployment and live production verification of PR #93/#94 are not yet confirmed. Do not tell the owner that the tools are live until production version/traffic is verified. No DB migration or production data change was made.
+- Next: confirm post-merge CI; verify Cloudflare production deploy at 100% traffic; test saved daily briefing retrieval and consolidated unfinished-work report in production; then proceed with durable internal workflow engine and checkpoint/idempotency design.
