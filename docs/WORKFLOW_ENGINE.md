@@ -24,3 +24,15 @@ The selector is intentionally pure. It does not claim to provide distributed loc
 6. Keep email, partner contact, publishing, account changes and financial execution outside the internal worker. External actions require their separate explicit approval path; financial execution remains hard-denied.
 
 No database migration is applied by this implementation slice. No workflow is enqueued or executed by this module.
+
+
+## Second implementation slice: durable storage and lease RPCs
+
+Standalone migration `0063_durable_workflows.sql` adds owner-scoped `workflows` and `workflow_steps` tables. Steps store their registered action name/class, validated input, dependencies, unique idempotency key, attempt bounds, lease token/expiry, result, evidence and error state. A composite foreign key ties every step's `workflow_id` and `user_id` to the same parent workflow.
+
+- Authenticated owners receive read-only RLS access; direct client writes are revoked. The trusted service role receives table CRUD and is the only role allowed to execute the workflow claim/finish RPCs.
+- `gigo_claim_workflow_step` atomically claims one dependency-ready step with `FOR UPDATE SKIP LOCKED`, a new random lease token and a bounded lease duration. Expired leases can be reclaimed with a new token; exhausted attempts become failed; dependants of failed steps become blocked.
+- `gigo_finish_workflow_step` accepts only the current, unexpired lease token. It can complete, fail, block or retry a step; retry delay and attempts are bounded. Stale workers cannot finalize a step after another worker has reclaimed its lease.
+- External, financial and unknown action classes are excluded by the database constraint as a second boundary behind plan validation.
+
+This is storage and concurrency control only. The Worker does not yet create workflow rows, call these RPCs, execute step tools, re-authorize against live autonomy settings, verify tool side effects, or expose workflow controls in Operations Centre. Migration 0063 is a standalone incremental migration and is not applied by CI or included in the historical one-file baseline bundle. Apply it only after a separate live schema review and explicit owner approval.
