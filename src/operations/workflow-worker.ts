@@ -72,6 +72,7 @@ async function collectWorkspaceSnapshot(
     ["partners", "partner_candidates", ACTION_TABLES.partners_list.select],
     ["leads", "leads", ACTION_TABLES.leads_list.select],
     ["offers", "offers", ACTION_TABLES.offers_list.select],
+    ["outreach_campaigns", "outreach_campaigns", "id,name,objective,status,approval_status,max_recipients,initial_send_enabled,followups_enabled,created_at,updated_at"],
     ["marketing_assets", "marketing_assets", "id,title,status,asset_type,created_at,updated_at"],
     ["creative_briefs", "creative_briefs", "id,title,status,brief,created_at,updated_at"],
     ["customer_cases", "customer_support_cases", "id,subject,status,priority,created_at,updated_at"]
@@ -95,7 +96,7 @@ async function collectWorkspaceSnapshot(
     generated_at: new Date().toISOString(),
     owner_scope: "authenticated workflow owner",
     modules: result,
-    unavailable_modules: entries.filter(([, value]) => value.status === "unavailable").map(([key]) => key),
+    unavailable_modules: [...entries.filter(([, value]) => value.status === "unavailable").map(([key]) => key), ...(projectModule?.status === "unavailable" ? ["learning"] : [])],
     note: "Empty records do not prove a module is unused. Classification of test/demo records requires evidence and must not rely on title alone."
   } as WorkflowWorkerRow;
   const modules = snapshot.modules as WorkflowWorkerRow;
