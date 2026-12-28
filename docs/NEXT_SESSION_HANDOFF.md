@@ -1918,3 +1918,10 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Removed the Gmail-only quota table and RPC. Gmail OAuth migration is now `0061_gmail_owner_oauth.sql` and must follow migration 0060.
 - PR #80 remains draft. The DNSExit `gigo.jo3.org` top-private-domain ownership/Google OAuth verification blocker remains unresolved. No OAuth client, Gmail secrets, authorization, migration application, deployment or email send has occurred.
 - Do not merge or activate Gmail against `gigo.jo3.org` until an eligible owner-controlled domain is selected and the callback/app origin are revised and reviewed.
+
+
+## PR #93 CI failure and correction — 2026-12-28
+
+- Exact-head CI initially failed two parity tests because the new `jobs_get` read-only tool had no entry in `src/assistant/autonomy.ts` `TOOL_ACTIONS`; classification returned `unknown` and violated fail-closed tool classification tests. TypeScript typecheck/build passed; the test suites failed (444/446 tests in the broad suite, with the same two failures in both workflows).
+- Corrected by classifying `jobs_get` as `observe`, matching its read-only owner-scoped database lookup. This is a source-only correction on the PR branch; re-run both required workflows against the new exact head before considering merge.
+- No production deployment, database write, migration, provider activation, secret change or email send occurred.
