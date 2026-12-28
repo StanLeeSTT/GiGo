@@ -1938,3 +1938,10 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Tests added for registry/runtime parity, read-only classification, module coverage, partial failures/truncation and briefing playbook. CI has not yet run on this feature branch. Do not merge until exact-head CI and Cloudflare preview build pass.
 - No production rows changed, no migration applied, no deployment triggered, no provider/secret changes and no external messages sent.
 - Next: open PR for workspace snapshot; inspect exact-head CI results and fix failures; after merge, verify Cloudflare production deployment and test "What is today's briefing?" plus a full unfinished-work report in production. Check that the saved report is returned and that modules are not omitted silently. Then proceed to durable internal workflow engine design/implementation.
+
+
+## PR #94 CI correction — 2026-12-28
+
+- First CI attempt on PR #94: TypeScript typecheck, build and DB bundle check passed. One new test failed because it looked for `workspace_snapshot: "observe"` in `runtime.ts`, while tool classifications are correctly maintained in `src/assistant/autonomy.ts`.
+- Corrected the test to read/assert the autonomy map directly. No runtime code change was needed for this failure.
+- New head must complete fresh exact-head test/typecheck and Cloudflare preview checks before merge. Earlier failed CI run is superseded by the new head; do not treat it as current validation.
