@@ -103,3 +103,28 @@ test("read-only workflow worker never reports completion when the lease was repl
   });
   assert.equal(result.outcome, "stale_lease_after_read");
 });
+
+test("read-only workflow worker rejects non-observe action classes and non-empty inputs", async () => {
+  for (const override of [
+    { action_class: "internal_execute" },
+    { input: { arbitrary: "payload" } }
+  ]) {
+    const calls = [];
+    const result = await runOneReadOnlyWorkflowStep({
+      sha256Hex: async () => "e".repeat(64),
+      serviceRest: async (path, method = "GET", body) => {
+        calls.push({ path, method, body });
+        if (path.includes("gigo_claim_workflow_step")) return [claimedStep(override)];
+        if (path.includes("autonomy_control_state")) return [{ is_paused: false }];
+        if (path.includes("autonomy_policies")) return [{ enabled: true, require_approval: false, policy_version: 4 }];
+        if (path.includes("autonomy_audit_events")) return null;
+        if (path.includes("gigo_finish_workflow_step")) return true;
+        throw new Error("Unexpected data read " + path);
+      }
+    });
+    assert.equal(result.outcome, "blocked_by_policy");
+    assert.equal(calls.some(call => call.path.includes("/rest/v1/projects?")), false);
+    const audit = calls.find(call => call.path.includes("autonomy_audit_events"));
+    assert.equal(audit.body.decision, "denied");
+  }
+});
