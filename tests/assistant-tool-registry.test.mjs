@@ -17,6 +17,14 @@ function runtimeToolNames() {
   return lines.map((line) => line.match(/function: \{ name: "([^"]+)"/)?.[1]).filter(Boolean);
 }
 
+test("jobs_get is a read-only owner-scoped report retrieval tool", () => {
+  assert.match(registry, /id:"jobs\.get".*state:"available".*approval:"none"/);
+  assert.match(runtime, /name: "jobs_get".*Read one of the owner durable GiGo jobs by ID, including its persisted report/);
+  assert.match(runtime, /if \(name === "jobs_get"\)[\s\S]*?validUuid\(args\.id\)/);
+  assert.match(runtime, /jobs\?id=eq\." \+ encodeURIComponent\(String\(args\.id\)\)/);
+  assert.match(runtime, /report: typeof progress\.result === "string" \? progress\.result\.slice\(0, 14000\) : null/);
+});
+
 test("every available assistant capability maps to one real runtime tool", () => {
   const entries = registryEntries();
   const available = entries.filter((entry) => entry.state === "available");
