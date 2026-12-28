@@ -196,7 +196,7 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     target_ref: "workflow:" + String(step.workflow_id) + "/step:" + stepId,
     intent_sha256: intentHash,
     idempotency_key: idempotencyKey,
-    result_summary: permitted ? "Read-only workflow step authorized; execution pending." : "Workflow step blocked before data access."
+    result_summary: permitted ? "Read-only workflow step authorized. Result SHA-256 and verification evidence are stored on the step only after lease-fenced completion." : "Workflow step blocked before data access."
   }, "return=minimal").then(() => true).catch(() => false);
 
   if (!audit) {
@@ -222,18 +222,6 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
       result_sha256: await sha256Hex(serialized),
       verification: "read_completed_and_result_serialized"
     };
-    await rest("/rest/v1/autonomy_audit_events", "POST", {
-      user_id: userId,
-      tool_name: "workflow:" + action,
-      action_class: "observe",
-      decision: "completed",
-      reason_code: "READ_ONLY_RESULT_VERIFIED",
-      policy_version: typeof policy?.policy_version === "number" ? Number(policy.policy_version) : null,
-      target_ref: "workflow:" + String(step.workflow_id) + "/step:" + stepId,
-      intent_sha256: intentHash,
-      idempotency_key: idempotencyKey + ":completed",
-      result_summary: "Read-only result serialized and SHA-256 evidence recorded before lease finalization."
-    }, "return=minimal");
     const finished = await finishStep(rest, step, "completed", data, evidence);
     if (!finished) return { claimed: true, outcome: "stale_lease_after_read", step_id: stepId };
     return { claimed: true, outcome: "completed", step_id: stepId };
