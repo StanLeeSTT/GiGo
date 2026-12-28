@@ -1962,3 +1962,14 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 
 - PR #94 merge commit `0574ad4fbb9c28bbd1d2b63adc4d0b5642e860ce` is on main. Post-merge `GiGo checks` workflow run `52245181026` completed successfully after the docs handoff update. The feature PR's exact-head `GiGo checks` and `TypeScript typecheck` also both passed.
 - This verifies repository CI, not Cloudflare production rollout or live Supabase runtime behavior. Production deployment/version and the two user-facing assistant tests remain unverified.
+
+
+## Workflow plan validation foundation — 2026-12-28
+
+- New branch: `feat/workflow-plan-validation-core`.
+- Added `src/operations/workflow-plan.ts`: version-1 bounded workflow plan validation (1–20 steps), action allowlist via caller-supplied current classifier, unique step IDs/idempotency keys, dependency validation, cycle detection, topological order, dependency-ready selector and workflow-scoped idempotency key helper.
+- Added `tests/workflow-plan.test.mjs` for positive ordering and fail-closed/graph/idempotency cases; added `docs/WORKFLOW_ENGINE.md` with the production boundary and next stages.
+- This is a pure deterministic foundation only. It is not yet a persisted workflow runner: no DB rows, atomic claims/leases, execution, retries, checkpoint recovery, output verification or UI. Do not describe it as complete workflow execution.
+- No database migration added/applied; no production data, secrets, providers, email or external actions changed.
+- Current main SHA before branch work: `f1251b6619cd94d2f88b5fb1a386d05e2973ba22`; exact-main CI run `52245313852` passed. Owner's Cloudflare screenshot showed production active deployment `49708e79` at 100%, while newer deployment versions were still building/ready. Confirm active production version before claiming PR #93/#94 code is live.
+- Next: inspect exact-head PR CI; fix all failures; merge only after successful checks. Then implement persistence schema + atomic claim/lease/recovery with owner isolation and idempotency, then a bounded internal-only executor that re-authorizes each registered tool at execution time and verifies persisted results. Add Operations Centre progress/history. External email/partner contact/publishing/account changes remain outside the first runner; financial execution stays hard-denied.
