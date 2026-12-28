@@ -62,7 +62,7 @@ The assistant should be able to run owner-approved internal research and monitor
 
 Every finding must state when it was observed, source URL, access method, evidence status, confidence and what is unknown. Distinguish primary sources, independent sources, social claims and AI interpretation. Do not invent metrics, infer private contact details, bypass login/CAPTCHAs/robots or platform controls, or claim a partner agreed to terms without explicit evidence.
 
-The established creator baseline (roughly 10k–100k followers and 50k–200k typical relevant views) is a screening preference, not an absolute law. Evaluate typical performance, niche and buyer fit; one viral outlier is not enough. The established partnership commercial starting point is 50/50 net revenue, with exact net-revenue definitions, costs, refunds, tax, rights, duration and responsibilities drafted for owner review. GiGo must not negotiate binding terms, sign, or send messages autonomously.
+The established creator baseline (roughly 10k–100k followers and 50k–200k typical relevant views) is a screening preference, not an absolute law. Evaluate typical performance, niche and buyer fit; one viral outlier is not enough. The established partnership commercial starting point is 50/50 net revenue, with exact net-revenue definitions, costs, refunds, tax, rights, duration and responsibilities drafted for owner review. GiGo must never negotiate binding terms, accept counteroffers, sign or make commitments. **Target agentic behaviour:** once a compliant sender is implemented and the owner has enabled a clearly scoped outreach policy/campaign, GiGo may independently select qualified partners and send gentle, individually relevant messages within that scope, manage replies and permitted follow-ups, and update CRM/Partner Studio. It must stop on a reply, decline, opt-out, complaint, uncertain identity or policy/provider warning. The current sender path is not active; this paragraph describes the product target, not current availability.
 
 ## 6. Product Factory — partner-specific deliverables
 
@@ -134,11 +134,11 @@ Mobile-first and accessible. Avoid showing features as connected when credential
 
 ## 9. Autonomy and approval boundaries
 
-Safe internal research, analysis, drafting, report generation and owner-workspace updates may run under explicit owner policy. External messages, partner negotiation, publishing, account changes and irreversible actions require a separate exact-scope approval and implementation. Financial execution, payment, checkout, payouts, withdrawals and money movement remain prohibited.
+Safe internal research, analysis, drafting, report generation and owner-workspace updates may run under explicit owner policy. For external messages, the target is scoped autonomy: the owner may pre-authorise a specific provider, campaign purpose, recipient criteria, message boundaries, sending window and daily quota; GiGo may then execute messages that stay within those limits without asking for approval for every routine recipient. A new campaign, out-of-scope recipient, material change in terms, uncertain identity, provider warning or other elevated-risk action must stop for owner approval. Publishing and account changes remain separately gated. Binding negotiation, signatures and commitments are not delegated. Financial execution, payment, checkout, payouts, withdrawals and money movement remain prohibited.
 
 Default behaviour:
 - find, research, monitor, compare, draft and recommend internally;
-- do not send, publish, sign, promise, purchase or spend;
+- do not send outside a currently implemented and owner-authorised external-action scope; do not publish, sign, promise, purchase or spend;
 - ask the owner when a decision changes commercial terms, rights, risk, budget or public reputation;
 - log every action, evidence source, result and failure;
 - allow the owner to pause all autonomous execution immediately.
