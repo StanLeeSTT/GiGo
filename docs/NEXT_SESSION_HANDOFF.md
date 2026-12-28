@@ -1956,3 +1956,9 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - PR #94 post-merge CI on merge commit is still running as of this note. The feature branch exact-head CI passed; wait for post-merge check before declaring the main build fully green.
 - Cloudflare production deployment and live production verification of PR #93/#94 are not yet confirmed. Do not tell the owner that the tools are live until production version/traffic is verified. No DB migration or production data change was made.
 - Next: confirm post-merge CI; verify Cloudflare production deploy at 100% traffic; test saved daily briefing retrieval and consolidated unfinished-work report in production; then proceed with durable internal workflow engine and checkpoint/idempotency design.
+
+
+## Post-merge verification update — 2026-12-28
+
+- PR #94 merge commit `0574ad4fbb9c28bbd1d2b63adc4d0b5642e860ce` is on main. Post-merge `GiGo checks` workflow run `52245181026` completed successfully after the docs handoff update. The feature PR's exact-head `GiGo checks` and `TypeScript typecheck` also both passed.
+- This verifies repository CI, not Cloudflare production rollout or live Supabase runtime behavior. Production deployment/version and the two user-facing assistant tests remain unverified.
