@@ -890,7 +890,28 @@ async function recordUsage(env: AssistantRuntimeEnv, token: string, ownerId: str
   } catch { /* Usage telemetry must never break an otherwise successful assistant response. */ }
 }
 
-export async function handleAssistantChat(request: Request, env: AssistantRuntimeEnv, token: string): Promise<Response> {
+type AssistantProgressCallback = (event: Row) => void;
+
+function assistantToolModule(name: string): string {
+  const value = name.toLowerCase();
+  const routes: Array<[string, RegExp]> = [
+    ["Research", /research|search|source|claim|verify|discover/],
+    ["Projects", /project/], ["Tasks", /task/], ["Operations", /workflow|operation|schedule|job|approval/],
+    ["Partners", /partner/], ["CRM", /lead|crm|contact/], ["Offers", /offer/],
+    ["Marketing", /marketing|campaign/], ["Outreach", /outreach|email|gmail|brevo/],
+    ["Products", /product/], ["Commerce", /commerce|payment|order/],
+    ["Creative Studio", /creative|image|design/], ["Customers", /customer|support/],
+    ["Analytics", /analytics|metric|report/], ["Learning", /learning|lesson/], ["Settings", /setting|provider|integration/]
+  ];
+  return routes.find(([, pattern]) => pattern.test(value))?.[0] || "Workspace";
+}
+
+function emitAssistantProgress(callback: AssistantProgressCallback | undefined, event: Row): void {
+  if (!callback) return;
+  try { callback({ ...event, at: new Date().toISOString() }); } catch { /* Live UI telemetry must never interrupt tool execution. */ }
+}
+
+export async function handleAssistantChat(request: Request, env: AssistantRuntimeEnv, token: string, onProgress?: AssistantProgressCallback): Promise<Response> {
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return response({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo storage is not configured." } }, 503);
   if (!providerPoolStatus(env).configured) {
     return response({ error: { code: "AI_NOT_CONFIGURED", message: "GiGo has no eligible free AI provider configured. Add AI_PROVIDER_POOL as a Cloudflare Worker secret, or use the legacy single-provider settings." } }, 503);
@@ -1028,6 +1049,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
       for (const call of boundedToolCalls) {
         const callId = typeof call.id === "string" ? call.id : `call_${round}_${messages.length}`;
         const name = call.function?.name ?? "";
+        emitAssistantProgress(onProgress, { type: "tool_started", name: name || "unknown_tool", module: assistantToolModule(name), round: round + 1 });
         let args: Row = {};
         try {
           const parsed: unknown = JSON.parse(call.function?.arguments ?? "{}");
@@ -1037,6 +1059,8 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
           const invalid = { error: "Tool arguments were not valid JSON." };
           messages.push({ role: "tool", tool_call_id: callId, content: JSON.stringify(invalid) });
           toolActivity.push({ name: call.function?.name || "unknown_tool", status: "failed" });
+        emitAssistantProgress(onProgress, { type: "tool_skipped", name: call.function?.name || "unknown_tool", module: assistantToolModule(call.function?.name || ""), reason: "Tool batch limit reached" });
+          emitAssistantProgress(onProgress, { type: "tool_finished", name: call.function?.name || "unknown_tool", module: assistantToolModule(call.function?.name || ""), status: "failed", reason: "Invalid tool arguments" });
           continue;
         }
         let result: Row;
@@ -1067,6 +1091,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
           }
         }
         toolActivity.push({ name: name || "unknown_tool", status: result.error ? "failed" : "completed" });
+        emitAssistantProgress(onProgress, { type: "tool_finished", name: name || "unknown_tool", module: assistantToolModule(name), status: result.error ? "failed" : "completed", reason: result.error ? String(result.error).slice(0, 240) : undefined });
         const toolContent = JSON.stringify(result);
         messages.push({ role: "tool", tool_call_id: callId, content: toolContent });
         // Tool results stay in the model's transient tool-call history; they are not chat messages.
@@ -1093,6 +1118,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
     }
     if (!finalAnswer) return response({ error: { code: "EMPTY_AI_RESPONSE", message: "The AI provider returned an empty response." } }, 502);
     await db(env, token, "/rest/v1/assistant_messages?select=id", "POST", { user_id: ownerId, conversation_id: conversationId, role: "assistant", content: finalAnswer, metadata: { provider: selectedProvider, model: selectedModel, key_id: selectedKeyId } });
+    emitAssistantProgress(onProgress, { type: "assistant_completed", provider: selectedProvider, model: selectedModel, tool_count: toolActivity.length });
     return response({ data: { conversation_id: conversationId, message: finalAnswer, provider: selectedProvider, model: selectedModel, key_id: selectedKeyId, tool_activity: toolActivity } });
   } catch {
     return response({ error: { code: "ASSISTANT_RUNTIME_ERROR", message: "GiGo could not complete this request. Your saved workspace data remains protected; please try again." } }, 502);

@@ -3716,3 +3716,28 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - No durable workflows were queued at verification time, so no workflow step had executed and no workflow audit events were expected. Executor is enabled and waiting for an eligible owner-approved read-only workflow.
 - Follow-up GitHub checks on the test-adjustment commit `a3e9dfce8fabc4fa0b8d9dbbbf274fa68bc30182`: `GiGo checks` passed and `typecheck` passed. The test now asserts the explicitly owner-approved enabled state.
 - No emails, external messages, publishing or financial actions were performed.
+
+
+## 2026-12-28 — Live AI Workspace implementation started
+- User requested a virtual/live representation in GiGo AI of the page/module and tool call currently being used, plus a professional redesign because pages contain too much text.
+- Branch: feat/live-ai-workspace. Added authenticated SSE endpoint POST /api/v1/assistant/chat/stream and best-effort runtime progress events for tool_started, tool_finished, tool_skipped and assistant_completed. The existing autonomy gate and audit-before-execution remain unchanged; no tool args/results/secrets are streamed.
+- Rebuilt public/assistant.html into a compact command workspace with conversation and live execution panels, a workspace module map, and a same-origin sandboxed module preview iframe. public/assistant.js consumes actual SSE events and updates the tool timeline/module preview in real time. public/styles.css adds responsive compact layout.
+- Added tests/assistant-live-workspace.test.mjs and docs/LIVE_AI_WORKSPACE.md.
+- Current limitation: progress stream is per request and not a separate durable event history. Module mapping currently uses tool-name patterns; next improve with explicit module metadata in the tool registry. The module iframe is a view of the relevant GiGo module UI, not proof that a backend tool is browsing/interacting with that page.
+- CI initially caught missing Row/isObject references in the new Worker route; fixed them in commit 5c732f86149aa26b410dbd0f2db8d55bc8ed1f0d. Exact-head CI is still running on the latest branch head. Do not merge/deploy until all checks pass.
+- Next: verify latest CI and build, review stream behavior, open PR, then continue with a systematic module-by-module content-density and professional UI redesign. No production deployment or external actions authorized by this feature request.
+
+
+## 2026-12-28 — Live AI Workspace audit and verification notes
+- Draft PR #100: https://github.com/StanLeeSTT/GiGo/pull/100, branch feat/live-ai-workspace. Latest implementation includes real SSE tool lifecycle events, module map, sandboxed module iframe preview, compact AI layout, focused tests and docs.
+- Initial UI audit on main found Settings at 4,709 visible text chars / 22 paragraphs / 15 headings, Research 3,846 / 15 / 16, Outreach 2,116 / 8 / 8, Operations 1,971 / 8 / 7, Analytics 1,716 / 13 / 5, Overview 1,436 / 13 / 9. None of these six sample pages use details/disclosure elements. Prioritize Settings and Research for content-density redesign.
+- CI previously passed typecheck, build and db:bundle check but test suite caught two regressions/legacy expectations: exact browser voice limitation wording and timeout/recovery contract. Updated voice disclosure and restored explicit AbortSignal.timeout(180000) plus bounded fallback abort; verify all tests on the latest exact head before marking PR ready.
+- PR remains draft; do not merge/deploy until exact-head checks pass and preview is reviewed.
+
+
+## 2026-12-28 — Live AI Workspace first-slice verification
+- PR #100 draft: https://github.com/StanLeeSTT/GiGo/pull/100. Branch feat/live-ai-workspace. Source commit 4847c5bb680f46472e07ee693cfa46b047e97e91 passed typecheck, Worker build, Supabase bundle check, full npm test suite and high-severity dependency audit gate.
+- Cloudflare Workers preview build deployed: https://2780d08b-gigo-api.thegreatmind601.workers.dev. It is a preview only; production was not deployed and PR #100 remains draft.
+- Preview endpoint requires owner auth. No authenticated visual/browser walkthrough was performed; only the Cloudflare preview deployment status is verified.
+- Feature implements real SSE tool lifecycle events, compact AI layout, module map and same-origin module preview iframe. It does not persist a separate event history; module mapping uses tool-name patterns.
+- Initial content-density audit: Settings 4,709 visible chars / 22 paragraphs / 15 headings; Research 3,846 / 15 / 16; Outreach 2,116 / 8 / 8; Operations 1,971 / 8 / 7; Analytics 1,716 / 13 / 5; Overview 1,436 / 13 / 9. None of these six sample pages uses HTML details/disclosure. Prioritize Settings and Research for site-wide professional redesign.

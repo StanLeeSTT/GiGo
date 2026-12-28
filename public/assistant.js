@@ -14,67 +14,163 @@ const api=window.GIGO_API,form=document.querySelector("#assistant-form"),input=d
  utterance.onerror=()=>{if(stopSpeechBtn)stopSpeechBtn.disabled=true;};
  speechSynthesis.speak(utterance);
 }
+let executionSequence=0;
+const pendingTraceRows=new Map();
+function resetExecutionView(){
+ executionSequence=0;pendingTraceRows.clear();
+ const trace=document.querySelector("#tool-activity");
+ if(trace)trace.innerHTML='<div class="trace-empty">Live tool activity will appear here.</div>';
+ document.querySelector("#tool-count").textContent="0 steps";
+ document.querySelector("#execution-progress-fill").style.width="0%";
+ document.querySelectorAll("[data-workspace-module]").forEach(node=>node.classList.remove("is-active","is-complete"));
+ document.querySelector("#execution-current").textContent="Standing by";
+ document.querySelector("#reactor-caption").textContent="GiGo is ready";
+ document.querySelector("#module-map-state").textContent="No active module";
+ document.querySelector("#module-preview-label").textContent="Awaiting activity";
+}
+function addExecutionTrace(event,statusLabel){
+ const trace=document.querySelector("#tool-activity");
+ if(!trace)return null;
+ trace.querySelector(".trace-empty")?.remove();
+ const row=document.createElement("div");row.className="trace-item";
+ const dot=document.createElement("i");dot.className="trace-dot "+(statusLabel==="FAILED"?"failed":statusLabel==="RUNNING"?"running":"done");
+ const copy=document.createElement("div");copy.className="trace-copy";
+ const label=document.createElement("strong");label.textContent=String(event.name||"workspace_tool").replace(/_/g," ");
+ const meta=document.createElement("small");meta.textContent=(event.module||"Workspace")+" · "+statusLabel;
+ copy.append(label,meta);row.append(dot,copy);trace.prepend(row);
+ while(trace.children.length>8)trace.lastElementChild.remove();
+ return row;
+}
+function handleExecutionEvent(event){
+ if(!event||typeof event!=="object")return;
+ const state=document.querySelector("#console-state");
+ const current=document.querySelector("#execution-current");
+ const caption=document.querySelector("#reactor-caption");
+ const count=document.querySelector("#tool-count");
+ const fill=document.querySelector("#execution-progress-fill");
+ if(event.type==="tool_started"){
+  executionSequence++;
+  const module=String(event.module||"Workspace");
+  const moduleNode=Array.from(document.querySelectorAll("[data-workspace-module]")).find(node=>node.dataset.workspaceModule===module);
+  if(moduleNode){
+   const frame=document.querySelector("#module-preview-frame");
+   const previewLabel=document.querySelector("#module-preview-label");
+   const moduleUrl=moduleNode.getAttribute("href");
+   if(frame&&moduleUrl&&frame.dataset.currentModule!==module){frame.src=moduleUrl;frame.dataset.currentModule=module;}
+   if(previewLabel)previewLabel.textContent=module+" · live view";
+  }
+  document.querySelectorAll("[data-workspace-module]").forEach(node=>{node.classList.remove("is-active");if(node.dataset.workspaceModule===module){node.classList.add("is-active");node.classList.remove("is-complete");}});
+  document.querySelector("#module-map-state").textContent="Working in "+module;
+  current.textContent=module+" / "+String(event.name||"tool").replace(/_/g," ");
+  caption.textContent="Tool executing · step "+executionSequence;
+  state.textContent="EXECUTING";
+  count.textContent=executionSequence+" step"+(executionSequence===1?"":"s");
+  fill.style.width=Math.min(100,executionSequence*12)+"%";
+  const row=addExecutionTrace(event,"RUNNING");
+  pendingTraceRows.set(String(event.name||"workspace_tool"),row);
+ }else if(event.type==="tool_finished"){
+  const module=String(event.module||"Workspace");
+  const node=Array.from(document.querySelectorAll("[data-workspace-module]")).find(item=>item.dataset.workspaceModule===module);
+  if(node){node.classList.remove("is-active");if(event.status==="completed")node.classList.add("is-complete");}
+  const row=pendingTraceRows.get(String(event.name||"workspace_tool"));
+  if(row){const meta=row.querySelector("small"),dot=row.querySelector(".trace-dot");if(meta)meta.textContent=module+" · "+(event.status==="completed"?"COMPLETE":"FAILED");if(dot)dot.className="trace-dot "+(event.status==="completed"?"done":"failed");}
+  pendingTraceRows.delete(String(event.name||"workspace_tool"));
+  caption.textContent=event.status==="completed"?"Tool completed":"Tool failed";
+  document.querySelector("#module-map-state").textContent=module+" · "+(event.status==="completed"?"Complete":"Needs attention");
+ }else if(event.type==="tool_skipped"){
+  addExecutionTrace(event,"SKIPPED");
+ }else if(event.type==="assistant_completed"){
+  state.textContent="RESPONSE READY";
+  current.textContent="Execution complete";
+  caption.textContent=Number(event.tool_count||0)+" tool operation(s) reported";
+  document.querySelector("#module-map-state").textContent="Workspace idle";
+  if(event.provider)document.querySelector("#trace-provider").textContent=event.provider+" · "+(event.model||"");
+ }
+}
+async function streamAssistantChat(text){
+ let token=sessionStorage.getItem("gigo_access_token");
+ if(!token){location.replace("/login");throw new Error("Sign in required.");}
+ const controller=typeof AbortController!=="undefined"?new AbortController():null;
+ const requestSignal=typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):controller?.signal;
+ const fallbackTimer=controller&&!(typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function")?setTimeout(()=>controller.abort(),180000):null;
+ const sendRequest=()=>fetch("/api/v1/assistant/chat/stream",{
+  method:"POST",signal:requestSignal,
+  headers:{"content-type":"application/json",authorization:"Bearer "+token},
+  body:JSON.stringify({message:text,conversation_id:conversation})
+ });
+ try{
+  let response=await sendRequest();
+  if(response.status===401&&await api.refresh()){
+   token=sessionStorage.getItem("gigo_access_token");response=await sendRequest();
+  }
+  if(!response.ok){
+   const payload=await response.json().catch(()=>({}));
+   if(response.status===401){api.clear();location.replace("/login");}
+   throw new Error(payload.error?.message||"GiGo could not start the live execution stream.");
+  }
+  if(!response.body)throw new Error("This browser cannot display GiGo's live execution stream.");
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let buffer="",finalResult=null;
+  const processFrame=frame=>{
+   const data=frame.split("\n").filter(line=>line.startsWith("data:")).map(line=>line.slice(5).trim()).join("\n");
+   if(!data)return;
+   let event;try{event=JSON.parse(data);}catch{return;}
+   if(event.type==="error")throw new Error(event.message||"GiGo execution failed.");
+   if(event.type==="final"){finalResult=event;return;}
+   handleExecutionEvent(event);
+  };
+  while(true){
+   const chunk=await reader.read();if(chunk.done)break;
+   buffer+=decoder.decode(chunk.value,{stream:true});
+   const frames=buffer.split("\n\n");buffer=frames.pop()||"";
+   for(const frame of frames)processFrame(frame);
+  }
+  buffer+=decoder.decode();
+  if(buffer.trim())processFrame(buffer);
+  if(!finalResult)throw new Error("The live stream ended before GiGo confirmed the final response. Check saved workspace activity before retrying.");
+  return finalResult;
+ }finally{if(fallbackTimer)clearTimeout(fallbackTimer);}
+}
 async function send(text){
  if(!text.trim()||sendButton.disabled)return;
  bubble(text,"user");
  const wait=bubble("GiGo is thinking…","thinking");
- status.textContent="Processing your request. Keep this page open until it finishes.";
+ status.textContent="Working…";
  document.querySelector(".assistant-hero")?.classList.add("is-processing");
  document.querySelector(".jarvis-console")?.classList.add("is-active");
- document.querySelector("#console-state").textContent="PROCESSING";
- document.querySelector("#reactor-caption").textContent="ANALYSING REQUEST · ROUTING INTELLIGENCE";
- sendButton.disabled=true;
- input.disabled=true;
+ document.querySelector("#console-state").textContent="PLANNING";
+ document.querySelector("#execution-current").textContent="Understanding your request";
+ document.querySelector("#reactor-caption").textContent="Preparing the next action";
+ document.querySelector("#module-map-state").textContent="Routing request";
+ resetExecutionView();
+ document.querySelector("#console-state").textContent="PLANNING";
+ document.querySelector("#execution-current").textContent="Understanding your request";
+ sendButton.disabled=true;input.disabled=true;
  try{
-  const requestSignal=typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):undefined;
-  const result=await api.request("/api/v1/assistant/chat",{method:"POST",body:JSON.stringify({message:text,conversation_id:conversation}),signal:requestSignal});
+  const result=await streamAssistantChat(text);
   conversation=result.conversation_id;
-  wait.remove();
-  bubble(result.message);
+  wait.remove();bubble(result.message||"GiGo completed the request.");
   if(input.value.trim()===text)input.value="";
-  const trace=document.querySelector("#tool-activity");
-  const traceCount=document.querySelector("#tool-count");
-  const consoleState=document.querySelector("#console-state");
-  const reactorCaption=document.querySelector("#reactor-caption");
-  if(trace){
-   trace.innerHTML="";
-   const calls=Array.isArray(result.tool_activity)?result.tool_activity:[];
-   if(traceCount)traceCount.textContent=calls.length+" operation"+(calls.length===1?"":"s");
-   if(!calls.length)trace.textContent="No tools were needed for this response. GiGo answered directly.";
-   calls.forEach(call=>{
-    const row=document.createElement("div");
-    row.className="trace-item";
-    const dot=document.createElement("i");
-    dot.className="trace-dot "+(call.status==="failed"?"failed":"done");
-    const label=document.createElement("span");
-    label.textContent=String(call.name||"workspace_tool").replace(/_/g," ");
-    const resultLabel=document.createElement("small");
-    resultLabel.textContent=call.status==="failed"?"FAILED":"COMPLETE";
-    row.append(dot,label,resultLabel);
-    trace.appendChild(row);
-   });
-  }
-  if(consoleState)consoleState.textContent="OPERATIONS COMPLETE";
-  if(reactorCaption)reactorCaption.textContent="INTELLIGENCE CORE · RESPONSE READY";
-  const providerLabel=document.querySelector("#trace-provider");
-  if(providerLabel)providerLabel.textContent=(result.provider||"AI")+" · "+(result.model||"");
-  status.textContent="Connected · "+(result.provider||"AI provider")+" · "+(result.model||"")+(result.key_id?" · key "+result.key_id:"");
-  speak(result.message);
+  const provider=result.provider||"AI provider",model=result.model||"";
+  document.querySelector("#trace-provider").textContent=provider+" · "+model;
+  document.querySelector("#console-state").textContent="COMPLETE";
+  document.querySelector("#execution-current").textContent="Ready";
+  document.querySelector("#reactor-caption").textContent="Response delivered";
+  status.textContent="Connected · "+provider+(model?" · "+model:"");
+  if(!executionSequence)document.querySelector("#tool-activity").innerHTML='<div class="trace-empty">No workspace tools were needed for this response.</div>';
+  document.querySelector("#execution-progress-fill").style.width="100%";
+  speak(result.message||"");
  }catch(e){
-  const timedOut=e?.name==="TimeoutError"||String(e?.message||"").toLowerCase().includes("timed out");
-  const message=timedOut
-   ?"The request took too long. GiGo may still have completed it, but the reply did not reach this page. Check your saved conversation or workspace before sending it again."
-   :(e?.message||"The connection was interrupted. GiGo may still have completed the request; check your saved conversation or workspace before retrying.");
-  wait.className="chat-bubble assistant";
-  wait.textContent=message;
-  status.textContent=timedOut?"Response timed out · completion not confirmed":"Connection interrupted · completion not confirmed";
-  document.querySelector("#console-state").textContent="RESPONSE NOT CONFIRMED";
-  document.querySelector("#reactor-caption").textContent="CHECK SAVED WORK BEFORE RETRYING";
-  const trace=document.querySelector("#tool-activity");
-  if(trace)trace.textContent="The request outcome is unknown. Tool execution was not confirmed by this page.";
+  const timedOut=e?.name==="TimeoutError"||e?.name==="AbortError"||String(e?.message||"").toLowerCase().includes("timed out");
+  const message=timedOut?"The live request was interrupted or timed out. Completion is not confirmed. Check your saved conversation or workspace before sending it again.":(e?.message||"The connection was interrupted. Completion is not confirmed. Check your saved conversation or workspace before sending it again.");
+  wait.className="chat-bubble assistant";wait.textContent=message;
+  status.textContent="Execution not confirmed";
+  document.querySelector("#console-state").textContent="INTERRUPTED";
+  document.querySelector("#execution-current").textContent="Outcome not confirmed";
+  document.querySelector("#reactor-caption").textContent="Review saved activity before retrying";
+  document.querySelector("#module-map-state").textContent="Stream interrupted";
  }finally{
-  sendButton.disabled=false;
-  input.disabled=false;
+  sendButton.disabled=false;input.disabled=false;
   document.querySelector(".assistant-hero")?.classList.remove("is-processing");
   document.querySelector(".jarvis-console")?.classList.remove("is-active");
  }
