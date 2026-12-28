@@ -3697,8 +3697,4 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - PR #99 `feat/workflow-lifecycle-controls` adds owner-authenticated pause/resume/cancel controls and Operations Centre workflow progress. Migration 0066 is un-applied and requires separate owner approval before merge/application.
 - Supabase advisors: the existing SECURITY DEFINER pattern for `gigo_create_workflow` is flagged because authenticated owners can execute it; this is intentional and owner-bound via `auth.uid()`, strict read-only action allowlist, empty search_path and explicit grants. Other reported RLS-without-policy warnings concern existing service-only tables; performance advisor flags the new composite workflow-step owner FK, addressed by an index in PR #99 migration 0066.
 
-## 2026-12-28 — lifecycle controls PR #99
-
-- Branch `feat/workflow-lifecycle-controls`, PR #99. Adds owner-authenticated workflow list/control API and Operations Centre progress UI.
-- Migration `0066_workflow_owner_controls.sql` defines audited owner-only pause/resume/cancel transitions and adds the composite workflow-step parent/owner FK index. It is NOT applied; separate owner approval required.
-- Exact-head PR #99 checks passed on `f4bc7a3569a49bed1441009890cfd2236372a668`: `GiGo checks` run `52269816331`, `TypeScript typecheck` run `52269816378`, and Cloudflare preview build passed. PR remains open pending migration 0066 approval.
+- PR #99 latest head `7f553274166c5f108e6feb2080cf0267df5dc4e4`; exact-head `GiGo checks` run `52270241012` and `TypeScript typecheck` run `52270240982` passed. Migration 0066 remains unapplied and unapproved.
