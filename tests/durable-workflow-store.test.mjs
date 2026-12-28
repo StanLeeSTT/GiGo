@@ -9,6 +9,7 @@ test("workflow storage is owner-scoped and enforces tenant-consistent step paren
   assert.match(migration, /create table if not exists public\.workflow_steps/);
   assert.match(migration, /foreign key \(workflow_id, user_id\) references public\.workflows\(id, user_id\)/i);
   assert.match(migration, /unique \(user_id, idempotency_key\)/);
+  assert.match(migration, /idempotency_key text not null check \(char_length\(idempotency_key\) between 8 and 280\)/);
   assert.match(migration, /alter table public\.workflows enable row level security/i);
   assert.match(migration, /alter table public\.workflow_steps enable row level security/i);
   assert.match(migration, /using \(user_id = \(select auth\.uid\(\)\)\)/i);
