@@ -40,9 +40,9 @@ begin
   if p_idempotency_key is null or char_length(p_idempotency_key) not between 8 and 160 then
     raise exception 'workflow idempotency key must contain 8 to 160 characters' using errcode = '22023';
   end if;
-  if jsonb_typeof(p_plan) <> 'object'
-    or p_plan->>'version' <> '1'
-    or jsonb_typeof(p_plan->'steps') <> 'array' then
+  if jsonb_typeof(p_plan) is distinct from 'object'
+    or p_plan->>'version' is distinct from '1'
+    or jsonb_typeof(p_plan->'steps') is distinct from 'array' then
     raise exception 'workflow plan must be version 1 with a steps array' using errcode = '22023';
   end if;
   if exists (
@@ -77,19 +77,19 @@ begin
     if step_id is null or step_id !~ '^[a-z][a-z0-9_-]{0,63}$' then
       raise exception 'invalid workflow step ID' using errcode = '22023';
     end if;
-    if step_action not in (
+    if step_action is null or step_action not in (
       'projects_list','tasks_list','research_list','products_list',
       'partners_list','leads_list','offers_list','workspace_snapshot'
     ) then
       raise exception 'workflow action is not in the supported internal read-only allowlist' using errcode = '42501';
     end if;
-    if jsonb_typeof(step_input) <> 'object' then
+    if jsonb_typeof(step_input) is distinct from 'object' then
       raise exception 'workflow step input must be an object' using errcode = '22023';
     end if;
     if step_key is null or char_length(step_key) not between 8 and 160 then
       raise exception 'workflow step idempotency key must contain 8 to 160 characters' using errcode = '22023';
     end if;
-    if jsonb_typeof(dependencies) <> 'array' then
+    if jsonb_typeof(dependencies) is distinct from 'array' then
       raise exception 'workflow dependencies must be an array' using errcode = '22023';
     end if;
     for dependency_value in select value from jsonb_array_elements(dependencies) as dep(value)
@@ -190,7 +190,7 @@ begin
       'observe',
       coalesce(step_value->'input','{}'::jsonb),
       array(select jsonb_array_elements_text(coalesce(step_value->'depends_on','[]'::jsonb))),
-      'workflow:' || workflow_id::text || ':' || step_value->>'id' || ':' || step_value->>'idempotency_key'
+      'workflow:' || workflow_id::text || ':' || (step_value->>'id') || ':' || (step_value->>'idempotency_key')
     );
   end loop;
 
