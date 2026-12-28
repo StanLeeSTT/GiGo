@@ -20,6 +20,7 @@ import { dispatchCollectionBatch } from "./collection/dispatch";
 import { configureTelegramCommands, configureTelegramWebhook, createTelegramPairingCode, getTelegramBotUsername, getTelegramWebhookInfo, parseTelegramPrivateMessage, sendTelegramMessage, sha256Hex, verifyTelegramWebhookSecret } from "./integrations/telegram";
 import { runTelegramAssistantTurn } from "./integrations/telegram-assistant";
 import { handleGmailIntegrationRequest } from "./integrations/gmail";
+import { runOneReadOnlyWorkflowStep } from "./operations/workflow-worker";
 export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -53,6 +54,7 @@ export interface Env {
   GMAIL_REDIRECT_URI?: string;
   GMAIL_TOKEN_ENCRYPTION_KEY?: string;
   GMAIL_APP_ORIGIN?: string;
+  WORKFLOW_EXECUTOR_ENABLED?: string;
   AI?: { run(model: string, input: Record<string, unknown>): Promise<{ image?: string }> };
   ASSETS?: Fetcher;
 }
@@ -1631,6 +1633,29 @@ async function persistSchedulerHeartbeat(env: Env, values: JsonRecord): Promise<
   }, "return=minimal");
 }
 
+async function runReadOnlyWorkflowTick(env: Env): Promise<void> {
+  // Fail closed: migration 0063/0064 and an explicit owner-controlled
+  // deployment flag are prerequisites. No workflow is run by default.
+  if (env.WORKFLOW_EXECUTOR_ENABLED !== "true") return;
+  if (!env.SUPABASE_URL || !(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) {
+    console.warn("GiGo workflow executor is enabled but database service credentials are unavailable.");
+    return;
+  }
+  try {
+    const outcome = await runOneReadOnlyWorkflowStep({
+      serviceRest: (path, method, body, prefer) => serviceRest(env, path, method, body, prefer),
+      sha256Hex
+    });
+    if (outcome.claimed) {
+      console.log("GiGo workflow step tick:", JSON.stringify(outcome));
+    }
+  } catch (error) {
+    // Missing workflow migrations or an unavailable database must not stop
+    // the existing scheduler or other notification delivery.
+    console.warn("GiGo workflow executor tick did not run:", error instanceof Error ? error.message : "unknown error");
+  }
+}
+
 async function runDueOperations(env: Env): Promise<void> {
   if (!env.SUPABASE_URL || !(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) {
     console.warn("GiGo scheduler is dormant: SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY) is not configured.");
@@ -1671,6 +1696,7 @@ async function runDueOperations(env: Env): Promise<void> {
         if(exhausted) await serviceRest(env,"/rest/v1/notification_events","POST",{user_id:job.user_id,job_id:job.id,channel:"in_app",event_type:"job.failed",title:"GiGo could not complete a task",body:message,status:"queued",metadata:{job_id:job.id}});
       }
     }
+    await runReadOnlyWorkflowTick(env);
     await deliverDueTelegramNotifications(env);
   } catch (error) {
     outcome = "failure";

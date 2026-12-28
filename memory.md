@@ -3666,3 +3666,23 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Adds assistant tools `workflows_create`, `workflows_list`, `workflows_get`; current durable autonomy gate applies. Creation supports only read-only workspace actions and saves a plan only. Response explicitly says `plan_saved_not_executing`; there is still no worker execution.
 - Added migration tests and registry/runtime parity coverage. No migration applied, no production DB changed, no workflow created/enqueued, no external communication or financial action.
 - Next: verify exact-head CI, merge only if clean. Then implement the dedicated worker for read-only workspace steps and analysis, with current policy reauthorization, audit-before-execution, lease fencing, result/evidence persistence and verification. Do not enable draft/internal_execute actions until idempotent write adapters exist.
+
+
+## PR #97 merged — owner workflow plan creation/read tools — 2026-12-28
+
+- PR #97 merged as `99b3168c4936170cbf40c5950532e443cb6a3095`. Exact-head `GiGo checks` run `52247997268` and `TypeScript typecheck` run `52247997222` passed.
+- Migration `0064_owner_workflow_creation.sql` adds `gigo_create_workflow`: owner-bound via auth.uid(), SECURITY DEFINER with empty search_path, revoked from PUBLIC/anon/service_role and executable only by authenticated; validates 1–20 step version-1 plans, strict fields, read-only action allowlist, unique IDs/idempotency, dependency references and cycles; atomic parent+step insert and idempotency replay matching.
+- Assistant tools `workflows_create/list/get` are available in registry and runtime, with durable autonomy gate. Creation only supports read-only workspace actions and returns `plan_saved_not_executing`; no executor is connected yet. Migration 0064 is NOT applied.
+- New branch `feat/workflow-readonly-executor` begins the next slice: a bounded cron-driven read-only step runner using migration 0063 claim/finish RPCs. It must re-read pause state and policy per step, audit before execution, support only explicit read-only actions, persist result/evidence with current lease token, and never replay writes or perform external/financial actions.
+- No production schema changes, no workflow created/enqueued, no external communication, no financial execution.
+
+
+## PR #98 in progress — gated read-only workflow executor — 2026-12-28
+
+- Branch `feat/workflow-readonly-executor`; PR #98 will be opened after exact-head CI.
+- Adds `src/operations/workflow-worker.ts`: one step per scheduled tick, atomic claim via migration 0063 RPC, live owner pause + observe policy recheck, required audit event before any data read, explicit action and action-class allowlists, empty-input-only enforcement, owner-scoped read queries, bounded workspace snapshot, SHA-256 result evidence, and lease-token-fenced completion. Stale lease is never reported as complete. No AI provider calls or writes to business modules.
+- Supported actions are read-only `projects_list`, `tasks_list`, `research_list`, `products_list`, `partners_list`, `leads_list`, `offers_list`, and `workspace_snapshot`. Snapshot includes Projects, Tasks, Jobs, Research, Products, Partners, Leads, Offers, Outreach campaigns (status only), Marketing assets, Creative briefs, customer support cases, and Learning-derived-from-Projects; it flags unavailable and truncated modules and does not infer test/demo classification from titles.
+- Adds migration `0065_pause_aware_workflow_claims.sql`: claim RPC now skips paused owners and missing/disabled/approval-required observe policies, preventing attempts from being consumed while paused. Worker rechecks after claim for races. Apply sequence is 0063, 0064, 0065.
+- Scheduler integration is behind `WORKFLOW_EXECUTOR_ENABLED`; `wrangler.toml` explicitly sets it to `false`. No production enablement. Migrations 0063–0065 are committed but not applied; no workflow created/executed; no external messaging or financial action.
+- Tests added for policy denial, audit-before-read, owner filter, unsupported action, non-observe class, non-empty input, stale lease, default-off flag, and pause-aware claim SQL. Exact-head CI for final branch SHA is pending.
+- Do not merge/deploy until CI passes and owner explicitly approves production activation. Before activation, review and apply migrations 0063, 0064, 0065 in order; separately change the flag to true only after owner approval. Then verify one controlled read-only workflow end-to-end.
