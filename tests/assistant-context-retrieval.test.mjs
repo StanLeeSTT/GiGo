@@ -45,5 +45,8 @@ test("conversation retrieval bounds excerpts and result count", () => {
 test("workspace snapshot is loaded for resume and planning requests, not ordinary chat", () => {
   assert.equal(shouldLoadWorkspaceContext("Please continue the GiGo project"), true);
   assert.equal(shouldLoadWorkspaceContext("What are my next steps?"), true);
+  assert.equal(shouldLoadWorkspaceContext("What is today’s briefing?"), true);
+  assert.equal(shouldLoadWorkspaceContext("Brief me on what we haven’t done yet"), true);
+  assert.equal(shouldLoadWorkspaceContext("What work remains unfinished?"), true);
   assert.equal(shouldLoadWorkspaceContext("Tell me a joke"), false);
 });
