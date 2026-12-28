@@ -34,6 +34,8 @@ test("finish RPC requires the current unexpired lease and constrains retry delay
   assert.match(migration, /step_row\.lease_expires_at <= now\(\)/i);
   assert.match(migration, /greatest\(5, least\(coalesce\(p_retry_delay_seconds, 300\), 3600\)\)/);
   assert.match(migration, /final_outcome = 'retry' and step_row\.attempt_count >= step_row\.max_attempts/);
+  assert.match(migration, /status in \('completed','failed','blocked','cancelled'\) and finished_at is not null/);
+  assert.match(migration, /set status = case[\s\S]*?else 'blocked'[\s\S]*?finished_at = now\(\)/);
 });
 
 test("workflow RPCs are service-role only and tables are not directly writable by clients", () => {
