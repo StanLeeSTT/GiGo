@@ -3104,15 +3104,17 @@ export default {
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
           const encoder = new TextEncoder();
-          const sendEvent = (event: Row) => controller.enqueue(encoder.encode("data: " + JSON.stringify(event) + "\n\n"));
+          const sendEvent = (event: Record<string, unknown>) => controller.enqueue(encoder.encode("data: " + JSON.stringify(event) + "\n\n"));
           void (async () => {
             try {
               const userId = await verifiedUserId(token, env);
               if (!userId) { sendEvent({ type: "error", code: "INVALID_SESSION", message: "Your session has expired. Sign in again." }); return; }
               const result = await handleAssistantChat(request, env, token, sendEvent);
-              const payload = await result.json() as Row;
-              if (!result.ok) sendEvent({ type: "error", ...(isObject(payload.error) ? payload.error : { code: "ASSISTANT_RUNTIME_ERROR", message: "GiGo could not complete this request." }) });
-              else sendEvent({ type: "final", ...(isObject(payload.data) ? payload.data : {}) });
+              const payload = await result.json() as { error?: unknown; data?: unknown };
+              const error = payload.error && typeof payload.error === "object" ? payload.error as Record<string, unknown> : { code: "ASSISTANT_RUNTIME_ERROR", message: "GiGo could not complete this request." };
+              const data = payload.data && typeof payload.data === "object" ? payload.data as Record<string, unknown> : {};
+              if (!result.ok) sendEvent({ type: "error", ...error });
+              else sendEvent({ type: "final", ...data });
             } catch {
               sendEvent({ type: "error", code: "ASSISTANT_STREAM_ERROR", message: "GiGo's live execution stream was interrupted. Check the saved conversation before retrying." });
             } finally { controller.close(); }
