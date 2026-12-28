@@ -1,3 +1,11 @@
+## Latest progress — 2026-12-28
+
+- PR #86 merged to `main` as `23decd3c89813406f5fc4618c7be6a8f3cee6241`. It aligns the personal autonomy and operating manual with the intended partnership outreach model: GiGo may eventually send gentle, relevant, in-scope messages without per-recipient approval once an exact campaign/provider/recipient/sending/quota policy is owner-authorised and the sender is implemented. It must stop on reply, decline, opt-out, complaint, identity uncertainty or provider warning. Binding negotiation and financial execution remain prohibited.
+- PR #86 exact-head TypeScript typecheck and GiGo checks passed before merge.
+- Began the next engineering foundation: `feat/assistant-tool-registry-parity`. Added tests to ensure each registry entry marked available has a matching model tool definition and executable runtime handler; planned tools must not be advertised or have accidental handlers; model tool names must map to registry entries and have permission classifications.
+- These tests are not yet CI-verified and the branch is not merged. No production code has been deployed and no database migration has been applied.
+- Continue next by running exact-head CI, fixing any parity failures, and then implement the smallest safe durable internal agent workflow executor. Keep `memory.md` and this handoff updated in every meaningful GiGo development change.
+
 ## Source-level agentic readiness audit — 2026-12-27
 
 - Added `docs/GIGO_AGENTIC_READINESS_AUDIT_2026-12-27.md`, based on source inspection at main head `535bd0f836b2958dbacb26e69c7e13d5639ae4c7`. It distinguishes existing foundations from the missing durable multi-stage agent runner.
