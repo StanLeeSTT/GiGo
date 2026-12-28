@@ -45,3 +45,14 @@ Standalone migration `0064_owner_workflow_creation.sql` adds `gigo_create_workfl
 GiGo now exposes `workflows_create`, `workflows_list` and `workflows_get` assistant tools. Creation is restricted to `projects_list`, `tasks_list`, `research_list`, `products_list`, `partners_list`, `leads_list` and `offers_list` (plus `workspace_snapshot`) with empty input objects. The tool uses the current durable autonomy gate and a message-scoped idempotency key when the model does not supply one.
 
 **Important:** these tools save and inspect workflow plans only. The worker executor has not yet been connected, so newly created workflows remain queued and no step has run. The next slice must implement a bounded worker that re-authorizes each step against current owner policy, writes an audit decision before execution, uses the lease-token RPCs, stores results/evidence and verifies completion. Until then, the assistant must not say a workflow is running or completed.
+
+
+## Fourth implementation slice: scheduled read-only worker
+
+`src/operations/workflow-worker.ts` now implements one bounded step per scheduler tick. It uses the atomic claim RPC and then re-reads the owning user's global pause state and `observe` policy for every step. Missing pause state, a paused owner, missing/disabled policy, approval-required policy, or an action outside the explicit read-only allowlist blocks the step. The worker writes an idempotent autonomy audit decision before reading owner data, scopes every data query by the claimed `user_id`, stores a bounded result plus SHA-256 evidence, and finalizes only through the lease-token RPC. A stale lease is never reported as successful.
+
+Supported worker actions: `projects_list`, `tasks_list`, `research_list`, `products_list`, `partners_list`, `leads_list`, `offers_list`, and `workspace_snapshot`. The workspace snapshot records per-module availability and truncation and derives Learning-prefixed projects rather than duplicating the whole Projects module. No AI tool calls, draft writes, internal mutations, external messages, publishing, account changes, or financial operations are executed by this worker.
+
+The scheduled integration is fail-closed behind `WORKFLOW_EXECUTOR_ENABLED=true`. The default is disabled; `wrangler.toml` does not enable it. This is deliberate because migrations 0063 and 0064 are committed but have not been applied. The owner must separately review/apply both migrations and explicitly enable the Worker flag before any queued workflow can execute. If the flag is off, plans remain queued. If the schema is missing after the flag is enabled, the scheduler logs the failure and continues its existing work.
+
+Tests cover paused-owner denial, audit-before-read ordering, owner filtering, unsupported-action denial, result evidence, and stale lease rejection. This worker is read-only and bounded to one step per cron tick.
