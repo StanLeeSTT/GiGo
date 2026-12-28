@@ -19,7 +19,7 @@ create table if not exists public.workflows (
   unique (user_id, idempotency_key),
   unique (id, user_id),
   constraint workflow_finish_state check (
-    (status in ('completed','failed','cancelled') and finished_at is not null)
+    (status in ('completed','failed','blocked','cancelled') and finished_at is not null)
     or (status not in ('completed','failed','cancelled') and finished_at is null)
   )
 );
@@ -130,6 +130,15 @@ begin
         where parent_step.status in ('failed','blocked','cancelled')
       );
 
+  update public.workflows as workflow
+    set status = case
+          when exists (select 1 from public.workflow_steps s where s.workflow_id = workflow.id and s.status = 'failed') then 'failed'
+          else 'blocked'
+        end,
+        finished_at = now()
+    where workflow.status in ('queued','running')
+      and exists (select 1 from public.workflow_steps s where s.workflow_id = workflow.id and s.status in ('failed','blocked'));
+
   return query
     with candidate as (
       select step.id
@@ -205,7 +214,7 @@ declare
   step_row public.workflow_steps%rowtype;
   final_outcome text := p_outcome;
 begin
-  if final_outcome not in ('completed','retry','failed','blocked') then
+  if final_outcome is null or final_outcome not in ('completed','retry','failed','blocked') then
     raise exception 'unsupported workflow step outcome' using errcode = '22023';
   end if;
   if p_result is not null and jsonb_typeof(p_result) <> 'object' then
