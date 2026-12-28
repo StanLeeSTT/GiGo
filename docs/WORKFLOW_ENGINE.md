@@ -28,7 +28,7 @@ No database migration is applied by this implementation slice. No workflow is en
 
 ## Second implementation slice: durable storage and lease RPCs
 
-Standalone migration `0063_durable_workflows.sql` adds owner-scoped `workflows` and `workflow_steps` tables. Steps store their registered action name/class, validated input, dependencies, unique idempotency key, attempt bounds, lease token/expiry, result, evidence and error state. A composite foreign key ties every step's `workflow_id` and `user_id` to the same parent workflow.
+Standalone migration `0063_durable_workflows.sql` adds owner-scoped `workflows` and `workflow_steps` tables. Steps store their registered action name/class, validated input, dependencies, workflow-scoped idempotency key (up to 280 characters to accommodate the workflow UUID and step identifier), attempt bounds, lease token/expiry, result, evidence and error state. A composite foreign key ties every step's `workflow_id` and `user_id` to the same parent workflow.
 
 - Authenticated owners receive read-only RLS access; direct client writes are revoked. The trusted service role receives table CRUD and is the only role allowed to execute the workflow claim/finish RPCs.
 - `gigo_claim_workflow_step` atomically claims one dependency-ready step with `FOR UPDATE SKIP LOCKED`, a new random lease token and a bounded lease duration. Expired leases can be reclaimed with a new token; exhausted attempts become failed; dependants of failed steps become blocked.
