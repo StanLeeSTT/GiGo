@@ -1,3 +1,13 @@
+## GiGo assistant reliability follow-up — 2026-12-28
+
+- Reviewed the owner-provided GiGo conversation transcript. “What is today's briefing?” returned a generic greeting; a later unfinished-work request failed once; the eventual snapshot mixed test/demo records into real priorities and predicted that a processing job would finish shortly without evidence shown in the transcript.
+- Source inspection found that the workspace-context trigger missed “briefing”, “brief me” and “work remains” phrasing. The START / RESUME playbook also matched “daily briefing” but missed common variants and did not require current-turn evidence for every module it reported.
+- PR #87 assistant tool registry parity tests passed exact-head TypeScript typecheck and GiGo checks after PR #88 corrected both source-parsing assertions. PR #88 was squash-merged into PR #87's branch; PR #87 then passed both required workflows on updated head and was squash-merged to `main` as `6d6158f180e4ad351e9087ce1a684bcf0c23ef3c`.
+- PR #90's briefing-intent/context/playbook source fix and regression tests passed both exact-head workflows on `dd0d84c13ad7ce148b3fa4699c18375b949fd3d7` (TypeScript typecheck and full GiGo checks, including build, DB bundle check, all tests and dependency gate) and was squash-merged to `main` as `93d39231f0b9b25a9aea35341c29aa90c5fd7230`. The change recognizes “today's briefing”, “brief me” and “work remains”; it requires current-turn list-tool evidence for each module reported, separates test/demo records, and prohibits unsupported job-completion predictions.
+- The transcript is user-supplied evidence, not a live production trace. We have not independently retrieved the corresponding live GiGo conversation/job records or confirmed production behavior.
+- No production deployment, database migration, live workspace mutation, provider activation, secret change or external email action was performed. The briefing correction is merged to `main` but awaits a separately approved deployment and live verification.
+- Keep `memory.md` and `docs/NEXT_SESSION_HANDOFF.md` current for every meaningful GiGo change.
+
 ## Latest progress — 2026-12-28
 
 - PR #86 merged to `main` as `23decd3c89813406f5fc4618c7be6a8f3cee6241`. It aligns the personal autonomy and operating manual with the intended partnership outreach model: GiGo may eventually send gentle, relevant, in-scope messages without per-recipient approval once an exact campaign/provider/recipient/sending/quota policy is owner-authorised and the sender is implemented. It must stop on reply, decline, opt-out, complaint, identity uncertainty or provider warning. Binding negotiation and financial execution remain prohibited.
