@@ -3,12 +3,13 @@ const $=s=>document.querySelector(s);
 const fmt=v=>v?new Date(v).toLocaleString(): "Not scheduled";
 const card=(title,sub,badge="")=>'<article class="data-card"><div><h3>'+api.esc(title)+'</h3><p>'+api.esc(sub||"")+'</p></div>'+(badge?'<span class="status-pill">'+api.esc(badge)+'</span>':"")+'</article>';
 async function load(){
- const [approvals,schedules,notices,events,jobs]=await Promise.all([
+ const [approvals,schedules,notices,events,jobs,workflows]=await Promise.all([
   api.request("/api/v1/operations/approvals?status=pending"),
   api.request("/api/v1/operations/schedules"),
   api.request("/api/v1/operations/notifications"),
   api.request("/api/v1/operations/events"),
-  api.request("/api/v1/operations/jobs")
+  api.request("/api/v1/operations/jobs"),
+  api.request("/api/v1/operations/workflows")
  ]);
  $("#count-approvals").textContent=approvals.length;
  $("#count-schedules").textContent=schedules.filter(x=>x.is_enabled).length;
@@ -18,6 +19,22 @@ async function load(){
  $("#job-count").textContent=jobs.length+" saved job(s) · see scheduler health above";
  $("#job-list").innerHTML=jobs.length?jobs.map(j=>'<article class="data-card"><div><h3>'+api.esc(j.input?.task_prompt||j.job_type)+'</h3><p>'+api.esc(j.job_type)+' · Added: '+fmt(j.created_at)+' · Run after: '+fmt(j.run_after)+(j.last_error?' · '+api.esc(j.last_error):"")+'</p>'+(j.progress?.result?'<details class="job-result"><summary>View completed report</summary><pre>'+api.esc(j.progress.result)+'</pre></details>':"")+'</div><div class="operation-actions"><span class="status-pill">'+api.esc(j.status)+'</span>'+(["pending","paused","waiting_for_worker","waiting_for_quota","awaiting_approval"].includes(j.status)?'<button class="secondary-button" data-cancel-job="'+api.esc(j.id)+'">Cancel</button>':"")+'</div></article>').join(""):'<div class="empty-card">No jobs in the queue yet.</div>';
  $("#job-list").querySelectorAll("[data-cancel-job]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await api.request("/api/v1/operations/jobs?id="+encodeURIComponent(b.dataset.cancelJob),{method:"PATCH",body:JSON.stringify({status:"cancelled"})});await load();}catch(e){alert(e.message);b.disabled=false;}}));
+ $("#workflow-count").textContent=workflows.length+" workflow(s) · owner-only controls";
+ $("#workflow-list").innerHTML=workflows.length?workflows.map(w=>{
+  const steps=Array.isArray(w.steps)?w.steps:[];
+  const completed=steps.filter(s=>s.status==="completed").length;
+  const active=steps.filter(s=>s.status==="processing").length;
+  const detail=steps.map(s=>'<li><strong>'+api.esc(s.step_key)+'</strong> · '+api.esc(s.action_name)+' · '+api.esc(s.status)+(s.last_error?' · '+api.esc(s.last_error):'')+'</li>').join("");
+  const actions=(["queued","running"].includes(w.status)?'<button class="secondary-button" data-workflow-action="pause" data-workflow-id="'+api.esc(w.id)+'">Pause</button>':'')+(w.status==="paused"?'<button class="secondary-button" data-workflow-action="resume" data-workflow-id="'+api.esc(w.id)+'">Resume</button>':'')+(["queued","running","paused"].includes(w.status)?'<button class="secondary-button" data-workflow-action="cancel" data-workflow-id="'+api.esc(w.id)+'">Cancel</button>':'');
+  return '<article class="data-card"><div><h3>'+api.esc(w.name)+'</h3><p>'+api.esc(w.description||"Internal read-only workflow")+'<br>'+completed+'/'+steps.length+' steps completed · '+active+' currently in progress · Updated: '+fmt(w.updated_at)+'</p><details class="job-result"><summary>View workflow steps</summary><ul>'+detail+'</ul></details></div><div class="operation-actions"><span class="status-pill">'+api.esc(w.status)+'</span>'+actions+'</div></article>';
+ }).join(""):'<div class="empty-card">No durable workflows saved yet. Ask GiGo to plan an internal read-only workflow first.</div>';
+ $("#workflow-list").querySelectorAll("[data-workflow-action]").forEach(b=>b.addEventListener("click",async()=>{
+  const action=b.dataset.workflowAction;
+  if(action==="cancel"&&!window.confirm("Cancel this workflow? Any read-only step already in progress may finish, but no further step will be claimed."))return;
+  b.disabled=true;
+  try{await api.request("/api/v1/operations/workflows?id="+encodeURIComponent(b.dataset.workflowId),{method:"PATCH",body:JSON.stringify({action})});await load();}
+  catch(e){alert(e.message);b.disabled=false;}
+ }));
  $("#schedule-list").innerHTML=schedules.length?schedules.map(s=>'<article class="data-card"><div><h3>'+api.esc(s.name)+'</h3><p>'+api.esc(s.schedule_type)+' · '+api.esc(s.job_type)+' · Next: '+fmt(s.next_run_at)+' · Last run: '+fmt(s.last_run_at)+'</p></div><div class="operation-actions"><span class="status-pill">'+(s.is_enabled?"Enabled":"Paused")+'</span><button class="secondary-button" data-toggle-schedule="'+api.esc(s.id)+'" data-enabled="'+String(!!s.is_enabled)+'">'+(s.is_enabled?"Pause":"Enable")+'</button></div></article>').join(""):'<div class="empty-card">No routines saved yet.</div>';
  $("#schedule-list").querySelectorAll("[data-toggle-schedule]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await api.request("/api/v1/operations/schedules?id="+encodeURIComponent(b.dataset.toggleSchedule),{method:"PATCH",body:JSON.stringify({is_enabled:b.dataset.enabled!=="true"})});await load();}catch(e){alert(e.message);b.disabled=false;}}));
  try{

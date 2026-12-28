@@ -73,3 +73,11 @@ The production Wrangler config explicitly sets `WORKFLOW_EXECUTOR_ENABLED = "fal
 - Supabase production project `evluebrvgleewebddhjl`: applied migrations 0063, 0064 and 0065 in order. The migration history records `20261228094702`, `20261228094705`, and `20261228094706`. Verified workflow tables, three RPCs, and RLS on both workflow tables.
 - Production `WORKFLOW_EXECUTOR_ENABLED=false` remains unchanged. No workflow execution, email, external message or financial action was performed.
 - PR #99 (`feat/workflow-lifecycle-controls`) adds owner-only workflow pause/resume/cancel API and Operations Centre progress UI plus migration 0066. It is open; migration 0066 is not applied. The PR must remain unmerged until the owner separately authorizes migration 0066 and the RPC is verified.
+
+## Sixth implementation slice: owner workflow lifecycle controls
+
+PR #99 (`feat/workflow-lifecycle-controls`) adds an owner-authenticated `GET/PATCH /api/v1/operations/workflows` API and Operations Centre progress UI. The page shows workflow status, step progress, errors and owner-only Pause, Resume and Cancel actions.
+
+Migration `0066_workflow_owner_controls.sql` adds the authenticated, owner-bound `gigo_control_workflow` RPC. It locks the owner-owned workflow row, validates state transitions and writes an autonomy audit event. Resume is rejected if a step has failed, blocked or been cancelled; those plans need explicit repair/replanning. Cancel marks pending steps cancelled and leaves any already-processing read-only step visible because it cannot be safely interrupted mid-query. Pause prevents future claims while an already-processing step may finish. Migration 0066 is not applied and needs separate owner approval before merge/application.
+
+The migration also adds `workflow_steps_parent_owner_idx(workflow_id,user_id)` to cover the composite parent/owner FK flagged by the Supabase performance advisor. Production `WORKFLOW_EXECUTOR_ENABLED=false` remains unchanged.
