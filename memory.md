@@ -3686,3 +3686,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Scheduler integration is behind `WORKFLOW_EXECUTOR_ENABLED`; `wrangler.toml` explicitly sets it to `false`. No production enablement. Migrations 0063–0065 are committed but not applied; no workflow created/executed; no external messaging or financial action.
 - Tests added for policy denial, audit-before-read, owner filter, unsupported action, non-observe class, non-empty input, stale lease, default-off flag, and pause-aware claim SQL. Exact-head CI for final branch SHA is pending.
 - Do not merge/deploy until CI passes and owner explicitly approves production activation. Before activation, review and apply migrations 0063, 0064, 0065 in order; separately change the flag to true only after owner approval. Then verify one controlled read-only workflow end-to-end.
+
+
+## 2026-12-28 — workflow executor merged and production schema applied
+
+- Owner explicitly authorized merge of PR #98 and application of migrations 0063, 0064 and 0065.
+- PR #98 merged to main as `c7945bdea84f1d5e726d836a820e2c2b52f91a18`. Exact-head `GiGo checks` run `52250524743` and `TypeScript typecheck` run `52250524705` passed. Cloudflare preview check passed for PR head; production rollout must be verified separately.
+- Supabase project `evluebrvgleewebddhjl`: migrations applied in order through Supabase migration tool: `0063_durable_workflows`, `0064_owner_workflow_creation`, `0065_pause_aware_workflow_claims`. Production migration history records versions `20261228094702`, `20261228094705`, `20261228094706`. Read-only verification confirmed `workflows` and `workflow_steps` exist, all three workflow RPCs exist, and RLS is enabled on both tables.
+- Production `WORKFLOW_EXECUTOR_ENABLED` remains explicitly `false`; no workflow has been run by this executor. No emails, external messages or financial actions were executed.
+- New branch `feat/workflow-lifecycle-controls` adds owner-authenticated pause/resume/cancel API and Operations Centre progress display, plus migration `0066_workflow_owner_controls.sql` and tests. Migration 0066 is not applied; its PR must remain unmerged until the owner separately authorizes this additional database migration. Cancellation preserves an already-processing read-only step as visible/in-flight; resume rejects failed/blocked/cancelled plans; every transition writes an autonomy audit event.
