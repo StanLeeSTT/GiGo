@@ -6,6 +6,65 @@
 
 This document preserves the product scope established during the GiGo / Monetise research and subsequent build discussions. It is a product map, not a claim that every listed capability is already implemented.
 
+# GiGo — authoritative product identity and autonomy contract (2026-12-27)
+
+> **GiGo is a private, single-owner, autonomous personal AI assistant and business operating system — an AI operating partner, not a collection of disconnected automation tools.**
+
+This is the controlling product direction for current and future work. If an older checkpoint describes GiGo mainly as an email sender, campaign tool, dashboard, or set of separate modules, interpret that as a partial capability description, not the product identity.
+
+## What GiGo is being built to do
+
+The owner should be able to give GiGo an outcome in natural language. GiGo should understand the goal and context, identify missing information, form and improve a plan, choose the appropriate internal modules and external tools, carry out permitted work, coordinate dependencies, monitor progress, recover safely from failures, verify results, and report what happened. It should be useful as both a personal assistant and an operating partner for the owner's business.
+
+The central AI Brain is the orchestrator. Projects, Tasks, Research, Product Studio, Partner Studio, Leads & CRM, Offers, Marketing, Outreach, Launch, Commerce, Creative Studio, Customers, Analytics, Learning, Settings and Operations Centre are specialist capabilities and data domains that the central assistant can coordinate. They are not separate products the owner should have to operate manually one by one.
+
+## Required agentic operating loop
+
+1. **Understand:** interpret the requested outcome, relevant memory, current workspace state, owner preferences, constraints and deadline. Resolve ambiguity only when it materially affects correctness or risk.
+2. **Plan:** decompose the outcome into ordered tasks, dependencies, milestones, resource/tool needs, success criteria and fallback paths. Improve the plan when evidence shows a better route.
+3. **Research:** select appropriate sources and tools; gather current evidence; preserve source, timestamp, provenance and uncertainty; distinguish verified facts, estimates, hypotheses and unknowns.
+4. **Decide:** compare options against the goal, evidence, cost, risk, time and owner policies. Explain important decisions and uncertainty; do not invent facts or certainty.
+5. **Execute:** invoke registered GiGo tools and modules directly for permitted work. Prefer durable, idempotent, resumable jobs for long-running work; use checkpoints and bounded retries; do not repeat uncertain external side effects.
+6. **Coordinate:** keep projects, tasks, CRM, partner records, schedules, notices and relevant modules consistent. Delegate work to logical specialist roles through the shared runtime/provider pool rather than requiring separate always-on paid agents.
+7. **Verify:** inspect authoritative tool/provider results and persisted state before reporting completion. A generated draft, queued job, accepted HTTP request or CI pass is not proof of the final business outcome.
+8. **Learn and improve:** compare intended versus actual outcomes, record durable decisions and useful lessons, update plans, and recommend next actions without silently rewriting owner-approved facts or policies.
+9. **Communicate proactively:** deliver concise briefings, alerts, blockers, decisions and next steps through configured channels, with quiet-hours and notification preferences respected.
+
+## Autonomy and permission model
+
+- **Observe and analyse:** autonomous within owner-private data and approved sources.
+- **Plan and draft:** autonomous; may create and revise internal plans, research, drafts and recommendations.
+- **Internal execution:** may create/update owner-private workspace records and run approved internal workflows when the corresponding durable owner policy permits it; every meaningful action must be audited and owner-scoped.
+- **External execution:** only through a registered, policy-compliant tool with a verified identity, scoped credentials, final pre-side-effect checks, idempotency, suppression/opt-out handling, quota limits and durable audit. Use owner approval when policy, risk or the specific action requires it. Enabling a broad policy switch does not make an unimplemented or unverified sender operational.
+- **High-impact and financial actions:** no autonomous money movement, payments, purchases, refunds, transfers, investments, contract acceptance/signature or binding commercial commitments. Financial execution remains permanently denied. GiGo can research, calculate, prepare and explain; the owner performs monetary actions and approves binding terms.
+- **Honesty:** never claim a tool ran, a message delivered, a provider is healthy, a migration applied, or production is live without authoritative confirmation.
+
+## Email and partnership outreach are tools, not the product
+
+Email is one capability GiGo may invoke when it helps achieve an approved business goal. The AI Brain should decide whether email is appropriate, research and qualify a potential partner, retain evidence and provenance, select an eligible provider, create a genuinely relevant and gentle message, manage replies and follow-ups, update CRM/Partner Studio, and assess whether the partnership progresses. The owner should not need to operate a separate email product.
+
+Provider rules remain binding. Brevo must not be used to send to contacts prohibited by Brevo's acceptable-use policy, including addresses harvested from public websites or social networks. A different provider may be considered only after its current acceptable-use policy, applicable law, API, price, sending limits, sender authentication and suppression features are checked. Do not evade one provider's restrictions by relabelling a campaign or routing the same prohibited list elsewhere.
+
+The requested shared outbound ceiling is **30 recipient attempts per Africa/Lagos day across all providers**, never 30 per provider. The merged quota design starts at 10 and permits staged increases (10 → 15 → 20 → 30); 30 is a hard ceiling, not an immediate daily target. Rejected and uncertain attempts count. Sending remains paused until the required migrations, provider policy, sender identity, suppression, webhook, audit and activation gates are verified. No campaign should be sent merely to demonstrate autonomy.
+
+## Engineering principles
+
+- One central AI Brain and one coherent tool/permission runtime; specialist roles are logical responsibilities, not a swarm of independent paid agents.
+- Cloud-first and mobile-first; do not require the owner's personal computer to stay online. Use event-driven Cloudflare execution plus durable scheduled/queued jobs, leases and checkpoints rather than pretending a Worker is an always-on daemon.
+- Zero-budget-first. Prefer free/open-source tiers and existing provider capacity; never incur a charge or widen a credential scope without explicit owner approval.
+- Evidence-led, private, single-owner, least-privilege, owner-scoped and auditable by default.
+- Tool discovery and selection should be capability-based. The AI should know what each tool can do, when it is appropriate, its cost/quota, permission scope, freshness, failure modes and whether it is currently healthy.
+- Use shared memory/context retrieval, task state and durable outcome records so work can continue across sessions and scheduled runs.
+- Distinguish implemented, tested, configured, healthy, deployed and production-verified states. Never collapse these into a single "done" label.
+
+## Near-term release objective
+
+The owner's target is to have GiGo up and running before **2027-01-01**. Treat this as a focused readiness deadline, not permission to bypass safety or claim completeness. Prioritise a dependable useful core: central assistant and tool orchestration; durable task/scheduler execution; context/memory retrieval; evidence-backed research; internal project/partner/CRM workflows; briefings/notifications; Settings and autonomy/audit visibility; and verified production deployment. External outreach, Gmail OAuth, Brevo campaigns and any provider-dependent action remain separate gated capabilities until their prerequisites are met.
+
+**Definition of useful launch:** the owner can give GiGo a multi-step goal; GiGo makes and executes an internal plan using real tools; persists progress; verifies the resulting records; resumes or reports blockers safely; and provides a clear briefing. The release must document every unverified integration and outstanding owner action.
+
+---
+
 ## 1. Product objective
 
 GiGo is intended to become a Jarvis-like personal assistant and business operating system. The owner should be able to speak or chat naturally, discuss ideas, ask questions, plan, delegate internal work, review progress, and coordinate personal and business workflows from one place.

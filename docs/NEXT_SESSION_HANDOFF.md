@@ -1,3 +1,48 @@
+# Current authoritative handoff — GiGo agentic operating partner (2026-12-27)
+
+**Product identity:** GiGo is a private, single-owner autonomous personal AI assistant and business operating system. It is an AI operating partner. It is not an email-sending product. Email, partner outreach and every other module are tools the central AI Brain selects and coordinates to accomplish the owner's goals. The detailed controlling contract is in `memory.md` and the opening section of `docs/GIGO_MASTER_PRODUCT_BLUEPRINT.md`.
+
+## Owner's current outcome and deadline
+
+- The owner wants a useful GiGo operating before **2027-01-01**.
+- The desired behaviour is end-to-end agentic: understand a goal, use context, plan, research, decide, coordinate modules/tools, execute permitted internal work, persist progress, verify outcomes, recover safely, and proactively report results.
+- The owner explicitly clarified that outreach/email is a capability GiGo can use to contact a suitable/verified partner when appropriate, not the purpose of GiGo.
+- Partnership communications should be relevant, truthful, gentle and individually considered. GiGo should assess mutual benefit and partnership fit rather than send generic volume.
+- The shared outbound quota target is a hard maximum of 30 recipient attempts per Africa/Lagos day across all providers, with the current staged policy beginning at 10. Do not immediately send 30.
+
+## Current code checkpoint
+
+- Main head at the time of this handoff: `fb07c4c1fcc1ad702c0c2a1f6673e27d806aae75`.
+- PRs #80–#83 are merged. They provide the owner-only Gmail OAuth foundation, inactive transactional Brevo adapter, shared outbound quota and recipient-aware quota reservations. This is infrastructure only, not an active sender or autonomous partnership workflow.
+- Migrations `0060_shared_outbound_quota.sql`, `0061_gmail_owner_oauth.sql` and `0062_recipient_aware_outbound_quota.sql` are merged but **not applied**.
+- Brevo API key is configured as a Worker secret and scoped to Transactional email only. The adapter is inactive and transactional-only; do not use it for promotional partnership pitches. The proposed Reply-To `thegreatmind601@gmail.com` remains unconfigured pending review and explicit approval.
+- Gmail OAuth is not configured or authorised. `gigo.jo3.org` is a DNSExit subdomain under `jo3.org`; the owner cannot currently verify the top-private domain, so it is not an acceptable Google OAuth verification domain. Do not create credentials or configure Gmail OAuth against this host until an owner-controlled eligible domain and callback are selected and reviewed.
+- The owner wants a separate provider evaluated for lawful, relevant B2B partnership outreach. No alternative provider has been approved or activated. Verify current AUP, applicable recipient/sender laws, API, cost/free tier, rate limits, sender authentication, bounce/complaint handling, unsubscribe/suppression and webhook support before recommending or connecting one.
+- Brevo must not be used for contacts harvested from public websites/social networks where Brevo policy prohibits them. Do not bypass provider rules by renaming the outreach purpose or moving prohibited lists to another provider.
+- Shared quota: global pause by default, initial cap 10/day, staged 10 → 15 → 20 → 30, maximum 30 recipient attempts/day across providers. Failed/rejected/uncertain attempts count. No automatic retry of uncertain sends.
+
+## Work to prioritise before 2027-01-01
+
+1. **Audit actual main, not just docs.** Compare central assistant, tool registry, permissions, context/memory, scheduler, durable jobs, research, Operations Centre, modules and deployment against the product charter. Separate working code from UI-only or unverified claims.
+2. **Make the AI Brain the real orchestrator.** Ensure it can inspect tool capabilities/policies, choose tools, decompose tasks, invoke tools, maintain workflow state, verify persisted results and report blockers. Avoid hard-coded email-centric orchestration.
+3. **Close the dependable internal workflow loop.** Multi-step goal → plan/tasks → research/evidence → internal module actions → durable checkpoints → verification → briefing/notification. Add idempotency and safe recovery where missing.
+4. **Audit context and memory retrieval.** Confirm the assistant retrieves relevant owner decisions and current workspace state, preserves uncertainty and does not confuse old handoff checkpoints with live state.
+5. **Validate scheduler/Telegram and operations.** Confirm heartbeat, schedule execution, delivery receipts, retry behaviour, quiet-hours and owner-only access from current live evidence.
+6. **Reconcile database migrations carefully.** The repository history and live Supabase migration ledger have previously diverged. Inspect the live ledger/schema and reconcile; do not replay the setup bundle or blindly apply migrations 0060–0062. Confirm dependencies and backups first.
+7. **Run full source CI and targeted authenticated end-to-end tests.** Test safe read, draft, internal create/update, tool routing, context retrieval, audit, pause/fail-closed, scheduled continuation and recovery.
+8. **Prepare production release.** Confirm exact main commit, current Worker deployment, environment/secrets, health/auth, rollback and user-visible release notes. A merged commit or successful CI is not a deployment.
+9. **Keep external outreach gated.** Provider choice, compliance, domain, sender identity, inbound replies, suppression, per-recipient quota and audit must all be verified separately. Do not send live email as part of the core readiness audit.
+
+## Autonomy contract
+
+Observe/analyse/plan/draft and permitted internal workspace actions should be agentic. External actions require an implemented, registered, policy-compliant tool and final safeguards; approval is required where policy/risk demands it. Financial execution remains permanently denied. The AI may prepare financial or contractual analysis but may not move money, make purchases, accept binding counteroffers or sign agreements. Every result must be verified before being reported as complete.
+
+## Release honesty
+
+A passing CI run proves only the code covered by that run. A merged PR is not a deployed Worker. A migration file in GitHub is not an applied migration. A configured secret is not a healthy provider. A saved draft or queued message is not a delivered email. Report exact status and evidence for each layer.
+
+---
+
 # GiGo ephemeral SearXNG merge and migration checkpoint — 2026-12-16
 
 - PR #65 merged to `main` by squash: `4ee0c9bf0126909a368d922a196101515af483aa`.
