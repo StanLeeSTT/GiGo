@@ -2046,9 +2046,4 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Supabase advisor noted `workflow_steps(workflow_id,user_id)` composite FK index absence; PR #99 adds the index.
 - Unrelated PR #67 SearXNG YAML repair is still open but currently not mergeable against main; rebase/review before merging. PR #79 custom-domain Pages bridge is draft and remains blocked on verified owner-controlled domain/activation; do not merge or change DNS.
 
-## Next checkpoint — workflow lifecycle controls
-
-- PR #99 branch `feat/workflow-lifecycle-controls`, exact head `f4bc7a3569a49bed1441009890cfd2236372a668`; exact-head `GiGo checks` run `52269816331` and `TypeScript typecheck` run `52269816378` passed; Cloudflare preview build passed.
-- Adds Operations Centre workflow progress and Pause/Resume/Cancel actions through owner-authenticated API and an audited RPC.
-- Migration `0066_workflow_owner_controls.sql` is NOT applied and needs separate explicit owner approval before merge/application. It also adds `workflow_steps_parent_owner_idx(workflow_id,user_id)`.
-- Production `WORKFLOW_EXECUTOR_ENABLED=false`; keep it off pending separate approval and controlled read-only execution verification.
+- PR #99 latest head `7f553274166c5f108e6feb2080cf0267df5dc4e4` is clean/mergeable; exact-head `GiGo checks` run `52270241012` and `TypeScript typecheck` run `52270240982` passed. Hold merge pending separate approval for migration 0066; 0063–0065 are already applied.
