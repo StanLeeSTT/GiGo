@@ -2027,3 +2027,21 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Scheduler integration is fail-closed: `WORKFLOW_EXECUTOR_ENABLED` defaults to explicit `false` in production Wrangler config. No production enablement, no workflow run, no outbound emails, no financial execution.
 - Tests added for pause/observe policy, audit-before-read, owner isolation, unsupported action, altered action class/input, stale lease, bounded/default-off configuration and SQL claim guards. Exact-head CI for latest branch SHA pending.
 - Next after PR review: only after owner approval, apply migrations 0063–0065 in order; separately enable the flag; run a controlled read-only workflow and verify persisted status/result/evidence and audit trail. Then build pause/resume/cancel and Operations Centre workflow progress UI. Keep draft/internal_execute/external/financial actions excluded until idempotent write adapters and separate approvals exist.
+
+
+## Current checkpoint — 2026-12-28 workflow executor merged; lifecycle controls in progress
+
+### Production state
+- PR #98 merged to main: `c7945bdea84f1d5e726d836a820e2c2b52f91a18`.
+- Exact-head CI passed: `GiGo checks` run `52250524743`, `TypeScript typecheck` run `52250524705`.
+- Supabase production project `evluebrvgleewebddhjl`: applied `0063_durable_workflows`, `0064_owner_workflow_creation`, `0065_pause_aware_workflow_claims` in order. Recorded migration versions: `20261228094702`, `20261228094705`, `20261228094706`.
+- Verified workflow tables and three workflow RPCs exist; RLS enabled on both workflow tables.
+- `WORKFLOW_EXECUTOR_ENABLED=false` remains unchanged. Do not enable without explicit separate owner approval and a controlled read-only end-to-end test. No emails, external messages or financial actions were executed.
+
+### Current branch: `feat/workflow-lifecycle-controls`
+- Adds `GET/PATCH /api/v1/operations/workflows` using the signed-in owner's JWT and RLS.
+- Adds Operations Centre workflow progress with step states and owner Pause / Resume / Cancel controls.
+- Adds migration `0066_workflow_owner_controls.sql`: owner-bound SECURITY DEFINER RPC, legal state transitions, autonomy audit insert, pending-step cancellation; in-flight read-only steps remain visible. Resume rejects plans with failed/blocked/cancelled steps.
+- Adds `tests/workflow-lifecycle.test.mjs` and updates workflow engine docs.
+- Migration 0066 is not applied and must not be applied without separate owner approval. Do not merge lifecycle UI/API until the migration is approved and applied, or guard the controls behind a clear unavailable state.
+- Next: run exact-head CI/typecheck and inspect Cloudflare build. Verify production deployment of PR #98 while keeping executor flag false. Inspect unrelated open PRs (# domain setup and SearXNG workflow) separately; do not merge without reviewing their exact-head CI and scope. Once migration 0066 is approved, apply it, verify function grants/owner isolation/audit, then merge lifecycle controls and test pause/resume/cancel with a controlled internal read-only workflow only after separate executor activation approval.
