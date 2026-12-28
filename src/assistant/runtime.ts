@@ -93,6 +93,7 @@ const TOOL_DEFINITIONS = [
   { type: "function", function: { name: "jobs_get", description: "Read one of the owner durable GiGo jobs by ID, including its persisted report when available. This is read-only.", parameters: { type: "object", properties: { id: { type: "string", minLength: 36, maxLength: 36 } }, required: ["id"], additionalProperties: false } } },
   { type: "function", function: { name: "jobs_create", description: "Queue an internal GiGo task for background execution. Actual processing depends on the deployed scheduler, database setup and server-side credential; pending does not mean started. Never use it to send messages, publish, contact people, spend money or make commitments.", parameters: { type: "object", properties: { job_type: { type: "string", enum: ["research_scan","business_review","daily_briefing","lead_review","custom"] }, task_prompt: { type: "string", minLength: 1, maxLength: 5000 } }, required: ["job_type","task_prompt"], additionalProperties: false } } },
   { type: "function", function: { name: "jobs_cancel", description: "Cancel one pending or paused GiGo job owned by the user. This cannot stop a task that is already executing.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false } } },
+  { type: "function", function: { name: "workspace_snapshot", description: "Read a bounded, consolidated owner-scoped snapshot across all core GiGo business modules in one tool call. Use for comprehensive unfinished-work briefings; each module reports its own read error and truncation state. Read-only.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "integrations_readiness", description: "Read safe integration configuration and capability readiness flags. Reports configuration presence only, never secret values; configured does not mean verified or live.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "projects_list", description: "List the owner's projects.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "projects_create", description: "Create a project in the owner's GiGo workspace.", parameters: { type: "object", properties: { name: { type: "string", minLength: 1, maxLength: 160 }, description: { type: ["string", "null"], maxLength: 5000 } }, required: ["name"], additionalProperties: false } } },
@@ -467,6 +468,43 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
     if (!validUuid(taskId) || !["todo","in_progress","blocked","done","cancelled"].includes(nextStatus)) return { error: "A valid milestone ID and supported status are required." };
     const rows = await db(env, token, "/rest/v1/tasks?select=id,title,status,project_id&id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(ownerId), "PATCH", { status: nextStatus }) as Row[];
     return { milestone: rows?.[0] ?? null };
+  }
+  if (name === "workspace_snapshot") {
+    const sources = [
+      ["projects", "projects", "id,name,description,status,created_at,updated_at"],
+      ["tasks", "tasks", "id,project_id,title,description,status,priority,due_at,completed_at,created_at,updated_at"],
+      ["jobs", "jobs", "id,job_type,status,attempts,last_error,run_after,started_at,finished_at,created_at,updated_at"],
+      ["research", "research_runs", "id,title,research_question,market_scope,status,summary,created_at,updated_at"],
+      ["products", "products", "id,name,summary,target_customer,customer_problem,proposed_solution,product_type,price_amount,price_currency,status,validation_notes,created_at,updated_at"],
+      ["partners", "partner_candidates", "id,name,platform,profile_url,niche,follower_count,average_views,total_score,recommendation,evidence,due_diligence,status,created_at,updated_at"],
+      ["leads", "leads", "id,name,organisation,source,source_url,customer_problem,fit_score,stage,do_not_contact,last_contacted_at,created_at,updated_at"],
+      ["offers", "offers", "id,product_id,name,target_customer,promised_outcome,price_amount,price_currency,status,assumptions,created_at,updated_at"],
+      ["outreach", "outreach_campaigns", "id,name,objective,offer_summary,status,approval_status,created_at,updated_at"],
+      ["marketing", "marketing_assets", "id,title,asset_type,platform,campaign_name,objective,audience,status,created_at,updated_at"],
+      ["creative", "creative_briefs", "id,title,asset_type,brief,target_platform,aspect_ratio,status,output_url,notes,created_at,updated_at"],
+      ["customer_cases", "customer_support_cases", "id,customer_name,subject,priority,status,response_draft,source,created_at,updated_at"]
+    ] as const;
+    const results = await Promise.all(sources.map(async ([key, table, fields]) => {
+      try {
+        const rows = await db(env, token, "/rest/v1/" + table + "?select=" + fields + "&order=updated_at.desc&limit=40") as Row[];
+        const safeRows = Array.isArray(rows) ? rows : [];
+        return [key, { records: safeRows, returned: safeRows.length, limit: 40, possibly_truncated: safeRows.length === 40, status: "ok" }] as const;
+      } catch {
+        return [key, { records: [], returned: 0, limit: 40, possibly_truncated: false, status: "unavailable", error: "This module could not be read in this snapshot." }] as const;
+      }
+    }));
+    const modules = Object.fromEntries(results);
+    const projectRows = modules.projects.status === "ok" ? modules.projects.records : [];
+    modules.learning = { records: projectRows.filter((row: Row) => String(row.name ?? "").startsWith("Learning: ")), status: modules.projects.status, derived_from: "projects" };
+    return {
+      generated_at: new Date().toISOString(),
+      scope: "Authenticated owner-scoped records only; read-only.",
+      modules,
+      module_count: Object.keys(modules).length,
+      unavailable_modules: Object.entries(modules).filter(([, value]: [string, any]) => value.status === "unavailable").map(([key]) => key),
+      limits: "Up to 40 most recently updated records per module. A module with 40 returned records may have additional records; empty results mean no rows were returned, not proof that the module is unused.",
+      classification_note: "Records are not automatically classified as test or real business work. Use descriptions, content, provenance, linked records and owner confirmation; flag uncertain classifications instead of deleting or archiving anything."
+    };
   }
   if (name === "analytics_snapshot") {
     const tables = ["projects","tasks","research_runs","partner_candidates","leads","offers","outreach_campaigns","marketing_assets","creative_briefs","customer_support_cases"];
