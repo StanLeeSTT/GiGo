@@ -12,7 +12,7 @@ test("workflow storage is owner-scoped and enforces tenant-consistent step paren
   assert.match(migration, /alter table public\.workflows enable row level security/i);
   assert.match(migration, /alter table public\.workflow_steps enable row level security/i);
   assert.match(migration, /using \(user_id = \(select auth\.uid\(\)\)\)/i);
-  assert.match(migration, /using \(user_id = auth\.uid\(\)\)/i);
+  assert.match(migration, /using \(user_id = \(select auth\.uid\(\)\)\)/i);
 });
 
 test("workflow steps cannot persist external, financial or unknown action classes", () => {
