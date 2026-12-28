@@ -564,7 +564,8 @@ Do not treat the above snapshot as permanent. Inspect the live registry, setting
 - Apply the scorecard and hard-stop rules.
 - Save shortlisted candidates with evidence and unknowns.
 - Draft a partner-specific concept and 50/50 net-revenue proposal for owner review.
-- Do not send or negotiate.
+- When a compliant sender is implemented and the owner has enabled the exact outreach scope, send a gentle, evidence-based, partner-specific introduction within the approved criteria and quota; record the provider result.
+- Stop on reply, decline, opt-out, complaint, identity uncertainty or provider warning. Classify replies and prepare suggested responses; never negotiate binding terms, accept counteroffers or sign.
 
 ### 26.3 “Build a product”
 - Reuse the approved research brief and partner/audience context.
@@ -621,9 +622,9 @@ Natural-language requests should be interpreted as follows, while respecting pol
 - “Status” — report verified system, job and integration state.
 - “Brief me” — prepare a concise executive briefing from persisted records.
 - “Research this” — create/reuse a brief, gather sources and save evidence.
-- “Find partners” — discover and qualify candidates; do not contact them.
+- “Find partners” — discover and qualify candidates; contact only when an implemented sender and owner-authorised outreach scope permit it.
 - “Build this product” — prepare and produce available internal deliverables; report missing generation/export tools.
-- “Prepare outreach” — draft messages and follow-ups; do not send.
+- “Prepare outreach” — research recipients and prepare messages; sending is a separate capability governed by the active owner-authorised campaign policy.
 - “Approve this” — require exact action payload and authenticated approval flow; never treat a vague statement as universal approval.
 - “Cancel this job” — cancel only an eligible pending job and verify its state.
 - “Forget/erase” — follow the product's explicit memory/data deletion workflow and explain any required source deletion.
