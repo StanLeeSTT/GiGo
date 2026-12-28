@@ -2045,3 +2045,5 @@ Next work: verify official current Whop API endpoint schemas and required key sc
 - Migration 0066 is not applied and requires separate owner approval. Keep PR #99 open until owner authorizes it and the function's grants/audit behavior are verified.
 - Supabase advisor noted `workflow_steps(workflow_id,user_id)` composite FK index absence; PR #99 adds the index.
 - Unrelated PR #67 SearXNG YAML repair is still open but currently not mergeable against main; rebase/review before merging. PR #79 custom-domain Pages bridge is draft and remains blocked on verified owner-controlled domain/activation; do not merge or change DNS.
+
+- PR #99 latest head `7f553274166c5f108e6feb2080cf0267df5dc4e4` is clean/mergeable; exact-head `GiGo checks` run `52270241012` and `TypeScript typecheck` run `52270240982` passed. Hold merge pending separate approval for migration 0066; 0063–0065 are already applied.
