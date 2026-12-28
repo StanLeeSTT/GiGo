@@ -27,6 +27,7 @@ test("live stream endpoint is authenticated and emits server-sent events", () =>
 
 test("assistant UI presents the module map and live execution panel", () => {
   assert.match(page, /id="module-map"/);
+  assert.match(page, /id="module-preview-frame"/);
   assert.match(page, /data-workspace-module="Research"/);
   assert.match(page, /data-workspace-module="Operations"/);
   assert.match(page, /id="execution-current"/);
