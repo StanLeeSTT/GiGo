@@ -5,9 +5,9 @@
 - PR #87 assistant tool registry parity tests passed exact-head TypeScript typecheck and GiGo checks after PR #88 corrected both source-parsing assertions. PR #88 was squash-merged into PR #87's branch; PR #87 then passed both required workflows on updated head and was squash-merged to `main` as `6d6158f180e4ad351e9087ce1a684bcf0c23ef3c`.
 - PR #90 contains the briefing-intent/context/playbook source fix and regression tests. It also requires GiGo to call relevant available list tools for each module it reports, label test/demo records separately, state which areas were not inspected, and report job states exactly as observed. A first test run exposed “what work remains unfinished?” as an uncovered phrase; both context detection and playbook matching now include “work remains”.
 - PR #90 passed both exact-head workflows on `dd0d84c13ad7ce148b3fa4699c18375b949fd3d7` (TypeScript typecheck and full GiGo checks, including build, DB bundle check, all tests and dependency gate) and was squash-merged to `main` as `93d39231f0b9b25a9aea35341c29aa90c5fd7230`. The briefing fix is now in source on `main`, but has not been deployed or verified against the live Worker.
-- PR #89 is the documentation-only update containing this `memory.md` and handoff refresh. It remains open; no CI runs were returned for its documentation-only head at last check.
+- PR #89 is the documentation-only update containing this `memory.md` and handoff refresh. It is ready for merge; no application code is included.
 - The transcript is user-supplied evidence, not a live production trace. We have not independently retrieved the corresponding live GiGo conversation/job records or confirmed production behavior.
-- No production deployment, database migration, live workspace mutation, provider activation, secret change or external email action was performed. The briefing correction is source code awaiting merge and deployment.
+- No production deployment, database migration, live workspace mutation, provider activation, secret change or external email action was performed. The briefing correction is merged to `main` but awaits a separately approved deployment and live verification.
 - Keep `memory.md` and `docs/NEXT_SESSION_HANDOFF.md` current for every meaningful GiGo change.
 
 ## Source-level agentic readiness audit — 2026-12-27
