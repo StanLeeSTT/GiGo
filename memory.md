@@ -3581,3 +3581,23 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Exact-head CI initially failed two parity tests because the new `jobs_get` read-only tool had no entry in `src/assistant/autonomy.ts` `TOOL_ACTIONS`; classification returned `unknown` and violated fail-closed tool classification tests. TypeScript typecheck/build passed; the test suites failed (444/446 tests in the broad suite, with the same two failures in both workflows).
 - Corrected by classifying `jobs_get` as `observe`, matching its read-only owner-scoped database lookup. This is a source-only correction on the PR branch; re-run both required workflows against the new exact head before considering merge.
 - No production deployment, database write, migration, provider activation, secret change or email send occurred.
+
+
+## 2026-12-28 — Daily briefing fix merged; consolidated workspace snapshot in progress
+
+- PR #93 merged after the exact latest head `c740b3d2c4722eebcfc2f5873f92e3bb8a57eecf` passed both GitHub Actions typecheck workflows and the Cloudflare Workers preview build. Squash merge commit: `832c859ee7db184f84da01ca3c625c1b475f14ef`. This merges source changes only; production deployment and live chat verification remain separate checks.
+- PR #93 delivers owner-scoped read-only `jobs_get`, keeps `jobs_list` concise, excludes the current daily briefing job from its own recent-job context, and instructs GiGo to retrieve the newest completed daily briefing's saved report by exact job ID.
+- Root cause of the earlier CI failure was missing `jobs_get: observe` classification in `src/assistant/autonomy.ts`; corrected on PR branch before merge.
+- New branch `feat/owner-workspace-snapshot` adds a proposed read-only `workspace_snapshot` assistant tool. It queries core owner-scoped modules in parallel (projects, tasks, jobs, research, products, partners, leads, offers, outreach, marketing, creative and customer cases), derives learning plans from Learning-prefixed projects, limits each module to 40 most recently updated rows, and reports per-module failures and possible truncation. It does not mutate records or infer that empty modules are inactive.
+- Workspace briefing playbook now directs GiGo to use the consolidated snapshot first, then drill into a module-specific list only when the snapshot reports a read failure, truncation or missing detail; integration readiness remains a separate safe read.
+- The tool explicitly warns that test/demo classification requires evidence; do not label substantive research questions as test records solely based on title or age. Never archive/delete records without owner direction.
+- Tests added for registry/runtime parity, read-only classification, module coverage, partial failures/truncation and briefing playbook. CI has not yet run on this feature branch. Do not merge until exact-head CI and Cloudflare preview build pass.
+- No production rows changed, no migration applied, no deployment triggered, no provider/secret changes and no external messages sent.
+- Next: open PR for workspace snapshot; inspect exact-head CI results and fix failures; after merge, verify Cloudflare production deployment and test "What is today's briefing?" plus a full unfinished-work report in production. Check that the saved report is returned and that modules are not omitted silently. Then proceed to durable internal workflow engine design/implementation.
+
+
+## PR #94 CI correction — 2026-12-28
+
+- First CI attempt on PR #94: TypeScript typecheck, build and DB bundle check passed. One new test failed because it looked for `workspace_snapshot: "observe"` in `runtime.ts`, while tool classifications are correctly maintained in `src/assistant/autonomy.ts`.
+- Corrected the test to read/assert the autonomy map directly. No runtime code change was needed for this failure.
+- New head must complete fresh exact-head test/typecheck and Cloudflare preview checks before merge. Earlier failed CI run is superseded by the new head; do not treat it as current validation.
