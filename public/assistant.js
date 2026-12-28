@@ -26,6 +26,7 @@ function resetExecutionView(){
  document.querySelector("#execution-current").textContent="Standing by";
  document.querySelector("#reactor-caption").textContent="GiGo is ready";
  document.querySelector("#module-map-state").textContent="No active module";
+ document.querySelector("#module-preview-label").textContent="Awaiting activity";
 }
 function addExecutionTrace(event,statusLabel){
  const trace=document.querySelector("#tool-activity");
@@ -50,6 +51,14 @@ function handleExecutionEvent(event){
  if(event.type==="tool_started"){
   executionSequence++;
   const module=String(event.module||"Workspace");
+  const moduleNode=Array.from(document.querySelectorAll("[data-workspace-module]")).find(node=>node.dataset.workspaceModule===module);
+  if(moduleNode){
+   const frame=document.querySelector("#module-preview-frame");
+   const previewLabel=document.querySelector("#module-preview-label");
+   const moduleUrl=moduleNode.getAttribute("href");
+   if(frame&&moduleUrl&&frame.dataset.currentModule!==module){frame.src=moduleUrl;frame.dataset.currentModule=module;}
+   if(previewLabel)previewLabel.textContent=module+" · live view";
+  }
   document.querySelectorAll("[data-workspace-module]").forEach(node=>{node.classList.remove("is-active");if(node.dataset.workspaceModule===module){node.classList.add("is-active");node.classList.remove("is-complete");}});
   document.querySelector("#module-map-state").textContent="Working in "+module;
   current.textContent=module+" / "+String(event.name||"tool").replace(/_/g," ");
