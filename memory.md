@@ -3645,3 +3645,14 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - `gigo_finish_workflow_step` requires the current unexpired lease token and bounds retries. Tests cover tenant isolation, action class denylist, lease claims/fencing, retry limits and client write restrictions.
 - Updated `docs/WORKFLOW_ENGINE.md`. Migration is standalone, is not included in the historical one-file baseline bundle, and is not applied to Supabase. Worker integration, current-policy reauthorization, side-effect verification, pause/resume/cancel and Operations Centre UI remain future stages.
 - No production DB/schema changes, workflow execution, secrets, provider settings or emails. Keep production deployment claims separate from GitHub CI and preview checks.
+
+
+## PR #96 merged — durable workflow storage — 2026-12-28
+
+- PR #96 merged as `66d399af4de7918be802455ac11228b2449b74e2`.
+- Exact-head checks on `4593c3c7bbeae628109e9131bc7ac1b8a4a95b0b`: `GiGo checks` run `52247255021` and `TypeScript typecheck` run `52247255000` passed. Post-merge `GiGo checks` run `52247346992` completed successfully.
+- Added standalone migration `supabase/migrations/0063_durable_workflows.sql` with owner-scoped workflow/step tables, RLS read-only owner policies, service-role-only writes, internal-only action classes, unique idempotency keys, dependency-aware atomic claim with SKIP LOCKED and expiring lease/fencing token, and lease-fenced finish/retry/fail/block RPC.
+- Both workflow RPCs use SECURITY INVOKER; table grants and service-role RLS bypass provide worker access. Owner RLS policies use `(select auth.uid())`.
+- Tests cover owner scoping, action class exclusion, lease claim/fencing/retry constraints, terminal states and restricted grants. `docs/WORKFLOW_ENGINE.md` documents the boundaries.
+- Migration 0063 is committed but NOT applied. No workflow runner is wired to it yet; no production DB changes or external actions.
+- New branch `feat/workflow-create-and-execution` begins the next slice: secure owner workflow creation/listing and bounded internal-only worker execution. Keep DB migration application separate and require explicit owner approval.
