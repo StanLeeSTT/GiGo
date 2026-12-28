@@ -3698,3 +3698,5 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Supabase advisors: the existing SECURITY DEFINER pattern for `gigo_create_workflow` is flagged because authenticated owners can execute it; this is intentional and owner-bound via `auth.uid()`, strict read-only action allowlist, empty search_path and explicit grants. Other reported RLS-without-policy warnings concern existing service-only tables; performance advisor flags the new composite workflow-step owner FK, addressed by an index in PR #99 migration 0066.
 
 - PR #99 latest head `7f553274166c5f108e6feb2080cf0267df5dc4e4`; exact-head `GiGo checks` run `52270241012` and `TypeScript typecheck` run `52270240982` passed. Migration 0066 remains unapplied and unapproved.
+
+- PR #99 latest head at 2026-12-28: `169fec4379ba492853330275b45e9551ef82fac1`. Exact-head `GiGo checks` run `52270479093` and `TypeScript typecheck` run `52270479109` passed. Migration 0066 remains unapplied; PR #99 held for separate approval.
