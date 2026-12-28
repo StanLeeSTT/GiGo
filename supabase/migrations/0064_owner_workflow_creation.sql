@@ -26,6 +26,7 @@ declare
   existing_plan jsonb;
   existing_name text;
   existing_description text;
+  existing_status text;
   step_count integer;
 begin
   if owner_id is null then
@@ -166,8 +167,8 @@ begin
   returning id into workflow_id;
 
   if workflow_id is null then
-    select id,plan,name,description
-      into workflow_id,existing_plan,existing_name,existing_description
+    select id,plan,name,description,status
+      into workflow_id,existing_plan,existing_name,existing_description,existing_status
       from public.workflows
       where user_id = owner_id and idempotency_key = p_idempotency_key;
     if existing_plan is distinct from p_plan
@@ -175,7 +176,7 @@ begin
       or existing_description is distinct from p_description then
       raise exception 'workflow idempotency key was already used for a different plan' using errcode = '23505';
     end if;
-    return jsonb_build_object('id',workflow_id,'status','queued','already_exists',true,'step_count',step_count);
+    return jsonb_build_object('id',workflow_id,'status',existing_status,'already_exists',true,'step_count',step_count);
   end if;
 
   for step_value in select value from jsonb_array_elements(p_plan->'steps') as item(value)
