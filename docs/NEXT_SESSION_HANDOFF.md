@@ -2170,3 +2170,15 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Settings UX PR #102 is also merged as `cc7aa1585bce3e71b53082811bbca11730113be4`; checks 52506505431 and 52506509827 passed.
 - No authenticated browser visual QA or production Worker rollout has been independently verified for either page. Do not say the UI is live based only on merge/CI. No collection jobs, provider changes, email, external messaging, publishing or financial actions were performed.
 - Next: request/perform an authenticated visual walkthrough on a confirmed preview revision, refine based on actual rendered behavior, then independently verify production deployment if authorised.
+
+
+## 2026-12-29 — Site-wide motion and disclosure foundation (PR preparation)
+
+- Started branch `feat/sitewide-motion-disclosure` from the verified main head `5f5bb89d34ceb595b258c1d16fdeaa8ec909cb3f`.
+- Added a shared motion layer in `public/styles.css`: brief page entrance transitions, subtle navigation/button/card feedback, consistent keyboard focus indication and animated expansion for native disclosures.
+- Added a `prefers-reduced-motion: reduce` override so motion is removed for users who request it. No content or safety guidance is hidden by this CSS; detailed copy should be placed inside a relevant closed-by-default disclosure only after reviewing its context and runtime dependencies.
+- Added `tests/sitewide-motion-disclosure.test.mjs` to assert the motion, reduced-motion and focus foundations.
+- Commits: `0ca102a146171bcbbd4ad6b04a797aa90ffa1299` (CSS), `4da9a98f10de01b988a7ef688e55ea741cc7b27a` (test).
+- Not yet CI-verified, PR not opened, not merged or deployed. No authenticated visual QA has been performed. No backend, AI runtime, provider, database, secret, autonomy, email or external-action behavior changed.
+- Current main remains `5f5bb89d34ceb595b258c1d16fdeaa8ec909cb3f`; open PR #79 (Cloudflare Pages domain preparation) remains separate and unmerged.
+- Next: run exact-head GiGo checks and TypeScript typecheck; fix any issues; then continue page-by-page content audit and progressive disclosure. Preserve concise primary actions/status, keep long secondary explanations collapsed until opened, and show warnings inline only when the relevant condition actually applies. Follow with authenticated preview QA and reduced-motion/mobile checks before any production rollout.
