@@ -2130,3 +2130,13 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Test scope remained strictly read-only. No email, external message, publishing, business write or financial action occurred.
 - Keep `WORKFLOW_EXECUTOR_ENABLED=false` as the code/config default. Before any future test, require explicit scope and temporarily enable only for that test, then disable immediately. If needed, ask the owner for a Cloudflare screenshot/version detail to independently reconcile the deployed variable.
 - Next engineering priority after this lifecycle milestone: begin the focused professional UX pass, starting with Settings and Research, preserving audit/safety details while reducing content density. Do not claim visual QA until an authenticated browser walkthrough is performed.
+
+
+## 2026-12-29 — Settings UX redesign (PR #102)
+
+- Branch `feat/settings-ux-redesign`; PR #102: https://github.com/StanLeeSTT/GiGo/pull/102.
+- `public/settings.html`: clear section anchors/navigation for identity & email, autonomy & safety, integrations, AI providers, collection quotas and Telegram. Secondary audit/approval history and advanced provider-pool example are in native `details` disclosures. Existing IDs required by `public/settings.js` remain in place.
+- `public/styles.css`: scoped responsive styling for section panels, sticky navigation, compact sub-sections, accessible disclosure summaries and keyboard focus. No runtime/API/backend changes.
+- Exact head `de1b844fc642f81ac80a7269cac9c61a76a2d829`: full GiGo checks passed on runs 52506339211 (push) and 52506351662 (PR); TypeScript typecheck passed on run 52506351665. PR #102 remains open/not merged. No authenticated browser visual QA has been performed.
+- No production deployment, settings mutation, provider/secret/quota changes, emails or external actions occurred.
+- Next: complete review and merge after approval; only then consider production deployment and verify the actual serving version. Proceed to a separate Research UX pass after Settings.
