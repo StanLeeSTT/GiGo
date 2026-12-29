@@ -10,6 +10,9 @@ export interface ProviderEnv {
   CLOUDFLARE_AI_MODEL?: string;
 }
 export interface ProviderResult { message: Record<string, unknown>; provider: string; model: string; keyId: string; usage?: unknown }
+
+// Bound each provider attempt so a stalled endpoint cannot hold an assistant turn indefinitely.
+export const AI_PROVIDER_REQUEST_TIMEOUT_MS = 60_000;
 type PoolEntry = { provider: string; keyId?: string; baseUrl: string; apiKey: string; model: string; enabled?: boolean; freeOnly?: boolean; priority?: number };
 function pool(env: ProviderEnv): PoolEntry[] {
   let configured: unknown[] = [];
@@ -108,7 +111,8 @@ export async function callAIModel(env: ProviderEnv, messages: Record<string, unk
         const result = await fetch(endpoint(key.baseUrl), {
           method: "POST",
           headers: { authorization: `Bearer ${key.apiKey}`, "content-type": "application/json", accept: "application/json" },
-          body: JSON.stringify(body)
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(AI_PROVIDER_REQUEST_TIMEOUT_MS)
         });
         const payload = await result.json().catch(() => ({})) as Record<string, unknown>;
         if (result.status === 429) {
@@ -126,8 +130,10 @@ export async function callAIModel(env: ProviderEnv, messages: Record<string, unk
         const message = choices?.[0]?.message as Record<string, unknown> | undefined;
         if (!message) { lastError = `Provider ${entry.provider} returned an invalid chat response.`; break; }
         return { message, provider: entry.provider, model: key.model, keyId: key.keyId ?? "default", usage: payload.usage };
-      } catch {
-        lastError = `Provider ${entry.provider} could not be reached.`;
+      } catch (error) {
+        lastError = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
+          ? `Provider ${entry.provider} timed out; GiGo will try another eligible provider.`
+          : `Provider ${entry.provider} could not be reached.`;
       }
     }
   }
