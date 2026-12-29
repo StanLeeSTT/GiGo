@@ -742,13 +742,8 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
     const query = typeof args.query === "string" ? args.query.trim() : "";
     if (!query || query.length > 500) return { error: "A search query of 1–500 characters is required." };
     const rows = await db(env, token, "/rest/v1/memory_items?select=id,category,content,source,confidence,is_active,created_at,updated_at&is_active=eq.true&order=updated_at.desc&limit=100") as Row[];
-    const terms = [...new Set(query.toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length > 2))];
-    const ranked = (Array.isArray(rows) ? rows : []).map(row => {
-      const haystack = (String(row.category ?? "") + " " + String(row.content ?? "")).toLowerCase();
-      const score = terms.reduce((sum, term) => sum + (haystack.includes(term) ? (String(row.content ?? "").toLowerCase().includes(term) ? 2 : 1) : 0), 0);
-      return { row, score };
-    }).filter(item => item.score > 0).sort((a,b) => b.score-a.score || String(b.row.updated_at ?? "").localeCompare(String(a.row.updated_at ?? ""))).slice(0,10);
-    return { query, matches: ranked.map(item => ({ ...item.row, relevance: item.score })), searched_count: rows.length };
+    const matches = rankMemoryContext(query, Array.isArray(rows) ? rows : [], 10);
+    return { query, matches, searched_count: Array.isArray(rows) ? rows.length : 0 };
   }
   if (name === "memory_update") {
     if (!validUuid(args.id)) return { error: "A valid memory item id is required." };
