@@ -3798,3 +3798,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Research source/runtime IDs and handlers are preserved. Source validation confirms all 36 unique IDs referenced by research.js exist in research.html; div/section/details/nav/form tags are balanced.
 - Research-specific responsive panel/navigation/disclosure styles added. No backend/API/schema, collection, provider or data behavior changed. No collection job or external action was started.
 - PR #103 is open; exact-head CI is running at the time of this note. No authenticated browser visual QA or production deployment performed.
+
+
+## Research UX redesign merged — 2026-12-29
+
+- PR #103 merged to `main` as `97ebc4573cf9fa97c4c039110b4e8b7d4f808a1c`.
+- Research now has anchored navigation and clearer entry points for new briefs, saved briefs and web collection. Optional Maxun management and secondary private-document, exact-passage, claim-link and saved source/opportunity panels use accessible native disclosures.
+- Existing research.js selectors and handlers are preserved. Static validation: all 36 unique JS-selected IDs exist in research.html; div/section/details/nav/form tags are balanced. Research-specific responsive styling is scoped.
+- Exact merged head `9ed7182754f2c19dc41121faa0bb933808d2a40f`: full GiGo checks run 52507031269 and 52507035634 passed; TypeScript typecheck run 52507035666 passed.
+- Neither Settings nor Research changes have been independently visually inspected in an authenticated browser or verified on the production Worker. These merges are source changes only. No collection, provider, email, external or financial actions were performed.
+- Next: obtain an authenticated visual walkthrough of Settings and Research at a preview/production version before further polish. Production deployment/serving revision needs separate confirmation; do not infer it from GitHub merge or CI.
