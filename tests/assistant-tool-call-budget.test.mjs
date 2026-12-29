@@ -17,3 +17,14 @@ test("every over-budget tool call receives an explicit deferred tool result", ()
   assert.match(runtime, /tool_call_id: callId/);
   assert.match(runtime, /status: "failed"/);
 });
+
+test("invalid tool arguments report the correct skipped reason", () => {
+  assert.match(runtime, /Invalid tool arguments; action was not executed/);
+  assert.doesNotMatch(runtime, /reason: "Tool batch limit reached" \}\);/);
+});
+
+test("over-budget tool calls emit a deferred progress event without execution", () => {
+  assert.match(runtime, /TOOL_BATCH_LIMIT_REACHED/);
+  assert.match(runtime, /Tool batch limit reached; action was deferred and not executed/);
+  assert.match(runtime, /type: "tool_skipped"/);
+});

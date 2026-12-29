@@ -1054,7 +1054,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
           const invalid = { error: "Tool arguments were not valid JSON." };
           messages.push({ role: "tool", tool_call_id: callId, content: JSON.stringify(invalid) });
           toolActivity.push({ name: call.function?.name || "unknown_tool", status: "failed" });
-        emitAssistantProgress(onProgress, { type: "tool_skipped", name: call.function?.name || "unknown_tool", module: assistantToolModule(call.function?.name || ""), reason: "Tool batch limit reached" });
+        emitAssistantProgress(onProgress, { type: "tool_skipped", name: call.function?.name || "unknown_tool", module: assistantToolModule(call.function?.name || ""), reason: "Invalid tool arguments; action was not executed" });
           emitAssistantProgress(onProgress, { type: "tool_finished", name: call.function?.name || "unknown_tool", module: assistantToolModule(call.function?.name || ""), status: "failed", reason: "Invalid tool arguments" });
           continue;
         }
@@ -1101,6 +1101,12 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
           content: JSON.stringify({ error: "TOOL_BATCH_LIMIT_REACHED: this call was not executed. Retry it in a later batch after reviewing completed results." })
         });
         toolActivity.push({ name: call.function?.name || "unknown_tool", status: "failed" });
+        emitAssistantProgress(onProgress, {
+          type: "tool_skipped",
+          name: call.function?.name || "unknown_tool",
+          module: assistantToolModule(call.function?.name || ""),
+          reason: "Tool batch limit reached; action was deferred and not executed"
+        });
       }
     }
     if (!finalAnswer) {

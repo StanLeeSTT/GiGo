@@ -21,7 +21,7 @@ Events are short JSON records sent as SSE data frames:
 
 - tool_started: tool name, mapped module, round number, timestamp.
 - tool_finished: tool name, mapped module, completed/failed state, bounded failure reason when relevant.
-- tool_skipped: tool name, mapped module and skip reason when the tool-call batch budget is reached.
+- tool_skipped: tool name, mapped module and explicit skip reason when a call is deferred by the per-round batch budget or rejected because its arguments are invalid.
 - assistant_completed: selected provider/model and count of reported tool operations.
 - final: final chat response and conversation metadata.
 - error: safe error code and message.
