@@ -3769,3 +3769,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Verified autonomy audit decision `8b83d0fa-6abd-43cb-b9bc-9f8541d47cb5`: `allowed`, action class `observe`, reason `CURRENT_OBSERVE_POLICY_ALLOWED`, with idempotency key tied to the single step attempt.
 - The scheduler heartbeat continued to report `success` at 2026-12-29 10:55:34 UTC with no error; counters were zero at that later heartbeat because no eligible workflow was being processed then. Do not treat heartbeat success or zero counters as independent proof of the Cloudflare flag value.
 - No external messages, emails, publishing, business writes or financial actions were performed. Keep the Wrangler default `WORKFLOW_EXECUTOR_ENABLED=false`; only enable for a separately approved bounded test.
+
+
+## Settings UX redesign — 2026-12-29 (PR #102)
+
+- Started focused Settings redesign on branch `feat/settings-ux-redesign`, PR #102: https://github.com/StanLeeSTT/GiGo/pull/102.
+- Reorganised Settings into anchored sections for identity/email, autonomy/safety, integration readiness, AI providers, collection quotas and private Telegram. Added compact sticky section navigation and consistent panel hierarchy.
+- Moved secondary autonomy audit, external approval, provider-pool example and Telegram delivery history into accessible native disclosure elements; preserved runtime element IDs and all existing API handlers, policy warnings, quota controls and external/financial restrictions.
+- CSS is scoped to Settings classes. No backend/API, schema, provider, secret, quota, autonomy or email behavior changed.
+- Exact head `de1b844fc642f81ac80a7269cac9c61a76a2d829`: full GiGo checks and TypeScript typecheck passed (GiGo checks run 52506339211 and 52506351662; typecheck run 52506351665). No authenticated browser visual QA has been performed. PR #102 is open and not merged at this checkpoint.
+- No production deployment or live setting changes performed. Next: finish visual/source review, merge only after review, then independently verify deployment if a deploy is authorised. Continue with Research UX as a separate focused change after Settings.
