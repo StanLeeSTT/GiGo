@@ -3829,17 +3829,17 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Preserved the core boundaries: no publishing or campaign sending from Marketing; Outreach remains preparation-only and recipient authorization/audience registration requirements remain stated; financial execution remains disabled; image generation remains free-only with no paid fallback; customer support remains internal-only; Analytics remains evidence-based and explicitly not accounting/ROI.
 - Left Operations Centre's scheduler heartbeat notice untouched because its status is live and condition-dependent; a degraded or missing heartbeat must remain visible when detected. Also left hidden Whop setup guidance and event-driven status regions untouched.
 - Added `tests/contextual-module-notices.test.mjs` for the disclosure and policy-preservation behaviour.
-- This branch is not yet CI-verified, merged or deployed. No runtime, API, database, AI provider, quota, secret, autonomy, email or external-action behaviour changed.
+- PR #105 passed exact-head full CI and was squash-merged as `7b4e38e5279f8410d2debd05386e3d97da03c327`. The owner subsequently supplied Cloudflare dashboard evidence showing deployment `d69b6188` for PR #105 at 100% traffic and 0% errors, confirming #105 is active in production. No runtime, API, database, AI provider, quota, secret, autonomy, email or external-action behaviour changed.
 - Next: run full exact-head CI; fix any failure; merge only after green. Then audit remaining module descriptions and implement event-triggered notices where the code exposes reliable state. Authenticated visual QA remains necessary.
 
 
-## 2026-12-29 — AI context retrieval precision hardening (in progress)
+## 2026-12-29 — AI context retrieval precision hardening (merged)
 
 - Started isolated branch `fix/assistant-context-token-matching` from main after PR #105 merged.
 - Audit found substring-based lexical matching could treat short terms as matches inside unrelated words (for example, `art` inside `marketing`). Memory search also duplicated ranking logic rather than using the shared context ranker.
-- Changes in progress: whole-token matching for memory and conversation relevance, shared memory-search ranking, and broader workspace-context triggers for continuation/completion/remaining-work requests.
+- Implemented whole-token matching for memory and conversation relevance, shared memory-search ranking for the explicit `memory_search` tool, and broader workspace-context triggers for continuation/completion/remaining-work requests.
 - Regression tests cover substring false positives and continuation/remaining-development prompts.
-- No database, provider, autonomy, email, external-action or financial execution behavior changed. CI and merge status pending.
+- Regression tests cover substring false positives and continuation/remaining-development prompts. Full exact-head GiGo checks and separate TypeScript/browser checks passed; PR #106 was squash-merged as `2286f2619e6b62f61ad0f96dc9131c43591e378d`. No database, provider, autonomy, email, external-action or financial execution behavior changed. Production deployment of #106 is not yet verified.
 
 
 ## 2026-12-29 — Assistant tool-progress accuracy (in progress)
@@ -3848,4 +3848,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Fixed a misleading progress reason: invalid JSON tool arguments were incorrectly labelled as a batch-limit event.
 - Added explicit `tool_skipped` progress for calls deferred by the five-call-per-round execution budget, so the live assistant UI can explain why they did not execute.
 - Added regression assertions in `tests/assistant-tool-call-budget.test.mjs`.
-- Tool execution limits and autonomy gates are unchanged; no deferred or invalid call is executed. CI and merge pending.
+- Updated `docs/LIVE_AI_WORKSPACE.md` to document both skip causes. Tool execution limits and autonomy gates are unchanged; no deferred or invalid call is executed. Exact-head CI for the latest branch commit is pending.
+
+
+## Production deployment evidence supplied by owner (2026-12-29)
+
+- Cloudflare Workers & Pages dashboard screenshot/text supplied by owner shows active production version `d69b6188`, deployed from `main`, commit message identifying PR #105 contextual module notices, at 100% traffic and 0% error rate.
+- Previous active version `33297ef9` identified PR #104 site-wide motion and progressive-disclosure foundation. The new dashboard evidence confirms PR #105 superseded it in production.
+- Dashboard currently shows no deployment attributable to PR #106 or PR #107. Do not claim either AI change is live until a later Cloudflare serving-version check confirms it.
+- Both deployment entries show 0 requests/sec at the captured moment; this is not evidence of end-to-end app correctness or AI provider health.
