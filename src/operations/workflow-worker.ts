@@ -248,7 +248,21 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     return { claimed: true, outcome: "completed", step_id: stepId };
   } catch (error) {
     const message = (error instanceof Error ? error.message : "WORKFLOW_STEP_EXECUTION_FAILED").slice(0, 900);
-    const finished = await finishStep(rest, step, "failed", {}, { audit_written: true }, message);
-    return { claimed: true, outcome: finished ? "failed" : "stale_lease", step_id: stepId };
+    // Retry only failures that may clear without changing the workflow plan.
+    // Validation, unsupported-result and size errors remain terminal.
+    const transient = /(?:\\b429\\b|\\b5\\d\\d\\b|timeout|timed out|network|fetch failed|connection reset|temporarily unavailable|WORKFLOW_READ_INVALID_RESPONSE)/i.test(message);
+    const finished = await finishStep(
+      rest,
+      step,
+      transient ? "retry" : "failed",
+      {},
+      { audit_written: true, retryable: transient },
+      message
+    );
+    return {
+      claimed: true,
+      outcome: finished ? (transient ? "retry_scheduled" : "failed") : "stale_lease",
+      step_id: stepId
+    };
   }
 }

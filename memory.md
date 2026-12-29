@@ -3877,3 +3877,10 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - The tool result is not falsely labelled as failed merely because the audit write failed: the underlying operation may already have happened. The warning preserves that uncertainty and helps prevent duplicate actions.
 - Pre-execution audit fail-closed behavior is unchanged. No tool permissions, autonomy policy, external execution, financial execution, database schema, provider settings, secrets or production configuration changed.
 - Isolated branch `fix/assistant-audit-result-visibility`; this source change is not yet CI-verified, merged or deployed. Require both exact-head GiGo checks and TypeScript typecheck before merge.
+
+
+## 2026-12-29 — workflow transient retry hardening
+- Audited the durable read-only workflow worker and found transient network, timeout, HTTP 429 and HTTP 5xx failures were being marked failed immediately even though the database finish RPC already supported bounded retries.
+- Branch `fix/workflow-transient-read-retries` now schedules a 300-second retry for recognizable transient failures. The existing database RPC remains responsible for enforcing retry delay and maximum-attempt bounds; non-transient result-size/validation errors remain terminal.
+- Added regression tests for transient retry scheduling and terminal result-size failure. Updated `docs/WORKFLOW_ENGINE.md` and `docs/NEXT_SESSION_HANDOFF.md`.
+- No migrations, feature flags, production settings, deployment, emails, external messages or financial actions changed. Require exact-head GiGo checks and TypeScript typecheck before merge.
