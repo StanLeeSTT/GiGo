@@ -250,7 +250,7 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     const message = (error instanceof Error ? error.message : "WORKFLOW_STEP_EXECUTION_FAILED").slice(0, 900);
     // Retry only failures that may clear without changing the workflow plan.
     // Validation, unsupported-result and size errors remain terminal.
-    const transient = /(?:\\b429\\b|\\b5\\d\\d\\b|timeout|timed out|network|fetch failed|connection reset|temporarily unavailable|WORKFLOW_READ_INVALID_RESPONSE)/i.test(message);
+    const transient = /(?:\b429\b|\b5\d\d\b|timeout|timed out|network|fetch failed|connection reset|temporarily unavailable)/i.test(message);
     const finished = await finishStep(
       rest,
       step,
