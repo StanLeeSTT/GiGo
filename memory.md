@@ -3760,3 +3760,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Main `wrangler.toml` default remains `WORKFLOW_EXECUTOR_ENABLED = "false"`. The AI assistant's `queued_worker_disabled` result confirms the live environment observed the executor as disabled at creation time. The safe next action is a temporary, explicitly bounded enablement for this one allowlisted read-only step only, followed by immediate disablement after persisted completion. No Cloudflare management connector is available in this session to toggle that Worker variable directly; use Cloudflare dashboard controls, then recheck the database on the next scheduler tick.
 - PR #101 was merged as `e8356188c95614a7a714399987cc0ad030d05a99`; the exact merged commit's GitHub typecheck/full GiGo checks and Cloudflare production build check completed successfully. This is build/deploy pipeline evidence; independently verify the live Worker revision/traffic in Cloudflare before claiming production serving state.
 - No external messages, emails, publishing or financial actions were performed.
+
+
+## Read-only scheduler lifecycle test completed — 2026-12-29
+
+- Owner reports the temporary Cloudflare Worker setting `WORKFLOW_EXECUTOR_ENABLED` has now been restored to `false` and deployed. This is owner-reported dashboard state; this session has no Cloudflare management connector and has not independently read the deployed Worker variable or production version.
+- Independently verified in production Supabase: workflow `bee5d3b3-de77-4624-a492-46a91fe7d0e7` (Read-only scheduler lifecycle check) is `completed`; its sole step `read-projects` (`projects_list`, empty input) is `completed` with `attempt_count=1`, no error, persisted result count 2, and SHA-256 evidence `c22eacd5cf1b7e08dfa84898ac14d57906c1c2d2ba1e5e08107f4f1214f9b23c`.
+- Verified autonomy audit decision `8b83d0fa-6abd-43cb-b9bc-9f8541d47cb5`: `allowed`, action class `observe`, reason `CURRENT_OBSERVE_POLICY_ALLOWED`, with idempotency key tied to the single step attempt.
+- The scheduler heartbeat continued to report `success` at 2026-12-29 10:55:34 UTC with no error; counters were zero at that later heartbeat because no eligible workflow was being processed then. Do not treat heartbeat success or zero counters as independent proof of the Cloudflare flag value.
+- No external messages, emails, publishing, business writes or financial actions were performed. Keep the Wrangler default `WORKFLOW_EXECUTOR_ENABLED=false`; only enable for a separately approved bounded test.
