@@ -3884,3 +3884,9 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Branch `fix/workflow-transient-read-retries` now schedules a 300-second retry for recognizable transient failures. The existing database RPC remains responsible for enforcing retry delay and maximum-attempt bounds; non-transient result-size/validation errors remain terminal.
 - Added regression tests for transient retry scheduling and terminal result-size failure. Updated `docs/WORKFLOW_ENGINE.md` and `docs/NEXT_SESSION_HANDOFF.md`.
 - No migrations, feature flags, production settings, deployment, emails, external messages or financial actions changed. Require exact-head GiGo checks and TypeScript typecheck before merge.
+
+
+## 2026-12-29 — workflow retry classifier follow-up
+- Post-merge source review identified over-escaped regex word-boundary tokens in PR #110, so HTTP 429/5xx message matching was not correct despite the timeout regression passing.
+- Branch `fix/workflow-retry-error-classification` corrects the expression, excludes malformed-response classification, and adds explicit HTTP 503 retry coverage. Require exact-head GiGo checks and TypeScript typecheck before merge.
+- No production deployment, migration, feature flag or external action changed.
