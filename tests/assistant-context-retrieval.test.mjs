@@ -50,3 +50,24 @@ test("workspace snapshot is loaded for resume and planning requests, not ordinar
   assert.equal(shouldLoadWorkspaceContext("What work remains unfinished?"), true);
   assert.equal(shouldLoadWorkspaceContext("Tell me a joke"), false);
 });
+
+
+test("memory and conversation matching uses whole terms, not incidental substrings", () => {
+  const rows = [
+    { id: "substring", category: "marketing", content: "A marketing update", is_active: true },
+    { id: "exact", category: "notes", content: "Art direction for the GiGo interface", is_active: true }
+  ];
+  const ranked = rankMemoryContext("art", rows);
+  assert.deepEqual(ranked.map(row => row.id), ["exact"]);
+  const conversations = rankConversationContext("art", [
+    { id: "substring", role: "assistant", content: "The marketing workflow is ready" },
+    { id: "exact", role: "user", content: "I want art direction improved" }
+  ]);
+  assert.deepEqual(conversations.map(row => row.id), ["exact"]);
+});
+
+test("workspace snapshot is loaded for remaining development and completion requests", () => {
+  assert.equal(shouldLoadWorkspaceContext("Continue the remaining development work"), true);
+  assert.equal(shouldLoadWorkspaceContext("What is left to finish?"), true);
+  assert.equal(shouldLoadWorkspaceContext("Help me complete the project"), true);
+});
