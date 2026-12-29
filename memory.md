@@ -3866,3 +3866,14 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Existing HTTP 429 handling remains unchanged: GiGo cools down that provider and does not rotate keys to bypass its rate limit. No provider order, credentials, quota, model selection, autonomy policy or external-action behavior is changed.
 - Added regression assertions to `tests/assistant-network-recovery.test.mjs` for bounded timeout, fallback continuation and 429 non-evasion.
 - This change is source-only and is not yet CI-verified, merged or deployed. Verify exact-head GiGo checks and TypeScript typecheck before merge. No secrets, provider settings, database records, migrations, email or external actions were changed.
+
+
+
+## Assistant autonomy audit-result visibility — 2026-12-29
+
+- Source audit found that the assistant correctly required a successful pre-execution autonomy audit before running an allowed tool, but silently ignored failure to write the post-execution result event.
+- Added explicit `audit_warning` to the tool result when the tool returns but its completion/failure event cannot be confirmed in the autonomy audit log. The warning tells GiGo and the owner not to repeat an operation until workspace state and audit history are checked.
+- Added regression coverage in `tests/assistant-tool-call-budget.test.mjs`.
+- The tool result is not falsely labelled as failed merely because the audit write failed: the underlying operation may already have happened. The warning preserves that uncertainty and helps prevent duplicate actions.
+- Pre-execution audit fail-closed behavior is unchanged. No tool permissions, autonomy policy, external execution, financial execution, database schema, provider settings, secrets or production configuration changed.
+- Isolated branch `fix/assistant-audit-result-visibility`; this source change is not yet CI-verified, merged or deployed. Require both exact-head GiGo checks and TypeScript typecheck before merge.
