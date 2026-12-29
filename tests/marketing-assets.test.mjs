@@ -13,7 +13,7 @@ test("marketing assets are owner-scoped and cannot be mistaken for publishing in
   assert.match(migration, /alter table public\.marketing_assets enable row level security/);
   assert.match(migration, /for all using \(user_id = auth\.uid\(\)\) with check \(user_id = auth\.uid\(\)\)/);
   assert.match(migration, /No publishing or external delivery is enabled/);
-  assert.ok(page.includes("Draft storage only."));
+  assert.ok(page.includes("Drafts only"));
   assert.ok(client.includes("/api/v1/marketing/assets"));
   assert.ok(client.includes("Nothing was published or sent."));
 });
