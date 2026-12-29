@@ -179,3 +179,25 @@ test("read-only workflow worker keeps non-transient result errors terminal", asy
   const finish = calls.find(call => call.path.includes("gigo_finish_workflow_step"));
   assert.equal(finish.body.p_outcome, "failed");
 });
+
+
+test("read-only workflow worker retries an HTTP 5xx response", async () => {
+  const calls = [];
+  const result = await runOneReadOnlyWorkflowStep({
+    sha256Hex: async () => "2".repeat(64),
+    serviceRest: async (path, method = "GET", body) => {
+      calls.push({ path, method, body });
+      if (path.includes("gigo_claim_workflow_step")) return [claimedStep()];
+      if (path.includes("autonomy_control_state")) return [{ is_paused: false }];
+      if (path.includes("autonomy_policies")) return [{ enabled: true, require_approval: false, policy_version: 9 }];
+      if (path.includes("autonomy_audit_events")) return null;
+      if (path.includes("/rest/v1/projects?")) throw new Error("HTTP 503 Service Unavailable");
+      if (path.includes("gigo_finish_workflow_step")) return true;
+      throw new Error("Unexpected read " + path);
+    }
+  });
+  assert.equal(result.outcome, "retry_scheduled");
+  const finish = calls.find(call => call.path.includes("gigo_finish_workflow_step"));
+  assert.equal(finish.body.p_outcome, "retry");
+  assert.equal(finish.body.p_retry_delay_seconds, 300);
+});
