@@ -43,5 +43,5 @@ test("API route uses Workers AI and private Supabase Storage only", () => {
   assert.ok(source.includes("gigo-creative-private"));
   assert.ok(sql.includes("DAILY_IMAGE_QUOTA_EXCEEDED"));
   assert.ok(sql.includes("reserved_neurons + excluded.reserved_neurons <= 8000"));
-  assert.ok(html.includes("free-only image generation"));
+  assert.ok(html.includes("Free-only image generation"));
 });
