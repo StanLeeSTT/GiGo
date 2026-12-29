@@ -2219,3 +2219,12 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Previous active version `33297ef9` identified PR #104 site-wide motion and progressive-disclosure foundation. The new dashboard evidence confirms PR #105 superseded it in production.
 - Dashboard currently shows no deployment attributable to PR #106 or PR #107. Do not claim either AI change is live until a later Cloudflare serving-version check confirms it.
 - Both deployment entries show 0 requests/sec at the captured moment; this is not evidence of end-to-end app correctness or AI provider health.
+
+
+## AI provider timeout reliability fix — 2026-12-29
+
+- Source audit found that `src/assistant/providers.ts` used an unbounded `fetch` for model requests. A stalled provider could hold an assistant turn until the outer request/client timeout.
+- Opened isolated branch `fix/assistant-provider-timeouts`. Each provider request now has a 60-second `AbortSignal.timeout`; timeout/interruption is reported distinctly and the provider pool continues to the next eligible provider/key according to its existing rules.
+- Existing HTTP 429 handling remains unchanged: GiGo cools down that provider and does not rotate keys to bypass its rate limit. No provider order, credentials, quota, model selection, autonomy policy or external-action behavior is changed.
+- Added regression assertions to `tests/assistant-network-recovery.test.mjs` for bounded timeout, fallback continuation and 429 non-evasion.
+- This change is source-only and is not yet CI-verified, merged or deployed. Verify exact-head GiGo checks and TypeScript typecheck before merge. No secrets, provider settings, database records, migrations, email or external actions were changed.
