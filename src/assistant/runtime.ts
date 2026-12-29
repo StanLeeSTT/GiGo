@@ -1082,7 +1082,10 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
             } catch {
               result = { error: "The requested workspace operation failed. No success is being reported." };
             }
-            await writeAutonomyAudit(env, { ...auditBase, decision: result.error ? "failed" : "completed", reason_code: result.error ? "TOOL_FAILED" : "TOOL_COMPLETED", idempotency_key: String(currentMessageId || "no-message") + ":" + callId + ":result", result_summary: result.error ? String(result.error).slice(0,1000) : "Tool returned successfully." });
+            const resultAudited = await writeAutonomyAudit(env, { ...auditBase, decision: result.error ? "failed" : "completed", reason_code: result.error ? "TOOL_FAILED" : "TOOL_COMPLETED", idempotency_key: String(currentMessageId || "no-message") + ":" + callId + ":result", result_summary: result.error ? String(result.error).slice(0,1000) : "Tool returned successfully." });
+            if (!resultAudited) {
+              result.audit_warning = "The tool returned, but GiGo could not confirm that its result was recorded in the autonomy audit log. Check the workspace and audit history before repeating any operation.";
+            }
           }
         }
         toolActivity.push({ name: name || "unknown_tool", status: result.error ? "failed" : "completed" });
