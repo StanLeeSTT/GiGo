@@ -28,3 +28,11 @@ test("over-budget tool calls emit a deferred progress event without execution", 
   assert.match(runtime, /Tool batch limit reached; action was deferred and not executed/);
   assert.match(runtime, /type: "tool_skipped"/);
 });
+
+ 
+test("assistant exposes a successful tool result whose completion audit could not be recorded", () => {
+  assert.match(runtime, /const resultAudited = await writeAutonomyAudit/);
+  assert.match(runtime, /if \(!resultAudited\)/);
+  assert.match(runtime, /result\.audit_warning = "The tool returned, but GiGo could not confirm that its result was recorded in the autonomy audit log/);
+  assert.match(runtime, /Check the workspace and audit history before repeating any operation/);
+});
