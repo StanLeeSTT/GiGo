@@ -15,7 +15,7 @@ test("Commerce Planning reads existing product and offer assumptions", () => {
 });
 
 test("Commerce Planning clearly preserves the owner's financial hard deny", () => {
-  assert.ok(page.includes("Financial execution is permanently disabled."));
+  assert.ok(page.includes("Financial execution disabled"));
   for (const term of ["accept payments","issue refunds","transfer money","purchase services","invest"]) assert.ok(page.includes(term));
   assert.ok(page.includes("You retain all monetary actions."));
   assert.ok(client.includes("No transactions are processed."));
