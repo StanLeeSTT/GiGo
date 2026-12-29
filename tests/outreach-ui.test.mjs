@@ -9,7 +9,7 @@ test("Outreach Studio uses real authenticated campaign APIs and preparation-only
   assert.ok(html.includes('id="recipient-form"'));
   assert.ok(html.includes('id="template-form"'));
   assert.ok(html.includes('id="approval-form"'));
-  assert.ok(html.includes("Preparation only — no messages are sent from this page."));
+  assert.ok(html.includes("Preparation only · live delivery is not connected"));
   assert.ok(js.includes("/api/v1/outreach/campaigns"));
   assert.ok(js.includes("/kind"));
   assert.ok(js.includes("/eligibility"));
