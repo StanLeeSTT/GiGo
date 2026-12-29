@@ -2159,3 +2159,14 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Preserved all IDs used by research.js. Static check: 36 unique selector IDs present; div/section/details/nav/form tag counts balanced. No backend/API/schema changes and no collection/provider/external action started.
 - Exact-head CI for PR #103 is pending at this checkpoint; no authenticated browser visual QA or production deployment performed.
 - Next: confirm exact-head GiGo checks and TypeScript typecheck. Review the markup, then merge only when checks pass. Do not claim production rollout until the serving Worker revision is verified.
+
+
+## 2026-12-29 — Research UX redesign merged
+
+- PR #103 merged to `main` as `97ebc4573cf9fa97c4c039110b4e8b7d4f808a1c`.
+- Research page now has anchored navigation and clear sections for new brief, saved briefs and web collection. Optional Maxun robot service and secondary private documents, exact evidence passages, claim/evidence links and saved source/opportunity registers are progressively disclosed. Existing research.js IDs/handlers remain intact.
+- Static validation: 36 unique JS selector IDs are present in research.html; div/section/details/nav/form tag counts balanced.
+- Exact merged head `9ed7182754f2c19dc41121faa0bb933808d2a40f`: GiGo checks runs 52507031269 (push) and 52507035634 (PR) passed; TypeScript typecheck run 52507035666 passed.
+- Settings UX PR #102 is also merged as `cc7aa1585bce3e71b53082811bbca11730113be4`; checks 52506505431 and 52506509827 passed.
+- No authenticated browser visual QA or production Worker rollout has been independently verified for either page. Do not say the UI is live based only on merge/CI. No collection jobs, provider changes, email, external messaging, publishing or financial actions were performed.
+- Next: request/perform an authenticated visual walkthrough on a confirmed preview revision, refine based on actual rendered behavior, then independently verify production deployment if authorised.
