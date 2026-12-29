@@ -617,3 +617,62 @@ input,textarea,select{accent-color:#70d8d0}
 .research-disclosure :is(h3,p){overflow-wrap:anywhere}
 .research-nav a:focus-visible,.research-disclosure summary:focus-visible{outline:2px solid #6ddcf0;outline-offset:3px}
 @media(max-width:760px){.research-panel,#research-detail{padding:15px}.research-nav{margin-right:-17px;padding-right:17px}#research-detail>.card-grid{grid-template-columns:1fr}#collection-engine>.form-actions{display:grid;grid-template-columns:1fr}#collection-engine>.form-actions button{width:100%}}
+
+
+/* Site-wide motion and progressive disclosure foundation.
+   Motion is purposeful, brief and disabled when the user requests reduced motion. */
+:root{
+  --motion-fast:150ms;
+  --motion-base:240ms;
+  --motion-slow:420ms;
+  --ease-standard:cubic-bezier(.2,.75,.25,1);
+}
+@keyframes gigo-enter{
+  from{opacity:0;transform:translate3d(0,12px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+@keyframes gigo-soft-glow{
+  0%,100%{box-shadow:0 0 0 rgba(99,211,190,0)}
+  50%{box-shadow:0 0 24px rgba(99,211,190,.09)}
+}
+.main-content>:is(.topbar,.welcome-section,.assistant-hero,.section-block,.notice,.research-panel){
+  animation:gigo-enter var(--motion-slow) var(--ease-standard) both;
+}
+.main-content>:nth-child(2){animation-delay:35ms}
+.main-content>:nth-child(3){animation-delay:70ms}
+.main-content>:nth-child(4){animation-delay:105ms}
+.main-content>:nth-child(5){animation-delay:140ms}
+.nav-link,.primary-button,.secondary-button,.card,.module-workbench,.section-block,.notice{
+  transition:background-color var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard),
+    color var(--motion-fast) ease,
+    box-shadow var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-standard);
+}
+.nav-link:hover{transform:translateX(2px)}
+.primary-button:hover,.secondary-button:hover{transform:translateY(-1px)}
+.primary-button:active,.secondary-button:active{transform:translateY(0) scale(.985)}
+.card:hover,.module-workbench:hover{border-color:color-mix(in srgb,var(--accent) 34%,var(--line));box-shadow:0 12px 30px rgba(0,0,0,.16)}
+:where(button,a,input,select,textarea,summary):focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+:where(details)>summary{
+  cursor:pointer;
+  transition:color var(--motion-fast) ease,background-color var(--motion-fast) ease;
+}
+:where(details)>summary:hover{color:var(--text)}
+:where(details[open])>summary{color:var(--accent)}
+:where(details[open])>:not(summary){
+  animation:gigo-enter var(--motion-base) var(--ease-standard) both;
+}
+:where(details)>summary::marker{color:var(--accent)}
+/* Avoid motion being a prerequisite for understanding or operating GiGo. */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}
