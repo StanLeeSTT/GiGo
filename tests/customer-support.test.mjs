@@ -18,7 +18,7 @@ test("Customer Success cases are owner-scoped and bounded", () => {
 
 test("Customer Success UI stores response drafts without external delivery", () => {
   for (const id of ["case-form","customer-status","case-list","refresh-cases"]) assert.ok(page.includes('id="'+id+'"'));
-  assert.ok(page.includes("Internal support tracking only."));
+  assert.ok(page.includes("Internal support only"));
   assert.ok(client.includes("/api/v1/customers/cases"));
   assert.ok(client.includes("Response draft (not sent)"));
   assert.ok(client.includes("No customer was contacted."));
