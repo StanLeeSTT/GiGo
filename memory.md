@@ -3779,3 +3779,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - CSS is scoped to Settings classes. No backend/API, schema, provider, secret, quota, autonomy or email behavior changed.
 - Exact head `de1b844fc642f81ac80a7269cac9c61a76a2d829`: full GiGo checks and TypeScript typecheck passed (GiGo checks run 52506339211 and 52506351662; typecheck run 52506351665). No authenticated browser visual QA has been performed. PR #102 is open and not merged at this checkpoint.
 - No production deployment or live setting changes performed. Next: finish visual/source review, merge only after review, then independently verify deployment if a deploy is authorised. Continue with Research UX as a separate focused change after Settings.
+
+
+## Settings UX redesign merged — 2026-12-29
+
+- PR #102 merged to `main` as `cc7aa1585bce3e71b53082811bbca11730113be4`.
+- Settings now has compact anchored navigation and clearly grouped Identity & email, Autonomy & safety, Integration readiness, AI provider pool, Collection provider quotas and Telegram sections. Secondary audit/approval history and advanced provider configuration are progressively disclosed with native accessible details elements.
+- Preserved existing Settings JavaScript IDs, handlers, safety language, quota limits and permission boundaries. CSS additions are scoped to Settings. No API/backend/schema/provider/secret/quota or autonomy behavior changed.
+- Exact merged head `e2707bce24f44433a054d7809e7270192a5c8523`: GiGo checks run 52506505431 and TypeScript typecheck run 52506509827 passed. Earlier corrected head also passed runs 52506339211/52506351662/52506351665.
+- No production deployment or authenticated browser visual QA performed. Do not claim the redesigned Settings is live until the serving Worker revision is independently verified. Continue with the Research page UX pass as a separate change.
