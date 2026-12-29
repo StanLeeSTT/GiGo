@@ -2149,3 +2149,13 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Exact merged head `e2707bce24f44433a054d7809e7270192a5c8523`: full GiGo checks run 52506505431 and TypeScript typecheck run 52506509827 passed. Earlier corrected head also passed 52506339211/52506351662/52506351665.
 - No production deployment or authenticated browser visual QA has been performed. The merge is not evidence that the production Worker serves this UI yet.
 - Next: begin a focused Research UX redesign with a clear research brief/collection entry point, a compact saved-brief list and progressively disclosed evidence/review tooling. Preserve all research forms, data IDs, evidence provenance and safe-collection constraints. Run exact-head CI, then verify deployment separately if authorised.
+
+
+## 2026-12-29 — Research UX redesign (PR #103 in review)
+
+- Branch `feat/research-ux-redesign`; PR #103: https://github.com/StanLeeSTT/GiGo/pull/103.
+- `public/research.html`: navigation anchors for New brief, Saved briefs and Web collection; clearer entry path through brief creation and saved work; optional Maxun section and secondary private documents, exact evidence passages, claims/evidence links and saved source/opportunity registers moved into native disclosures.
+- `public/styles.css`: scoped responsive Research panels, sticky navigation, disclosure styling and keyboard focus states.
+- Preserved all IDs used by research.js. Static check: 36 unique selector IDs present; div/section/details/nav/form tag counts balanced. No backend/API/schema changes and no collection/provider/external action started.
+- Exact-head CI for PR #103 is pending at this checkpoint; no authenticated browser visual QA or production deployment performed.
+- Next: confirm exact-head GiGo checks and TypeScript typecheck. Review the markup, then merge only when checks pass. Do not claim production rollout until the serving Worker revision is verified.
