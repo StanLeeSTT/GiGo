@@ -3808,3 +3808,15 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Exact merged head `9ed7182754f2c19dc41121faa0bb933808d2a40f`: full GiGo checks run 52507031269 and 52507035634 passed; TypeScript typecheck run 52507035666 passed.
 - Neither Settings nor Research changes have been independently visually inspected in an authenticated browser or verified on the production Worker. These merges are source changes only. No collection, provider, email, external or financial actions were performed.
 - Next: obtain an authenticated visual walkthrough of Settings and Research at a preview/production version before further polish. Production deployment/serving revision needs separate confirmation; do not infer it from GitHub merge or CI.
+
+
+## 2026-12-29 — Site-wide motion and disclosure foundation (PR preparation)
+
+- Started branch `feat/sitewide-motion-disclosure` from the verified main head `5f5bb89d34ceb595b258c1d16fdeaa8ec909cb3f`.
+- Added a shared motion layer in `public/styles.css`: brief page entrance transitions, subtle navigation/button/card feedback, consistent keyboard focus indication and animated expansion for native disclosures.
+- Added a `prefers-reduced-motion: reduce` override so motion is removed for users who request it. No content or safety guidance is hidden by this CSS; detailed copy should be placed inside a relevant closed-by-default disclosure only after reviewing its context and runtime dependencies.
+- Added `tests/sitewide-motion-disclosure.test.mjs` to assert the motion, reduced-motion and focus foundations.
+- Commits: `0ca102a146171bcbbd4ad6b04a797aa90ffa1299` (CSS), `4da9a98f10de01b988a7ef688e55ea741cc7b27a` (test).
+- Not yet CI-verified, PR not opened, not merged or deployed. No authenticated visual QA has been performed. No backend, AI runtime, provider, database, secret, autonomy, email or external-action behavior changed.
+- Current main remains `5f5bb89d34ceb595b258c1d16fdeaa8ec909cb3f`; open PR #79 (Cloudflare Pages domain preparation) remains separate and unmerged.
+- Next: run exact-head GiGo checks and TypeScript typecheck; fix any issues; then continue page-by-page content audit and progressive disclosure. Preserve concise primary actions/status, keep long secondary explanations collapsed until opened, and show warnings inline only when the relevant condition actually applies. Follow with authenticated preview QA and reduced-motion/mobile checks before any production rollout.
