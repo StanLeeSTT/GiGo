@@ -2140,3 +2140,12 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Exact head `de1b844fc642f81ac80a7269cac9c61a76a2d829`: full GiGo checks passed on runs 52506339211 (push) and 52506351662 (PR); TypeScript typecheck passed on run 52506351665. PR #102 remains open/not merged. No authenticated browser visual QA has been performed.
 - No production deployment, settings mutation, provider/secret/quota changes, emails or external actions occurred.
 - Next: complete review and merge after approval; only then consider production deployment and verify the actual serving version. Proceed to a separate Research UX pass after Settings.
+
+
+## 2026-12-29 — Settings UX redesign merged
+
+- PR #102 merged to `main` as `cc7aa1585bce3e71b53082811bbca11730113be4`.
+- Updated `public/settings.html` and `public/styles.css`: section navigation and panels for identity/email, autonomy/safety, integration readiness, AI providers, collection quotas and Telegram; secondary audit, approvals and advanced provider-pool format are placed in native accessible disclosures. Existing Settings JS IDs and behavior are preserved.
+- Exact merged head `e2707bce24f44433a054d7809e7270192a5c8523`: full GiGo checks run 52506505431 and TypeScript typecheck run 52506509827 passed. Earlier corrected head also passed 52506339211/52506351662/52506351665.
+- No production deployment or authenticated browser visual QA has been performed. The merge is not evidence that the production Worker serves this UI yet.
+- Next: begin a focused Research UX redesign with a clear research brief/collection entry point, a compact saved-brief list and progressively disclosed evidence/review tooling. Preserve all research forms, data IDs, evidence provenance and safe-collection constraints. Run exact-head CI, then verify deployment separately if authorised.
