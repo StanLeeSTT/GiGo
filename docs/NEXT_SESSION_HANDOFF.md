@@ -2182,3 +2182,14 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Not yet CI-verified, PR not opened, not merged or deployed. No authenticated visual QA has been performed. No backend, AI runtime, provider, database, secret, autonomy, email or external-action behavior changed.
 - Current main remains `5f5bb89d34ceb595b258c1d16fdeaa8ec909cb3f`; open PR #79 (Cloudflare Pages domain preparation) remains separate and unmerged.
 - Next: run exact-head GiGo checks and TypeScript typecheck; fix any issues; then continue page-by-page content audit and progressive disclosure. Preserve concise primary actions/status, keep long secondary explanations collapsed until opened, and show warnings inline only when the relevant condition actually applies. Follow with authenticated preview QA and reduced-motion/mobile checks before any production rollout.
+
+
+## 2026-12-29 — Contextual module notices (PR preparation)
+
+- Started `feat/contextual-module-notices` from the post-PR-104 main line.
+- Converted long, always-visible explanatory notices into native, closed-by-default disclosures on Marketing, Outreach, Commerce, Creative Studio, Customers and Analytics. Each keeps a concise operational constraint visible in its summary while preserving the complete explanatory text behind explicit user interaction.
+- Preserved the core boundaries: no publishing or campaign sending from Marketing; Outreach remains preparation-only and recipient authorization/audience registration requirements remain stated; financial execution remains disabled; image generation remains free-only with no paid fallback; customer support remains internal-only; Analytics remains evidence-based and explicitly not accounting/ROI.
+- Left Operations Centre's scheduler heartbeat notice untouched because its status is live and condition-dependent; a degraded or missing heartbeat must remain visible when detected. Also left hidden Whop setup guidance and event-driven status regions untouched.
+- Added `tests/contextual-module-notices.test.mjs` for the disclosure and policy-preservation behaviour.
+- This branch is not yet CI-verified, merged or deployed. No runtime, API, database, AI provider, quota, secret, autonomy, email or external-action behaviour changed.
+- Next: run full exact-head CI; fix any failure; merge only after green. Then audit remaining module descriptions and implement event-triggered notices where the code exposes reliable state. Authenticated visual QA remains necessary.
