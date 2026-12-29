@@ -3840,3 +3840,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Changes in progress: whole-token matching for memory and conversation relevance, shared memory-search ranking, and broader workspace-context triggers for continuation/completion/remaining-work requests.
 - Regression tests cover substring false positives and continuation/remaining-development prompts.
 - No database, provider, autonomy, email, external-action or financial execution behavior changed. CI and merge status pending.
+
+
+## 2026-12-29 — Assistant tool-progress accuracy (in progress)
+
+- Started isolated branch `fix/assistant-tool-progress-reasons` after merging AI context retrieval PR #106.
+- Fixed a misleading progress reason: invalid JSON tool arguments were incorrectly labelled as a batch-limit event.
+- Added explicit `tool_skipped` progress for calls deferred by the five-call-per-round execution budget, so the live assistant UI can explain why they did not execute.
+- Added regression assertions in `tests/assistant-tool-call-budget.test.mjs`.
+- Tool execution limits and autonomy gates are unchanged; no deferred or invalid call is executed. CI and merge pending.
