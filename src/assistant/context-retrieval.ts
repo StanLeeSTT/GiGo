@@ -18,19 +18,25 @@ function normalized(value: unknown): string {
   return String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+function tokens(value: unknown): Set<string> {
+  return new Set(normalized(value).split(" ").filter(Boolean));
+}
+
 function phraseMatch(query: string, content: unknown): boolean {
   const phrase = normalized(query);
-  return phrase.length >= 8 && normalized(content).includes(phrase);
+  const haystack = normalized(content);
+  return phrase.length >= 8 && (haystack === phrase || haystack.startsWith(phrase + " ")
+    || haystack.endsWith(" " + phrase) || haystack.includes(" " + phrase + " "));
 }
 
 export function rankMemoryContext(query: string, rows: ContextRow[], limit = 8): Array<ContextRow & { relevance: number }> {
   const terms = contextTerms(query);
   if (!terms.length || !Array.isArray(rows)) return [];
   return rows.map(row => {
-    const category = normalized(row.category);
-    const content = normalized(row.content);
-    const matched = terms.filter(term => content.includes(term) || category.includes(term));
-    const score = matched.reduce((sum, term) => sum + (content.includes(term) ? 2 : 1), 0)
+    const category = tokens(row.category);
+    const content = tokens(row.content);
+    const matched = terms.filter(term => content.has(term) || category.has(term));
+    const score = matched.reduce((sum, term) => sum + (content.has(term) ? 2 : 1), 0)
       + (phraseMatch(query, row.content) ? 6 : 0)
       + (phraseMatch(query, row.category) ? 2 : 0);
     return { row, score };
@@ -45,8 +51,8 @@ export function rankConversationContext(query: string, rows: ContextRow[], limit
   const terms = contextTerms(query);
   if (!terms.length || !Array.isArray(rows)) return [];
   return rows.map(row => {
-    const content = normalized(row.content);
-    const matched = terms.filter(term => content.includes(term));
+    const content = tokens(row.content);
+    const matched = terms.filter(term => content.has(term));
     const score = matched.length * 2
       + (phraseMatch(query, row.content) ? 6 : 0)
       + (row.role === "user" ? 1 : 0);
@@ -65,5 +71,5 @@ export function rankConversationContext(query: string, rows: ContextRow[], limit
 
 /** Load current project/task/job state only for requests that imply resuming or planning work. */
 export function shouldLoadWorkspaceContext(query: string): boolean {
-  return /\b(start|startup|resume|continue|what next|next steps|status|progress|project|projects|task|tasks|job|jobs|schedule|schedules|plan|planning|blocked|overdue|briefing|brief me|what remains|work remains|unfinished work|outstanding work|pending work)\b/i.test(query);
+  return /\b(start|startup|resume|continue|finish|complete|completion|wrap up|what next|next steps|status|progress|project|projects|development|task|tasks|job|jobs|schedule|schedules|plan|planning|blocked|overdue|briefing|brief me|what remains|what is left|what's left|left to do|remaining|work remains|unfinished work|outstanding work|pending work)\b/i.test(query);
 }

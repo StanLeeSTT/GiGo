@@ -2193,3 +2193,12 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Added `tests/contextual-module-notices.test.mjs` for the disclosure and policy-preservation behaviour.
 - This branch is not yet CI-verified, merged or deployed. No runtime, API, database, AI provider, quota, secret, autonomy, email or external-action behaviour changed.
 - Next: run full exact-head CI; fix any failure; merge only after green. Then audit remaining module descriptions and implement event-triggered notices where the code exposes reliable state. Authenticated visual QA remains necessary.
+
+
+## 2026-12-29 — AI context retrieval precision hardening (in progress)
+
+- Started isolated branch `fix/assistant-context-token-matching` from main after PR #105 merged.
+- Audit found substring-based lexical matching could treat short terms as matches inside unrelated words (for example, `art` inside `marketing`). Memory search also duplicated ranking logic rather than using the shared context ranker.
+- Changes in progress: whole-token matching for memory and conversation relevance, shared memory-search ranking, and broader workspace-context triggers for continuation/completion/remaining-work requests.
+- Regression tests cover substring false positives and continuation/remaining-development prompts.
+- No database, provider, autonomy, email, external-action or financial execution behavior changed. CI and merge status pending.
