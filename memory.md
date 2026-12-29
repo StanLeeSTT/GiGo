@@ -3788,3 +3788,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Preserved existing Settings JavaScript IDs, handlers, safety language, quota limits and permission boundaries. CSS additions are scoped to Settings. No API/backend/schema/provider/secret/quota or autonomy behavior changed.
 - Exact merged head `e2707bce24f44433a054d7809e7270192a5c8523`: GiGo checks run 52506505431 and TypeScript typecheck run 52506509827 passed. Earlier corrected head also passed runs 52506339211/52506351662/52506351665.
 - No production deployment or authenticated browser visual QA performed. Do not claim the redesigned Settings is live until the serving Worker revision is independently verified. Continue with the Research page UX pass as a separate change.
+
+
+## Research UX redesign in review — 2026-12-29 (PR #103)
+
+- Branch `feat/research-ux-redesign`, PR #103: https://github.com/StanLeeSTT/GiGo/pull/103.
+- Added compact navigation for new research brief, saved briefs and web collection; reorganised the page around creating a brief, selecting saved work and then reviewing evidence.
+- Optional Maxun robot management and secondary private-document, exact-passage, claim-link and saved-record areas are progressively disclosed using native details elements. Primary brief, saved-brief and safe-collection paths remain visible.
+- Research source/runtime IDs and handlers are preserved. Source validation confirms all 36 unique IDs referenced by research.js exist in research.html; div/section/details/nav/form tags are balanced.
+- Research-specific responsive panel/navigation/disclosure styles added. No backend/API/schema, collection, provider or data behavior changed. No collection job or external action was started.
+- PR #103 is open; exact-head CI is running at the time of this note. No authenticated browser visual QA or production deployment performed.
