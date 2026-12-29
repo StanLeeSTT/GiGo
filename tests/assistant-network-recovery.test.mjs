@@ -22,3 +22,18 @@ test("shared API distinguishes request timeout/interruption from generic network
   assert.match(shared, /error\?\.name==="TimeoutError"\|\|error\?\.name==="AbortError"/);
   assert.match(shared, /GiGo may still have completed it/);
 });
+
+test("AI provider requests have a bounded timeout and continue through eligible fallbacks", async () => {
+  const providers = await readFile(new URL("../src/assistant/providers.ts", import.meta.url), "utf8");
+  assert.match(providers, /AI_PROVIDER_REQUEST_TIMEOUT_MS\s*=\s*60_000/);
+  assert.match(providers, /signal:\s*AbortSignal\.timeout\(AI_PROVIDER_REQUEST_TIMEOUT_MS\)/);
+  assert.match(providers, /Provider \$\{entry\.provider\} timed out; GiGo will try another eligible provider\./);
+  assert.match(providers, /for \(const entry of eligible\)/);
+  assert.doesNotMatch(providers, /catch\s*\{\s*lastError = `Provider \$\{entry\.provider\} could not be reached/);
+});
+
+test("provider timeout does not rotate keys to bypass a provider rate limit", async () => {
+  const providers = await readFile(new URL("../src/assistant/providers.ts", import.meta.url), "utf8");
+  assert.match(providers, /result\.status === 429/);
+  assert.match(providers, /will not rotate keys to bypass that limit/);
+});
