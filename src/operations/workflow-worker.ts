@@ -127,7 +127,7 @@ async function collectActionResult(
 }
 
 function isTransientWorkflowError(message: string): boolean {
-  return /(?:\\b429\\b|\\b5\\d\\d\\b|timeout|timed out|network|fetch failed|connection reset|temporarily unavailable)/i.test(message);
+  return /(?:\b429\b|\b5\d\d\b|timeout|timed out|network|fetch failed|connection reset|temporarily unavailable)/i.test(message);
 }
 
 async function finishStep(
