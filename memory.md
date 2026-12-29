@@ -3890,3 +3890,10 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Post-merge source review identified over-escaped regex word-boundary tokens in PR #110, so HTTP 429/5xx message matching was not correct despite the timeout regression passing.
 - Branch `fix/workflow-retry-error-classification` corrects the expression, excludes malformed-response classification, and adds explicit HTTP 503 retry coverage. Require exact-head GiGo checks and TypeScript typecheck before merge.
 - No production deployment, migration, feature flag or external action changed.
+
+
+## 2026-12-29 — workflow preflight recovery hardening (PR preparation)
+- Follow-up audit found owner pause-state and observe-policy reads occurred outside the worker's retry boundary. Transient preflight failures could escape after a step was leased; audit-write failures were blocked immediately even when caused by temporary upstream outages.
+- New branch `fix/workflow-preflight-recovery` classifies transient policy-read and audit-write errors using the shared bounded retry classifier. Transient failures request the existing 300-second retry; non-transient failures remain blocked fail-closed. No workspace data is read unless both current policy reads and the pre-execution audit succeed.
+- Added regression tests for HTTP 503 during policy preflight and audit persistence, asserting retry scheduling and zero workspace reads.
+- This is not yet CI-verified, merged or deployed. Database RPC remains responsible for retry ceilings and lease fencing. No executor flag, migration, provider, secret, email or external action changed.

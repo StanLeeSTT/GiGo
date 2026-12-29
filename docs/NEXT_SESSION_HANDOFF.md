@@ -2245,3 +2245,11 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Review of merged PR #110 found the regex word-boundary tokens were over-escaped, so numeric HTTP 429/5xx messages would not match as intended. A timeout test passed, masking the gap.
 - Follow-up branch `fix/workflow-retry-error-classification` corrects the regex, removes malformed-response classification as transient, and adds an HTTP 503 regression test.
 - Treat PR #110 as merged but this precision fix as pending CI/merge. No production deployment or external execution.
+
+
+## 2026-12-29 — workflow preflight recovery hardening (PR preparation)
+- Main baseline: `0d4b8d2a47d2d37e1943b08074fc7927678f872f`; branch: `fix/workflow-preflight-recovery`.
+- Audited `src/operations/workflow-worker.ts`: pause-state and observe-policy reads were outside the retry boundary. A transient network/HTTP failure could escape after lease claim. Audit persistence errors were converted directly to blocked, even when temporary.
+- The branch routes transient policy-preflight and audit-write failures through the existing DB-bounded 300-second retry outcome. Non-transient failures remain fail-closed; no workspace data is read before policy and audit success.
+- Added tests for HTTP 503 policy-read and audit-write failures, verifying retry scheduling and no workspace read.
+- Exact-head GiGo checks and TypeScript typecheck are required before merge. No migration, feature flag, production deployment, email, external action or financial execution changed. Keep `WORKFLOW_EXECUTOR_ENABLED=false`.

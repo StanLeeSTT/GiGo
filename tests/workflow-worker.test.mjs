@@ -130,6 +130,49 @@ test("read-only workflow worker rejects non-observe action classes and non-empty
   }
 });
 
+test("read-only workflow worker retries transient owner-policy preflight failures without reading workspace data", async () => {
+  const calls = [];
+  const result = await runOneReadOnlyWorkflowStep({
+    sha256Hex: async () => "1".repeat(64),
+    serviceRest: async (path, method = "GET", body) => {
+      calls.push({ path, method, body });
+      if (path.includes("gigo_claim_workflow_step")) return [claimedStep()];
+      if (path.includes("autonomy_control_state")) throw new Error("HTTP 503 service unavailable");
+      if (path.includes("autonomy_policies")) return [{ enabled: true, require_approval: false, policy_version: 1 }];
+      if (path.includes("gigo_finish_workflow_step")) return true;
+      throw new Error("Unexpected call " + path);
+    }
+  });
+  assert.equal(result.outcome, "retry_scheduled");
+  assert.equal(calls.some(call => call.path.includes("/rest/v1/projects?")), false);
+  const finish = calls.find(call => call.path.includes("gigo_finish_workflow_step"));
+  assert.equal(finish.body.p_outcome, "retry");
+  assert.equal(finish.body.p_retry_delay_seconds, 300);
+  assert.equal(finish.body.p_evidence.fail_closed, true);
+});
+
+test("read-only workflow worker retries transient audit-write failures and never reads workspace data", async () => {
+  const calls = [];
+  const result = await runOneReadOnlyWorkflowStep({
+    sha256Hex: async () => "2".repeat(64),
+    serviceRest: async (path, method = "GET", body) => {
+      calls.push({ path, method, body });
+      if (path.includes("gigo_claim_workflow_step")) return [claimedStep()];
+      if (path.includes("autonomy_control_state")) return [{ is_paused: false }];
+      if (path.includes("autonomy_policies")) return [{ enabled: true, require_approval: false, policy_version: 2 }];
+      if (path.includes("autonomy_audit_events")) throw new Error("HTTP 503 audit temporarily unavailable");
+      if (path.includes("gigo_finish_workflow_step")) return true;
+      throw new Error("Unexpected call " + path);
+    }
+  });
+  assert.equal(result.outcome, "retry_scheduled");
+  assert.equal(calls.some(call => call.path.includes("/rest/v1/projects?")), false);
+  const finish = calls.find(call => call.path.includes("gigo_finish_workflow_step"));
+  assert.equal(finish.body.p_outcome, "retry");
+  assert.equal(finish.body.p_evidence.audit_written, false);
+  assert.equal(finish.body.p_evidence.fail_closed, true);
+});
+
 test("scheduled workflow executor remains disabled by default until a controlled read-only run is approved", () => {
   const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
   const index = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");

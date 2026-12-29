@@ -126,6 +126,10 @@ async function collectActionResult(
   return { action, count: records.length, possibly_truncated: records.length === 100, records };
 }
 
+function isTransientWorkflowError(message: string): boolean {
+  return /(?:\b429\b|\b5\d\d\b|timeout|timed out|network|fetch failed|connection reset|temporarily unavailable)/i.test(message);
+}
+
 async function finishStep(
   rest: WorkflowWorkerRest,
   step: WorkflowWorkerRow,
@@ -177,10 +181,21 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     input: step.input ?? {}
   }));
 
-  const [pauseRows, policies] = await Promise.all([
-    rest("/rest/v1/autonomy_control_state?select=is_paused&user_id=eq." + encodeFilter(userId) + "&limit=1") as Promise<WorkflowWorkerRow[]>,
-    rest("/rest/v1/autonomy_policies?select=enabled,require_approval,policy_version&user_id=eq." + encodeFilter(userId) + "&scope=eq.observe&limit=1") as Promise<WorkflowWorkerRow[]>
-  ]);
+  let pauseRows: WorkflowWorkerRow[];
+  let policies: WorkflowWorkerRow[];
+  try {
+    [pauseRows, policies] = await Promise.all([
+      rest("/rest/v1/autonomy_control_state?select=is_paused&user_id=eq." + encodeFilter(userId) + "&limit=1") as Promise<WorkflowWorkerRow[]>,
+      rest("/rest/v1/autonomy_policies?select=enabled,require_approval,policy_version&user_id=eq." + encodeFilter(userId) + "&scope=eq.observe&limit=1") as Promise<WorkflowWorkerRow[]>
+    ]);
+  } catch (error) {
+    const message = (error instanceof Error ? error.message : "WORKFLOW_POLICY_PREFLIGHT_FAILED").slice(0, 900);
+    const transient = isTransientWorkflowError(message);
+    const finished = await finishStep(rest, step, transient ? "retry" : "blocked", {}, {
+      preflight_complete: false, retryable: transient, fail_closed: true
+    }, message);
+    return { claimed: true, outcome: finished ? (transient ? "retry_scheduled" : "blocked_preflight_failed") : "stale_lease", step_id: stepId };
+  }
   const pause = Array.isArray(pauseRows) && pauseRows.length === 1 ? pauseRows[0] : null;
   const policy = Array.isArray(policies) && policies.length === 1 ? policies[0] : null;
   const input = step.input && typeof step.input === "object" && !Array.isArray(step.input) ? step.input as WorkflowWorkerRow : null;
@@ -207,7 +222,10 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
             ? "OBSERVE_POLICY_REQUIRES_APPROVAL"
             : "CURRENT_OBSERVE_POLICY_ALLOWED";
 
-  const audit = await rest("/rest/v1/autonomy_audit_events", "POST", {
+  let audit = false;
+  let auditError = "";
+  try {
+    await rest("/rest/v1/autonomy_audit_events", "POST", {
     user_id: userId,
     tool_name: "workflow:" + action,
     action_class: "observe",
@@ -218,11 +236,19 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     intent_sha256: intentHash,
     idempotency_key: idempotencyKey,
     result_summary: permitted ? "Read-only workflow step authorized. Result SHA-256 and verification evidence are stored on the step only after lease-fenced completion." : "Workflow step blocked before data access."
-  }, "return=minimal").then(() => true).catch(() => false);
+
+    }, "return=minimal");
+    audit = true;
+  } catch (error) {
+    auditError = (error instanceof Error ? error.message : "AUTONOMY_AUDIT_WRITE_FAILED").slice(0, 900);
+  }
 
   if (!audit) {
-    const finished = await finishStep(rest, step, "blocked", {}, { audit_written: false }, "AUTONOMY_AUDIT_WRITE_FAILED");
-    return { claimed: true, outcome: finished ? "blocked_audit_unavailable" : "stale_lease", step_id: stepId };
+    const transient = isTransientWorkflowError(auditError);
+    const finished = await finishStep(rest, step, transient ? "retry" : "blocked", {}, {
+      audit_written: false, retryable: transient, fail_closed: true
+    }, auditError || "AUTONOMY_AUDIT_WRITE_FAILED");
+    return { claimed: true, outcome: finished ? (transient ? "retry_scheduled" : "blocked_audit_unavailable") : "stale_lease", step_id: stepId };
   }
   if (!permitted) {
     const finished = await finishStep(rest, step, "blocked", {}, { audit_written: true, reason_code: reason }, reason);
@@ -250,7 +276,7 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     const message = (error instanceof Error ? error.message : "WORKFLOW_STEP_EXECUTION_FAILED").slice(0, 900);
     // Retry only failures that may clear without changing the workflow plan.
     // Validation, unsupported-result and size errors remain terminal.
-    const transient = /(?:\b429\b|\b5\d\d\b|timeout|timed out|network|fetch failed|connection reset|temporarily unavailable)/i.test(message);
+    const transient = isTransientWorkflowError(message);
     const finished = await finishStep(
       rest,
       step,
