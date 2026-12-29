@@ -71,5 +71,5 @@ export function rankConversationContext(query: string, rows: ContextRow[], limit
 
 /** Load current project/task/job state only for requests that imply resuming or planning work. */
 export function shouldLoadWorkspaceContext(query: string): boolean {
-  return /\b(start|startup|resume|continue|what next|next steps|status|progress|project|projects|task|tasks|job|jobs|schedule|schedules|plan|planning|blocked|overdue|briefing|brief me|what remains|work remains|unfinished work|outstanding work|pending work)\b/i.test(query);
+  return /\b(start|startup|resume|continue|finish|complete|completion|wrap up|what next|next steps|status|progress|project|projects|development|task|tasks|job|jobs|schedule|schedules|plan|planning|blocked|overdue|briefing|brief me|what remains|what is left|what's left|left to do|remaining|work remains|unfinished work|outstanding work|pending work)\b/i.test(query);
 }
