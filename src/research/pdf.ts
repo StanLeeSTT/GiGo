@@ -26,7 +26,6 @@ export async function extractPdfResearchPages(bytes: Uint8Array): Promise<PdfTex
   const loadingTask = getDocument({
     data: bytes,
     useSystemFonts: true,
-    isEvalSupported: false,
     verbosity: 0
   });
   try {
