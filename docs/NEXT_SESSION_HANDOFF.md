@@ -2322,3 +2322,16 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - The last owner-provided Cloudflare dashboard evidence remains active version `9e959f5a` (PR #113 docs commit), 100% traffic, 0% errors, with manual version `eb7dca91` Ready but not active. No fresh dashboard evidence confirms PRs #114–#119 are serving in production. Do not claim these commits are production-live based only on CI/preview build results.
 - No workflow was created or executed; no production migration/flag/secret/schedule, email, external message, publishing or financial action changed.
 - Next: continue the bounded read-only workflow review and Operations Centre UX; obtain separate approval before applying migrations 0067 and 0068; verify active Cloudflare version and persisted scheduler heartbeat after an approved deployment. Keep external and financial execution disabled.
+
+
+## 2026-12-30 — Production rollout: workflow migrations 0067 and 0068
+
+- Owner explicitly approved applying migrations 0067 and 0068 to the GiGo production Supabase project. Target project: `evluebrvgleewebddhjl` (GiGo, eu-west-1, PostgreSQL 17.12, ACTIVE_HEALTHY).
+- Applied `0067_resume_completed_workflows` successfully. Supabase migration history version: `20261230003951`.
+- Applied `0068_serialize_workflow_claims_with_lifecycle` successfully, after 0067. Supabase migration history version: `20261230003955`.
+- Post-apply migration history confirms both entries are present, following 0066. SQL verification confirms the updated definitions of `gigo_control_workflow(uuid,text)` and `gigo_claim_workflow_step(integer)` are installed.
+- Privilege verification: owner control RPC is executable by authenticated users only (not anon or service_role); claim RPC is executable by service_role only (not authenticated or anon). Claim RPC remains SECURITY INVOKER; control RPC remains SECURITY DEFINER with an explicit `auth.uid()` owner check and row ownership filter.
+- Database health and performance issue checks returned no findings. Security warnings were already present before this rollout: leaked-password protection disabled and the existing SECURITY DEFINER linter warnings (including the intentionally owner-authenticated workflow control RPC). Do not claim the security warning set is clean.
+- Read-only production inventory after migration: 4 workflow rows and 4 step rows, all currently `completed`. No workflow was created, claimed or executed as part of this migration rollout.
+- Repository `wrangler.toml` still sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. No scheduler/worker activation, production secret change, external email/message, publishing or financial action occurred.
+- Next: deploy/verify the latest Worker code separately, confirm the active Cloudflare production version, inspect scheduler heartbeat, and continue read-only AI/provider/Operations Centre smoke tests. Keep the executor disabled until a separate bounded execution approval.
