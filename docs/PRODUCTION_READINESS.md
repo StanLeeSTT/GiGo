@@ -300,3 +300,16 @@ YouTube Data API remains catalogue-only. Before enabling it, implement and test 
 - PR #72 pre-merge runs #2004 and #1606 also passed. Run #2004 executed 410 tests with 410 pass, 0 fail.
 - No production deployment was initiated. The Worker/UI must be deployed through the existing Cloudflare production process before the Settings display and audit-history fixes become live. After deployment, verify readiness counts, quota values, and audit history in the signed-in Settings page.
 - Remaining live validation: create a harmless test project and task from the owner's authenticated GiGo Assistant session; perform provider health checks only after the owner explicitly approves quota-consuming requests. Keep collection batches disabled until provider checks and the verified runner are separately reviewed.
+
+
+## Production workflow rollout and runtime verification — 2026-12-30
+
+- The GiGo Supabase project is `evluebrvgleewebddhjl` (eu-west-1, PostgreSQL 17.12, ACTIVE_HEALTHY).
+- Production migration ledger confirms migrations 0063–0068 are applied in order. Migration 0067 (`20261230003951`) reconciles resume to running/queued/completed; migration 0068 (`20261230003955`) serializes claim locking with pause/resume/cancel workflow-row locks.
+- Post-migration SQL inspection confirms the installed function definitions and privilege boundaries: authenticated owner-only control RPC; service-role-only claim RPC; no anon execution; claim RPC remains SECURITY INVOKER.
+- Supabase health and performance checks returned no findings. Security checks still report pre-existing leaked-password protection and SECURITY DEFINER warnings; review those separately rather than suppressing them.
+- Scheduler heartbeat at `2026-12-30 00:40:35 UTC` reported `success`, 1,246 ms duration, zero dispatched/claimed/completed/retried/failed jobs, and no error code. This verifies a recent scheduler tick, not workflow execution.
+- Production inventory showed four existing workflows and four steps, all completed. No workflow was created or executed during this rollout.
+- Repository `wrangler.toml` keeps `WORKFLOW_EXECUTOR_ENABLED = "false"`. The workflow executor remains disabled. Do not change it without a separate, bounded read-only execution approval.
+- Recent GitHub main commit `77f38138e6acc3f93542a4b8b8d442f939193542` passed the full GiGo checks and PostgreSQL workflow concurrency integration. This is source/CI verification, not proof of active Cloudflare deployment.
+- Remaining production gates: confirm active Cloudflare Worker version/traffic; run authenticated UI smoke tests; verify AI provider health and collection-provider credentials; inspect Whop signed webhook/account binding; finish research document extraction and evidence citations; keep email delivery and all financial/external actions disabled until separately reviewed and approved.
