@@ -79,12 +79,15 @@ For the **existing GiGo Supabase project only**, the convenience one-file SQL bu
 
 **Existing-project status:** the owner confirmed that migrations `0052_supabase_private_research_storage.sql` and `0053_allow_all_research_file_types.sql` were successfully applied, and previously reported applying `0049`–`0051`; those older SQL Editor runs have not been independently introspected in the migration ledger. The live ledger independently records migration 0055 (`whop_durable_action_approvals`) plus `20261206081143_harden_trigger_function_privileges` and `20261206081350_optimize_rls_auth_initplans` as applied. Do not rerun 0055, either timestamped hardening migration, or the one-file bundle against this existing project. Manual SQL Editor runs do not automatically populate the Supabase migration ledger.
 
-The bundle creates database objects only. It does not configure Cloudflare/R2, secrets, API providers, sender domains or deployments. CI verifies exact bundle parity for canonical migrations `0010`–`0055` plus the two timestamped security/performance migrations; this is not proof of live database state or deployment.
+The bundle creates database objects only. It does not configure Cloudflare/R2, secrets, API providers, sender domains or deployments. CI verifies exact bundle parity for canonical migrations `0010`–`0056` plus the two timestamped security/performance migrations; the later durable-workflow migrations `0063`–`0068` are separate canonical files and are not embedded in the one-file bundle. This is not proof of live database state or deployment.
 ## Production readiness — important
 
 The source code and CI are not the same as a live deployment. Before calling GiGo production-ready:
 
 1. Confirm the exact Supabase project and migration history; apply/reconcile pending migrations deliberately.
+- **Production workflow database status (2026-12-30):** Supabase project `evluebrvgleewebddhjl` has migrations `0063`–`0068` applied in order. Migrations `0067` and `0068` were applied and their RPC definitions/grants were verified. The scheduler heartbeat most recently reported `success` with zero dispatched/claimed/completed/retried/failed jobs. The Worker repository default remains `WORKFLOW_EXECUTOR_ENABLED = false`; this means the workflow executor is not activated by default.
+- **Production deployment boundary:** do not infer that the latest `main` commit is serving from CI alone. Verify the active Cloudflare Worker version and traffic in the dashboard before certifying the latest UI/API changes as live.
+
 2. Configure and verify Cloudflare Worker secrets and allowed browser origins.
 3. Deploy the Worker and static assets, then verify health, authentication and every owner-scoped API.
 4. Initialize the owner autonomy state. It must start globally paused; test pause and fail-closed behavior.
