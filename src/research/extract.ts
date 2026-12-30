@@ -1,5 +1,5 @@
-export type ResearchExtractionMethod = "manual" | "html_text" | "csv_text";
-export type ResearchLocatorType = "paragraph" | "row" | "unspecified";
+export type ResearchExtractionMethod = "manual" | "html_text" | "csv_text" | "pdf_text";
+export type ResearchLocatorType = "page" | "paragraph" | "row" | "unspecified";
 
 export interface ResearchPassageDraft {
   passage_text: string;

@@ -39,3 +39,58 @@ test("unsupported formats, invalid provenance and oversized content fail closed"
   assert.throws(() => buildResearchDocumentIngestionPlan({ ...document, id: "bad" }, "text"), /REFERENCE/);
   assert.throws(() => buildResearchDocumentIngestionPlan(document, "x".repeat(500001)), /TOO_LARGE/);
 });
+
+
+test("PDF page passages preserve page locators and unreviewed evidence provenance", async () => {
+  const { buildPdfResearchDocumentIngestionPlan } = await import("../src/research/ingest.ts");
+  const plan = buildPdfResearchDocumentIngestionPlan(
+    { ...document, original_filename: "market-report.pdf", content_type: "application/pdf" },
+    [{ pageNumber: 1, text: "First page evidence." }, { pageNumber: 2, text: "Second page evidence." }],
+    false
+  );
+  assert.equal(plan.extraction_method, "pdf_text");
+  assert.equal(plan.passages.length, 2);
+  assert.deepEqual(plan.passages.map(item => [item.locator_type, item.locator_value]), [["page", "1"], ["page", "2"]]);
+  assert.ok(plan.passages.every(item => item.review_status === "unreviewed"));
+  assert.equal(plan.source.metadata.claim_verification, "not_performed");
+});
+
+test("PDF passage planning rejects scans without a text layer and enforces page bounds", async () => {
+  const { buildPdfResearchDocumentIngestionPlan } = await import("../src/research/ingest.ts");
+  const input = { ...document, content_type: "application/pdf" };
+  assert.throws(() => buildPdfResearchDocumentIngestionPlan(input, [{ pageNumber: 1, text: "  " }], false), /PDF_NO_TEXT_LAYER/);
+  assert.throws(() => buildPdfResearchDocumentIngestionPlan(input, Array.from({length:31}, (_,i) => ({pageNumber:i+1,text:"x"})), false), /PDF_PAGE_LIMIT_INVALID/);
+});
+
+
+test("PDF text extraction reads page text from a bounded local PDF byte buffer", async () => {
+  const { extractPdfResearchPages } = await import("../src/research/pdf.ts");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Length 49 >>\nstream\nBT /F1 18 Tf 72 720 Td (Hello PDF evidence) Tj ET\nendstream"
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(Buffer.byteLength(pdf, "binary"));
+    pdf += (i + 1) + " 0 obj\n" + objects[i] + "\nendobj\n";
+  }
+  const xref = Buffer.byteLength(pdf, "binary");
+  pdf += "xref\n0 6\n0000000000 65535 f \n";
+  for (const offset of offsets.slice(1)) pdf += String(offset).padStart(10, "0") + " 00000 n \n";
+  pdf += "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+  const result = await extractPdfResearchPages(new Uint8Array(Buffer.from(pdf, "binary")));
+  assert.equal(result.totalPages, 1);
+  assert.equal(result.pages[0].pageNumber, 1);
+  assert.match(result.pages[0].text, /Hello PDF evidence/);
+  assert.equal(result.truncated, false);
+});
+
+test("PDF extraction rejects invalid signatures before invoking the parser", async () => {
+  const { extractPdfResearchPages } = await import("../src/research/pdf.ts");
+  await assert.rejects(() => extractPdfResearchPages(new TextEncoder().encode("bad")), /PDF_SIZE_INVALID/);
+  await assert.rejects(() => extractPdfResearchPages(new TextEncoder().encode("12345678")), /PDF_SIGNATURE_INVALID/);
+});

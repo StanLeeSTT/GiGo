@@ -11,7 +11,8 @@ import { listCollectionActors, getCollectionActor } from "./collection/actors";
 import { planCollectionProviders, type ConnectedCollectionProvider } from "./collection/planner";
 import { listRegisteredCollectionAdapters } from "./collection/adapters";
 import { buildSafeHttpProviderRegistration, buildExternalCollectionProviderRegistration, isCollectionProviderRegistrationRequest } from "./collection/onboarding";
-import { buildResearchDocumentIngestionPlan } from "./research/ingest";
+import { buildResearchDocumentIngestionPlan, buildPdfResearchDocumentIngestionPlan } from "./research/ingest";
+import { extractPdfResearchPages } from "./research/pdf";
 import { evaluateClaimVerification, type ClaimEvidenceReview } from "./research/claim-verification";
 import { creativeImageObjectKey, decodeGeneratedJpeg, FREE_IMAGE_MODEL, FREE_IMAGE_STEPS, IMAGE_GENERATION_DAILY_BUDGET_NEURONS, IMAGE_GENERATION_RESERVATION_NEURONS, parseCreativeGenerationInput } from "./creative/generation";
 import { handleWhopWebhookRoute } from "./integrations/whop-webhook";
@@ -560,8 +561,8 @@ async function handleResearchDocumentExtraction(request: Request, env: Env, head
     const documents = await lookup.json() as Array<JsonRecord>;
     const document = documents[0];
     if (!document) return json({ error: { code: "DOCUMENT_NOT_FOUND", message: "Document not found in your workspace." } }, 404, headers);
-    const contentType = String(document.content_type);
-    if (!["text/plain","text/html","text/csv"].includes(contentType)) return json({ error: { code: "DOCUMENT_FORMAT_NOT_EXTRACTABLE", message: "PDF files are stored privately but binary PDF text extraction is not available yet. TXT, HTML and CSV are supported." } }, 415, headers);
+    const contentType = String(document.content_type).toLowerCase().split(";")[0].trim();
+    if (!["text/plain","text/html","text/csv","application/pdf"].includes(contentType)) return json({ error: { code: "DOCUMENT_FORMAT_NOT_EXTRACTABLE", message: "Supported formats are PDF, TXT, HTML and CSV." } }, 415, headers);
     const object = await fetchSupabaseResearchObject(env, token, String(document.object_key));
     if (!object.ok) return json({ error: { code: object.status === 404 ? "DOCUMENT_OBJECT_MISSING" : "DOCUMENT_OBJECT_READ_FAILED", message: object.status === 404 ? "The private document object is missing." : "The private document could not be retrieved from Supabase Storage." } }, object.status === 404 ? 404 : 502, headers);
     const bytes = await object.arrayBuffer();
@@ -569,21 +570,29 @@ async function handleResearchDocumentExtraction(request: Request, env: Env, head
     const digest = await crypto.subtle.digest("SHA-256", bytes);
     const actualHash = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2,"0")).join("");
     if (actualHash !== document.content_sha256 || bytes.byteLength !== Number(document.byte_size)) return json({ error: { code: "DOCUMENT_INTEGRITY_FAILED", message: "The stored document no longer matches its verified upload metadata." } }, 409, headers);
-    let decodedText: string;
-    try { decodedText = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
-    catch { return json({ error: { code: "DOCUMENT_ENCODING_INVALID", message: "Only valid UTF-8 text documents can be extracted." } }, 415, headers); }
+    const documentInput = {
+      id: String(document.id),
+      research_run_id: String(document.research_run_id),
+      original_filename: String(document.original_filename),
+      content_type: contentType,
+      content_sha256: actualHash
+    };
     let plan: ReturnType<typeof buildResearchDocumentIngestionPlan>;
     try {
-      plan = buildResearchDocumentIngestionPlan({
-        id: String(document.id),
-        research_run_id: String(document.research_run_id),
-        original_filename: String(document.original_filename),
-        content_type: contentType,
-        content_sha256: actualHash
-      }, decodedText);
+      if (contentType === "application/pdf") {
+        const extraction = await extractPdfResearchPages(new Uint8Array(bytes));
+        plan = buildPdfResearchDocumentIngestionPlan(documentInput, extraction.pages, extraction.truncated);
+      } else {
+        let decodedText: string;
+        try { decodedText = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+        catch { return json({ error: { code: "DOCUMENT_ENCODING_INVALID", message: "Only valid UTF-8 text documents can be extracted." } }, 415, headers); }
+        plan = buildResearchDocumentIngestionPlan(documentInput, decodedText);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "DOCUMENT_EXTRACTION_FAILED";
-      return json({ error: { code: message.includes("TOO_LARGE") ? "DOCUMENT_TEXT_TOO_LARGE" : "DOCUMENT_EXTRACTION_REJECTED", message: message.slice(0,240) } }, 422, headers);
+      const code = message === "PDF_NO_TEXT_LAYER" ? "PDF_OCR_REQUIRED" : message.includes("TOO_LARGE") ? "DOCUMENT_TEXT_TOO_LARGE" : message.startsWith("PDF_") ? "PDF_EXTRACTION_REJECTED" : "DOCUMENT_EXTRACTION_REJECTED";
+      const detail = message === "PDF_NO_TEXT_LAYER" ? "This PDF has no extractable text layer. OCR is not available in this private Worker flow." : message.slice(0,240);
+      return json({ error: { code, message: detail } }, 422, headers);
     }
     const sourceResponse = await fetch(new URL("/rest/v1/research_sources?on_conflict=research_run_id,url&select=id", env.SUPABASE_URL!), {
       method: "POST",
