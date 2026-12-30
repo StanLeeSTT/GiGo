@@ -1,0 +1,35 @@
+name: Workflow database concurrency
+on:
+  push:
+    branches: [main, 'test/**', 'fix/**']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  postgres-workflow-concurrency:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gigo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gigo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      WORKFLOW_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gigo_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Exercise real PostgreSQL workflow lease concurrency
+        run: bash tests/workflow-db-concurrency.integration.sh
