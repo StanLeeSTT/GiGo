@@ -1,3 +1,14 @@
+## Research PDF extraction implementation — 2026-12-30
+
+- Opened PR #120: bounded PDF text extraction for private Research Studio uploads. Branch: `feat/research-pdf-extraction`.
+- Uses `pdfjs-serverless@1.3.1`, a PDF.js build intended for edge/serverless runtimes. PDF bytes are fetched only from the existing owner-authorized private Supabase Storage path after ownership and SHA-256/size checks.
+- Extraction limits: 5 MiB input, first 30 pages, 300,000 total extracted characters, at most 50 evidence passages of 12,000 characters each. Page-level locators are stored as `page`; extraction provenance is `pdf_text`.
+- Passages remain `unreviewed`; claim verification remains explicitly `not_performed`. No OCR or third-party document transfer is performed. A PDF with no extractable text returns an OCR-required error; scanned pages in mixed PDFs are recorded in source metadata.
+- No migration is required: existing research evidence schema already accepts `page` locators and `pdf_text`.
+- CI first exposed a malformed trailing literal in the hand-edited npm manifest/lockfile. Both JSON files were repaired; the corrected full CI run is still in progress. Do not describe this PR as passing until all exact-head checks complete.
+- PR is not merged or deployed. No production migrations, Worker variable changes, workflow execution, external collection, emails, or financial actions were performed.
+- Next: resolve exact-head CI issues, inspect PDF.js parser fixture, typecheck and Worker dry-run; then merge only after all required checks pass. After merge, wait for Cloudflare dashboard confirmation before treating PDF extraction as production-live.
+
 ## Production briefing verification and report retrieval fix — 2026-12-28
 
 - Owner supplied Cloudflare dashboard evidence showing Worker gigo-api production version 49708e79 Ready at 100% traffic, built from main after PR #90/#92. This confirms deployment rollout, not correctness by itself.
