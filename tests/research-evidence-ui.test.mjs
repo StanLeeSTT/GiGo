@@ -37,3 +37,10 @@ test("owner can explicitly review exact passages before using them for claim ver
   assert.match(client, /review_status:select\.value/);
   assert.match(client, /Only passages marked relevant can support a verification decision/);
 });
+
+
+test("private PDF documents expose the existing text-extraction action in the Research UI", () => {
+  assert.match(client, /\["text\/plain","text\/html","text\/csv","application\/pdf"\]/);
+  assert.match(client, /toLowerCase\(\)\.split\(";"\)\[0\]\.trim\(\)/);
+  assert.ok(client.includes("/api/v1/research/documents/extract"));
+});
