@@ -91,6 +91,6 @@ test("PDF text extraction reads page text from a bounded local PDF byte buffer",
 
 test("PDF extraction rejects invalid signatures before invoking the parser", async () => {
   const { extractPdfResearchPages } = await import("../src/research/pdf.ts");
-  await assert.rejects(() => extractPdfResearchPages(new TextEncoder().encode("not a pdf")), /PDF_SIZE_INVALID/);
+  await assert.rejects(() => extractPdfResearchPages(new TextEncoder().encode("bad")), /PDF_SIZE_INVALID/);
   await assert.rejects(() => extractPdfResearchPages(new TextEncoder().encode("12345678")), /PDF_SIGNATURE_INVALID/);
 });
