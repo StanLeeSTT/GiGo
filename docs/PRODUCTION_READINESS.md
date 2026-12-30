@@ -1,18 +1,14 @@
 ## Research PDF extraction implementation — 2026-12-30
 
-- Opened PR #120: bounded PDF text extraction for private Research Studio uploads. Branch: `feat/research-pdf-extraction`.
-- Uses `pdfjs-serverless@1.3.1`, a PDF.js build intended for edge/serverless runtimes. PDF bytes are fetched only from the existing owner-authorized private Supabase Storage path after ownership and SHA-256/size checks.
-- Extraction limits: 5 MiB input, first 30 pages, 300,000 total extracted characters, at most 50 evidence passages of 12,000 characters each. Page-level locators are stored as `page`; extraction provenance is `pdf_text`.
-- Passages remain `unreviewed`; claim verification remains explicitly `not_performed`. No OCR or third-party document transfer is performed. A PDF with no extractable text returns an OCR-required error; scanned pages in mixed PDFs are recorded in source metadata.
-- No migration is required: existing research evidence schema already accepts `page` locators and `pdf_text`.
-- CI initially caught a malformed npm manifest/lockfile, missing imports/type mismatch, and a too-short invalid-PDF test fixture. These were corrected. Full GiGo checks on code commit `a22b1100c14424f604a28d746ca14c982b29736a` passed in run `52650820111`: npm ci, workflow YAML validation, TypeScript, Cloudflare Worker dry-run build, DB bundle check, full test suite, and high-severity npm audit gate.
-- PR is not merged or deployed. No production migrations, Worker variable changes, workflow execution, external collection, emails, or financial actions were performed.
-- Next: obtain a fresh exact-head CI run after this documentation reconciliation, then merge if all required checks remain green. After merge, wait for Cloudflare dashboard confirmation before treating PDF extraction as production-live.
-
-# GiGo Production Readiness and Owner Handover
-
-This checklist separates committed source code from a working deployment. Complete it in order. Do not paste credentials into chat, GitHub issues, source files or browser storage.
-
+- PR #120 is merged to `main`; merge commit: `67ec475856cb471d4388d4be58cdf98184e7715b`.
+- Adds `pdfjs-serverless@1.3.1` for edge-compatible text-layer PDF extraction from owner-authorized private Supabase Storage bytes, after ownership, size and SHA-256 checks.
+- Extraction is bounded to 5 MiB, the first 30 pages, 300,000 characters, 50 passages and 12,000 characters per passage. Evidence retains page locators and `pdf_text` provenance.
+- Extracted passages remain `unreviewed`; claim verification is explicitly not performed. Scanned PDFs without a text layer return an OCR-required error; no third-party OCR or document transfer is used.
+- No migration was needed; existing evidence schema supports page locators and PDF provenance.
+- Main CI run `52651063995` passed installation, YAML validation, TypeScript, Worker dry-run build, DB bundle check, full tests and the high-severity dependency audit gate. Separate PostgreSQL concurrency run `52651064022` also passed its real PostgreSQL workflow lease concurrency test.
+- Cloudflare deployment of this merge has not been confirmed. A successful build is not proof of production rollout; verify the active `gigo-api` version before testing a real upload.
+- Follow-up UI defect found during continuation: the uploaded-document card still disabled the Extract evidence button for `application/pdf`, despite the API supporting PDF extraction. PR in progress adds PDF to the UI allowlist and a regression test.
+- No production migrations, Worker variable changes, workflow execution, emails, external collection or financial actions were performed in this PDF milestone.
 ## 1. Current verified state
 
 - Repository: `StanLeeSTT/GiGo`; default branch: `main`.
