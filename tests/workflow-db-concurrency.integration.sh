@@ -9,6 +9,8 @@ trap 'rm -rf "$TMP"' EXIT
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/tests/fixtures/workflow-db-bootstrap.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0063_durable_workflows.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0065_pause_aware_workflow_claims.sql"
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0066_workflow_owner_controls.sql"
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0067_resume_completed_workflows.sql"
 
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 insert into auth.users(id) values ('30000000-0000-4000-8000-000000000003');
@@ -170,4 +172,132 @@ if [[ "$GATED_STEP_ID" != "10000000-0000-4000-8000-000000000002" ]]; then
   exit 1
 fi
 
-echo "Workflow database integration passed: concurrent claim exclusion, lease recovery/fencing, retry exhaustion, and owner pause/policy gates."
+# Exercise the actual owner lifecycle RPC against the same PostgreSQL database.
+# A pause transaction holds the parent workflow row lock while a concurrent
+# claimant runs. The claim RPC must SKIP LOCKED on the workflow row and leave
+# the pending step and attempt counter untouched.
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+insert into public.workflows(id,user_id,name,status,plan,idempotency_key)
+values
+  ('20000000-0000-4000-8000-000000000005','30000000-0000-4000-8000-000000000003',
+   'pause claim race integration','running','{"version":1,"steps":[{"id":"pause-race","action":"workspace_snapshot"}]}'::jsonb,
+   'integration-workflow-5'),
+  ('20000000-0000-4000-8000-000000000006','30000000-0000-4000-8000-000000000003',
+   'resume completed integration','paused','{"version":1,"steps":[{"id":"already-done","action":"workspace_snapshot"}]}'::jsonb,
+   'integration-workflow-6'),
+  ('20000000-0000-4000-8000-000000000007','30000000-0000-4000-8000-000000000003',
+   'cancel in-flight integration','running','{"version":1,"steps":[{"id":"active","action":"workspace_snapshot"},{"id":"pending","action":"projects_list"}]}'::jsonb,
+   'integration-workflow-7');
+insert into public.workflow_steps(
+  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key
+) values (
+  '10000000-0000-4000-8000-000000000004',
+  '20000000-0000-4000-8000-000000000005',
+  '30000000-0000-4000-8000-000000000003',
+  'pause-race','workspace_snapshot','observe','integration-step-4'
+);
+insert into public.workflow_steps(
+  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key,status,finished_at
+) values (
+  '10000000-0000-4000-8000-000000000005',
+  '20000000-0000-4000-8000-000000000006',
+  '30000000-0000-4000-8000-000000000003',
+  'already-done','workspace_snapshot','observe','integration-step-5','completed',now()
+);
+insert into public.workflow_steps(
+  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key,
+  status,attempt_count,max_attempts,lease_token,lease_expires_at,started_at
+) values (
+  '10000000-0000-4000-8000-000000000006',
+  '20000000-0000-4000-8000-000000000007',
+  '30000000-0000-4000-8000-000000000003',
+  'active','workspace_snapshot','observe','integration-step-6',
+  'processing',1,3,'50000000-0000-4000-8000-000000000006',now()+interval '2 minutes',now()
+);
+insert into public.workflow_steps(
+  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key
+) values (
+  '10000000-0000-4000-8000-000000000007',
+  '20000000-0000-4000-8000-000000000007',
+  '30000000-0000-4000-8000-000000000003',
+  'pending','projects_list','observe','integration-step-7'
+);
+SQL
+
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "begin; select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',false); select public.gigo_control_workflow('20000000-0000-4000-8000-000000000005','pause'); select pg_sleep(2); commit;" \
+  >"$TMP/pause-a.txt" &
+PAUSE_A_PID=$!
+sleep 0.5
+PAUSE_RACE_CLAIM_COUNT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select count(*) from public.gigo_claim_workflow_step(120);")"
+if [[ "$PAUSE_RACE_CLAIM_COUNT" != "0" ]]; then
+  echo "Claim slipped through while owner pause held the workflow row lock." >&2
+  wait "$PAUSE_A_PID" || true
+  exit 1
+fi
+wait "$PAUSE_A_PID"
+
+PAUSED_STEP_STATE="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select w.status || '|' || s.status || '|' || s.attempt_count from public.workflows w join public.workflow_steps s on s.workflow_id=w.id where s.id='10000000-0000-4000-8000-000000000004';")"
+if [[ "$PAUSED_STEP_STATE" != "paused|pending|0" ]]; then
+  echo "Pause/claim race consumed or changed the pending step: $PAUSED_STEP_STATE" >&2
+  exit 1
+fi
+
+RESUME_RESULT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',false); select public.gigo_control_workflow('20000000-0000-4000-8000-000000000005','resume')->>'status';")"
+if [[ "$RESUME_RESULT" != *"queued" ]]; then
+  echo "Owner resume did not restore queued state: $RESUME_RESULT" >&2
+  exit 1
+fi
+RESUMED_CLAIM="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select id::text from public.gigo_claim_workflow_step(120);")"
+if [[ "$RESUMED_CLAIM" != "10000000-0000-4000-8000-000000000004" ]]; then
+  echo "Resumed workflow did not release its pending step: $RESUMED_CLAIM" >&2
+  exit 1
+fi
+
+# Migration 0067 must resume an all-complete paused workflow as completed,
+# preserving a finished_at timestamp rather than leaving it queued.
+RESUMED_COMPLETE="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',false); select public.gigo_control_workflow('20000000-0000-4000-8000-000000000006','resume')->>'status';")"
+if [[ "$RESUMED_COMPLETE" != *"completed" ]]; then
+  echo "Already-complete paused workflow did not resume as completed: $RESUMED_COMPLETE" >&2
+  exit 1
+fi
+COMPLETE_FINISHED_AT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select finished_at is not null from public.workflows where id='20000000-0000-4000-8000-000000000006';")"
+if [[ "$COMPLETE_FINISHED_AT" != "t" ]]; then
+  echo "Completed workflow is missing finished_at." >&2
+  exit 1
+fi
+
+# Cancellation must cancel pending work but preserve an in-flight read-only
+# lease long enough for that already-processing step to finish safely.
+CANCEL_RESULT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',false); select public.gigo_control_workflow('20000000-0000-4000-8000-000000000007','cancel')->>'active_step_may_finish';")"
+if [[ "$CANCEL_RESULT" != *"true" ]]; then
+  echo "Cancellation did not report the active read-only step correctly: $CANCEL_RESULT" >&2
+  exit 1
+fi
+CANCELLED_STEPS="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select (select status from public.workflows where id='20000000-0000-4000-8000-000000000007') || '|' || (select status from public.workflow_steps where id='10000000-0000-4000-8000-000000000006') || '|' || (select status from public.workflow_steps where id='10000000-0000-4000-8000-000000000007');")"
+if [[ "$CANCELLED_STEPS" != "cancelled|processing|cancelled" ]]; then
+  echo "Unexpected cancellation lifecycle state: $CANCELLED_STEPS" >&2
+  exit 1
+fi
+CANCEL_ACTIVE_FINISH="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select public.gigo_finish_workflow_step('10000000-0000-4000-8000-000000000006','50000000-0000-4000-8000-000000000006','completed','{}'::jsonb,'{}'::jsonb,null,300);")"
+if [[ "$CANCEL_ACTIVE_FINISH" != "t" ]]; then
+  echo "Already-processing read-only step could not finish after cancellation." >&2
+  exit 1
+fi
+CANCEL_FINAL_STATE="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select w.status || '|' || s.status from public.workflows w join public.workflow_steps s on s.workflow_id=w.id where s.id='10000000-0000-4000-8000-000000000006';")"
+if [[ "$CANCEL_FINAL_STATE" != "cancelled|completed" ]]; then
+  echo "Cancellation did not remain terminal after in-flight completion: $CANCEL_FINAL_STATE" >&2
+  exit 1
+fi
+
+echo "Workflow database integration passed: concurrent claim exclusion, lease fencing, retry exhaustion, policy gates, pause/claim serialization, resume and cancel lifecycle transitions."
