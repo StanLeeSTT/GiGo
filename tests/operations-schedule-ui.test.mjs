@@ -20,6 +20,15 @@ test("schedule cards show both next and previous run timestamps", () => {
   assert.doesNotMatch(client, /background runner available/);
 });
 
+test("Operations Centre exposes persisted retry timing without exposing lease tokens", () => {
+  assert.match(client, /Retry after: "\+fmt\(s\.run_after\)/);
+  assert.match(client, /retryScheduled=steps\.filter/);
+  assert.match(client, /Attempts: '\+api\.esc\(attempts\)/);
+  const worker = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /select=id,workflow_id,step_key,action_name,status,attempt_count,max_attempts,run_after,started_at,finished_at,last_error,created_at,updated_at/);
+  assert.doesNotMatch(worker, /select=id,workflow_id,step_key,action_name,status,attempt_count,max_attempts,run_after,lease_token/);
+});
+
 test("Worker API schedule-time validator uses real digit escapes", () => {
   const worker = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
   assert.ok(worker.includes('!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(config.time)'), "server-side regex must use digit escapes, not escaped literal backslashes");

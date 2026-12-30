@@ -1749,7 +1749,7 @@ async function handleWorkflowResource(request: Request, env: Env, headers: Heade
       if (!workflowResponse.ok || !Array.isArray(workflows)) return json({ error: { code: "WORKFLOW_READ_FAILED", message: "Workflow records could not be loaded." } }, 502, headers);
       if (!workflows.length) return json({ data: id ? null : [] }, 200, headers);
       const ids = workflows.map(row => typeof row.id === "string" ? row.id : "").filter(Boolean);
-      const stepPath = "/rest/v1/workflow_steps?select=id,workflow_id,step_key,action_name,status,attempt_count,max_attempts,started_at,finished_at,last_error,created_at,updated_at&user_id=eq." + encodeURIComponent(ownerId) + "&workflow_id=in.(" + ids.join(",") + ")&order=created_at.asc&limit=500";
+      const stepPath = "/rest/v1/workflow_steps?select=id,workflow_id,step_key,action_name,status,attempt_count,max_attempts,run_after,started_at,finished_at,last_error,created_at,updated_at&user_id=eq." + encodeURIComponent(ownerId) + "&workflow_id=in.(" + ids.join(",") + ")&order=created_at.asc&limit=500";
       const stepResponse = await fetch(new URL(stepPath, env.SUPABASE_URL!), { headers: requestHeaders, signal: AbortSignal.timeout(12000) });
       const stepRaw = await stepResponse.text();
       const steps = stepRaw ? JSON.parse(stepRaw) as JsonRecord[] : [];

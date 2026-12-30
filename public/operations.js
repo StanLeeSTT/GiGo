@@ -24,9 +24,18 @@ async function load(){
   const steps=Array.isArray(w.steps)?w.steps:[];
   const completed=steps.filter(s=>s.status==="completed").length;
   const active=steps.filter(s=>s.status==="processing").length;
-  const detail=steps.map(s=>'<li><strong>'+api.esc(s.step_key)+'</strong> · '+api.esc(s.action_name)+' · '+api.esc(s.status)+(s.last_error?' · '+api.esc(s.last_error):'')+'</li>').join("");
+  const pending=steps.filter(s=>s.status==="pending"&&Number(s.attempt_count||0)===0).length;
+  const retryScheduled=steps.filter(s=>s.status==="pending"&&Number(s.attempt_count||0)>0).length;
+  const failed=steps.filter(s=>s.status==="failed").length;
+  const blocked=steps.filter(s=>s.status==="blocked").length;
+  const cancelled=steps.filter(s=>s.status==="cancelled").length;
+  const detail=steps.map(s=>{
+   const attempts=Number(s.attempt_count||0)+"/"+Number(s.max_attempts||0);
+   const retry=s.status==="pending"&&Number(s.attempt_count||0)>0?" · Retry after: "+fmt(s.run_after):"";
+   return '<li><strong>'+api.esc(s.step_key)+'</strong> · '+api.esc(s.action_name)+' · '+api.esc(s.status)+' · Attempts: '+api.esc(attempts)+api.esc(retry)+(s.last_error?' · '+api.esc(s.last_error):'')+'</li>';
+  }).join("");
   const actions=(["queued","running"].includes(w.status)?'<button class="secondary-button" data-workflow-action="pause" data-workflow-id="'+api.esc(w.id)+'">Pause</button>':'')+(w.status==="paused"?'<button class="secondary-button" data-workflow-action="resume" data-workflow-id="'+api.esc(w.id)+'">Resume</button>':'')+(["queued","running","paused"].includes(w.status)?'<button class="secondary-button" data-workflow-action="cancel" data-workflow-id="'+api.esc(w.id)+'">Cancel</button>':'');
-  return '<article class="data-card"><div><h3>'+api.esc(w.name)+'</h3><p>'+api.esc(w.description||"Internal read-only workflow")+'<br>'+completed+'/'+steps.length+' steps completed · '+active+' currently in progress · Updated: '+fmt(w.updated_at)+'</p><details class="job-result"><summary>View workflow steps</summary><ul>'+detail+'</ul></details></div><div class="operation-actions"><span class="status-pill">'+api.esc(w.status)+'</span>'+actions+'</div></article>';
+  return '<article class="data-card"><div><h3>'+api.esc(w.name)+'</h3><p>'+api.esc(w.description||"Internal read-only workflow")+'<br>'+completed+'/'+steps.length+' steps completed · '+active+' processing · '+pending+' pending · '+retryScheduled+' retry scheduled · '+failed+' failed · '+blocked+' blocked · '+cancelled+' cancelled · Updated: '+fmt(w.updated_at)+'</p><details class="job-result"><summary>View workflow steps</summary><ul>'+detail+'</ul></details></div><div class="operation-actions"><span class="status-pill">'+api.esc(w.status)+'</span>'+actions+'</div></article>';
  }).join(""):'<div class="empty-card">No durable workflows saved yet. Ask GiGo to plan an internal read-only workflow first.</div>';
  $("#workflow-list").querySelectorAll("[data-workflow-action]").forEach(b=>b.addEventListener("click",async()=>{
   const action=b.dataset.workflowAction;
