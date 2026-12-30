@@ -39,8 +39,8 @@ export async function extractPdfResearchPages(bytes: Uint8Array): Promise<PdfTex
     for (let pageNumber = 1; pageNumber <= pageLimit; pageNumber++) {
       const page = await document.getPage(pageNumber);
       const content = await page.getTextContent({ includeMarkedContent: false });
-      const text = content.items.map(item => "str" in item ? item.str + (item.hasEOL ? "\\n" : " ") : "").join("")
-        .replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
+      const text = content.items.map(item => "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join("")
+        .replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
       const remaining = MAX_TOTAL_CHARS - totalChars;
       const bounded = text.slice(0, Math.max(0, remaining));
       if (bounded.length < text.length) truncated = true;
