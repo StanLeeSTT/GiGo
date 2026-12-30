@@ -44,3 +44,12 @@ test("private PDF documents expose the existing text-extraction action in the Re
   assert.match(client, /toLowerCase\(\)\.split\(";"\)\[0\]\.trim\(\)/);
   assert.ok(client.includes("/api/v1/research/documents/extract"));
 });
+
+
+test("private document upload is visible in the selected research brief without expanding a disclosure", () => {
+  assert.ok(page.includes('<h3>Upload private research documents</h3>'));
+  assert.ok(page.includes('id="research-document-file"'));
+  assert.ok(page.includes('id="research-document-form"'));
+  assert.ok(page.includes('Upload to selected research brief'));
+  assert.ok(!page.includes('<summary>Manage private research documents</summary>'));
+});
