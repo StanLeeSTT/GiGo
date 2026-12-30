@@ -528,3 +528,30 @@ Migrations 0010–0042 are committed but not applied; 0002/0003 remain uncertain
 - Added `tests/research-evidence-traceability.test.mjs` (commit `d32f034885b71500228327d9ebecdb93ad348325`) to assert locator/hash constraints, unverified defaults, owner/run matching and RLS.
 - This is the database foundation only. No PDF/HTML/CSV upload, extraction worker, API/UI route, OCR, semantic index or automatic claim verification has been implemented by this task. A stored excerpt is not proof that a claim is true; review remains explicit.
 - CI run `45113531641` was queued for migration commit `a11e37f` at the time of writing; the separate test commit also needs its own CI result checked. Migration 0043 is committed and unapplied.
+
+
+## Current delivery checkpoint — 2026-12-30
+
+### Verified production foundations
+- Production Supabase project `evluebrvgleewebddhjl` is healthy on PostgreSQL 17.12. Durable workflow migrations 0063–0068 are applied in order.
+- Workflow resume now restores the aggregate state correctly; claim acquisition locks both step and parent workflow rows to serialize with owner pause/resume/cancel controls.
+- PostgreSQL CI integration covers concurrent claim exclusion, lease expiry/reclaim and fencing, retry exhaustion, owner pause/policy gates, pause/claim serialization, resume state reconciliation and cancellation behavior.
+- Operations Centre surfaces persisted retry times, attempt budgets and lifecycle counts. The workflow executor remains disabled by default in `wrangler.toml`.
+- Scheduler heartbeat is live and recently reported success with zero queued-job work. This does not mean the workflow executor ran.
+- The Assistant has recent usage records for OpenRouter Free and Groq in the last seven days. Usage records establish provider activity, not comprehensive end-to-end validation of every tool or provider fallback.
+
+### Current blockers and remaining work
+- Confirm the active Cloudflare production version before certifying the latest `main` UI/API code as live; the latest verified GitHub CI commit is `77f38138e6acc3f93542a4b8b8d442f939193542`.
+- Collection providers Apify and Decodo are registered and their monthly quota policies are enabled (Apify: 50 requests/month with a $0.01 per-run cap; Decodo: 8,000 requests/month). Both remain `configured` with no successful health-check timestamp. Do not run a provider probe or collection batch until server-side credentials and the intended quota consumption are confirmed.
+- Research currently has two draft runs and no stored research documents. PDF/binary extraction, robust HTML/CSV ingestion, page/line-level citations, claim verification and comprehensive report exports remain unfinished.
+- Whop webhook/account binding still needs a verified signed delivery matching the configured account. The integration must not be described as production-ready until that test passes.
+- Email provider sender identity, DNS alignment, suppression/eligibility checks, signed inbound webhook and delivery verification remain separate gates. No outbound email has been sent.
+- Authenticated visual QA of the mobile-first workspace and contextual animation behavior remains outstanding.
+- Financial execution remains permanently denied. External outreach, publishing and collection side effects remain separately approval-gated.
+
+### Immediate completion sequence
+1. Verify active Cloudflare Worker version and 100% traffic; deploy latest `main` only through the established owner-controlled production process.
+2. Perform authenticated read-only smoke tests for sign-in, Overview, Operations Centre, Assistant, Settings and Research; confirm the live scheduler heartbeat.
+3. Verify AI provider health and collection-provider health without exceeding the configured free quotas or creating paid usage.
+4. Complete Research extraction/evidence traceability and the Whop signed webhook/account test.
+5. Keep outbound delivery and the workflow executor disabled until separate bounded tests are approved.
