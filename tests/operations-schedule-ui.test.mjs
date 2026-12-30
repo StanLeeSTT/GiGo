@@ -21,7 +21,7 @@ test("schedule cards show both next and previous run timestamps", () => {
 });
 
 test("Operations Centre exposes persisted retry timing without exposing lease tokens", () => {
-  assert.match(client, /Retry after: "\\+fmt\\(s\\.run_after\\)/);
+  assert.match(client, /Retry after: "\+fmt\(s\.run_after\)/);
   assert.match(client, /retryScheduled=steps\.filter/);
   assert.match(client, /Attempts: '\+api\.esc\(attempts\)/);
   const worker = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
