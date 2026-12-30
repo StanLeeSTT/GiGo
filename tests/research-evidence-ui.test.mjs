@@ -47,7 +47,9 @@ test("private PDF documents expose the existing text-extraction action in the Re
 
 
 test("private document upload is visible in the selected research brief without expanding a disclosure", () => {
-  assert.ok(page.includes('<h3>Upload private research documents</h3>'));
+  assert.ok(page.includes('<h2>Upload research documents</h2>'));
+  assert.ok(page.indexOf('id="research-document-upload"') < page.indexOf('id="research-detail"'));
+  assert.ok(!page.slice(page.indexOf('id="research-detail"')).includes('id="research-document-form"'));
   assert.ok(page.includes('id="research-document-file"'));
   assert.ok(page.includes('id="research-document-form"'));
   assert.ok(page.includes('Upload to selected research brief'));
