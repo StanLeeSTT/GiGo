@@ -109,20 +109,33 @@ A follow-up regression review found the transient-error regular expression had o
 
 ## Current canonical state — 2026-12-30
 
-- Production Supabase migration history confirms migrations 0063, 0064, 0065 and 0066 were applied on 2026-12-28 after explicit owner approval. Migration 0067 (`0067_resume_completed_workflows.sql`) is in GitHub main but remains unapplied pending separate explicit owner approval.
+- Production Supabase migration history confirms migrations 0063, 0064, 0065 and 0066 were applied on 2026-12-28 after explicit owner approval. Migrations 0067 (`0067_resume_completed_workflows.sql`) and 0068 (`0068_serialize_workflow_claims_with_lifecycle.sql`) are in GitHub main but remain unapplied pending separate explicit owner approval.
 - PR #114 merged the 0067 resume-state correction as `3d50b351344ee590aa95741f5f617edc8364d94c`. Resume now derives `running` when a step is still processing, `queued` when pending work remains, and `completed` when every step is already complete. Do not apply 0067 without the owner's separate approval.
 - PR #115 merged a real PostgreSQL 16 integration suite as `2d7cd9d836b2cabdbb5afc65f21f6f55ee03d063`. It uses two independent database sessions to test concurrent claim exclusion, expired-lease reclaim, stale-token fencing and current-token completion against actual migrations 0063 and 0065.
 - PR #116 extended that suite and merged as `4bcfc4c49e5e65c239cc95dd6939994dfbb85b61`. It verifies owner pause, approval-required observe policy and disabled observe policy prevent claims, and expired leases at the attempt ceiling become terminal failed. Re-enabling unpaused, enabled, non-approval observe policy allows a pending step to be claimed.
 - Both PRs #115 and #116 passed exact-head checks and post-merge main checks, including PostgreSQL integration, full GiGo checks, TypeScript typecheck, Worker build, SQL bundle check, unit tests and dependency audit gate.
 - Current repository `wrangler.toml` sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. This is the safe default. Do not infer the live Cloudflare flag or active serving version from GitHub configuration alone.
-- The owner's latest supplied Cloudflare screenshot showed active version `9e959f5a` (commit `5055bb8a5d112ae1ab3af40aeb8ed83401eea240`, PR #113), 100% traffic and 0% errors; it also showed manual deployment `eb7dca91` as Ready but not active. No later dashboard evidence confirms PRs #114–#116 are deployed. The screenshot showed 0 req/sec at capture time, which is not a workflow execution test.
+- The owner's latest supplied Cloudflare screenshot showed active version `9e959f5a` (commit `5055bb8a5d112ae1ab3af40aeb8ed83401eea240`, PR #113), 100% traffic and 0% errors; it also showed manual deployment `eb7dca91` as Ready but not active. No later dashboard evidence confirms PRs #114–#119 are deployed. The screenshot showed 0 req/sec at capture time, which is not a workflow execution test.
 - The worker remains limited to the internal read-only allowlist and one step per scheduler tick. These tests do not establish exactly-once semantics for future writes, emails, publishing, external integrations or financial actions. Those remain outside the executor and require separate design and approval.
-- No workflow was created or run as part of PRs #114–#116. No production migration, flag, secret, email, external message, publishing or financial action was changed by those PRs.
+- No workflow was created or run as part of PRs #114–#119. No production migration, flag, secret, email, external message, publishing or financial action was changed by those PRs.
 
 ## Next verification
 
-1. Continue reviewing pause/cancel races between owner lifecycle controls, a claim already in progress, and a read-only step already processing.
-2. Add integration coverage for the owner lifecycle RPC and the final-in-flight-step resume case. The current 0067 regression test is source-structure coverage; 0067 has not yet been exercised against production.
-3. Keep migration 0067 and any executor activation as separate approval gates.
+1. Continue review of remaining lifecycle edge cases; the PostgreSQL CI suite now covers pause/claim serialization, owner pause/policy gating, retry exhaustion, resume and cancellation against real PostgreSQL.
+2. The CI suite applies migration 0067 and exercises the already-complete resume state in an ephemeral database; this is not production migration verification.
+3. Keep migrations 0067 and 0068 and any executor activation as separate approval gates.
 4. Obtain fresh Cloudflare active-version evidence before describing the newest workflow code as production-live.
 5. Preserve the read-only action allowlist, owner policy re-check, pre-read audit, lease fencing and bounded retry ceiling. Do not broaden to external or financial execution.
+
+
+## 2026-12-30 — workflow progress visibility and pause/claim race hardening
+
+- PR #117 reconciled this document's rollout history and merged as `042f2dbcefea787c7a6e4d476a9bbb9817f204d8`.
+- PR #118 merged as `3006c38f708abb2755e2c38412ecbcd1f6a029e6`. The Operations Centre workflow view now shows pending, processing, retry-scheduled, failed, blocked and cancelled counts, plus per-step attempt budgets and persisted retry times. The owner-authenticated API exposes `run_after` but does not expose lease tokens.
+- Lifecycle race review found claim selection locked the step row but not its parent workflow row, while pause/resume/cancel RPCs lock the workflow row. A claim could race through a per-workflow pause.
+- PR #119 merged as `fd058bf28615377cffb879a3901795527d5ba00f` and adds forward-only migration `0068_serialize_workflow_claims_with_lifecycle.sql`. The claim candidate now uses `FOR UPDATE OF step, workflow SKIP LOCKED`, serializing claim acquisition against lifecycle RPC row locks.
+- The PostgreSQL 16 CI integration now applies migrations 0066, 0067 and 0068 after the existing workflow migrations. It tests the real pause/claim race with two sessions and verifies no step attempt is consumed while pause holds the parent row lock; it also tests resume of pending work, resume of an all-complete paused workflow to completed with `finished_at`, and cancellation preserving an in-flight read-only step while cancelling pending steps.
+- PR #119 exact-head GiGo, typecheck, PostgreSQL integration and Cloudflare Worker build passed. Post-merge main GiGo, PostgreSQL integration and Cloudflare Worker build passed.
+- Production migrations 0063–0066 remain the applied set. Migrations 0067 and 0068 are source-only in main and have not been applied to production; each requires separate explicit owner approval.
+- The repository executor default remains `WORKFLOW_EXECUTOR_ENABLED = "false"`. The active Cloudflare version after PRs #114–#119 is not confirmed by a fresh owner dashboard screenshot. Do not infer production rollout from successful preview/build checks.
+- The worker remains restricted to the internal read-only allowlist. No workflow was created or run, and no email, external message, publishing or financial action occurred in these changes.
