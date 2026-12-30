@@ -185,10 +185,7 @@ values
    'integration-workflow-5'),
   ('20000000-0000-4000-8000-000000000006','30000000-0000-4000-8000-000000000003',
    'resume completed integration','paused','{"version":1,"steps":[{"id":"already-done","action":"workspace_snapshot"}]}'::jsonb,
-   'integration-workflow-6'),
-  ('20000000-0000-4000-8000-000000000007','30000000-0000-4000-8000-000000000003',
-   'cancel in-flight integration','running','{"version":1,"steps":[{"id":"active","action":"workspace_snapshot"},{"id":"pending","action":"projects_list"}]}'::jsonb,
-   'integration-workflow-7');
+   'integration-workflow-6');
 insert into public.workflow_steps(
   id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key
 ) values (
@@ -204,24 +201,6 @@ insert into public.workflow_steps(
   '20000000-0000-4000-8000-000000000006',
   '30000000-0000-4000-8000-000000000003',
   'already-done','workspace_snapshot','observe','integration-step-5','completed',now()
-);
-insert into public.workflow_steps(
-  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key,
-  status,attempt_count,max_attempts,lease_token,lease_expires_at,started_at
-) values (
-  '10000000-0000-4000-8000-000000000006',
-  '20000000-0000-4000-8000-000000000007',
-  '30000000-0000-4000-8000-000000000003',
-  'active','workspace_snapshot','observe','integration-step-6',
-  'processing',1,3,'50000000-0000-4000-8000-000000000006',now()+interval '2 minutes',now()
-);
-insert into public.workflow_steps(
-  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key
-) values (
-  '10000000-0000-4000-8000-000000000007',
-  '20000000-0000-4000-8000-000000000007',
-  '30000000-0000-4000-8000-000000000003',
-  'pending','projects_list','observe','integration-step-7'
 );
 SQL
 
@@ -273,6 +252,38 @@ if [[ "$COMPLETE_FINISHED_AT" != "t" ]]; then
   echo "Completed workflow is missing finished_at." >&2
   exit 1
 fi
+
+# Add the cancellation workflow only after the pause/claim test so it cannot
+# supply an unrelated eligible step to the concurrent claimant.
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+insert into public.workflows(id,user_id,name,status,plan,idempotency_key)
+values (
+  '20000000-0000-4000-8000-000000000007',
+  '30000000-0000-4000-8000-000000000003',
+  'cancel in-flight integration',
+  'running',
+  '{"version":1,"steps":[{"id":"active","action":"workspace_snapshot"},{"id":"pending","action":"projects_list"}]}'::jsonb,
+  'integration-workflow-7'
+);
+insert into public.workflow_steps(
+  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key,
+  status,attempt_count,max_attempts,lease_token,lease_expires_at,started_at
+) values (
+  '10000000-0000-4000-8000-000000000006',
+  '20000000-0000-4000-8000-000000000007',
+  '30000000-0000-4000-8000-000000000003',
+  'active','workspace_snapshot','observe','integration-step-6',
+  'processing',1,3,'50000000-0000-4000-8000-000000000006',now()+interval '2 minutes',now()
+);
+insert into public.workflow_steps(
+  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key
+) values (
+  '10000000-0000-4000-8000-000000000007',
+  '20000000-0000-4000-8000-000000000007',
+  '30000000-0000-4000-8000-000000000003',
+  'pending','projects_list','observe','integration-step-7'
+);
+SQL
 
 # Cancellation must cancel pending work but preserve an in-flight read-only
 # lease long enough for that already-processing step to finish safely.
