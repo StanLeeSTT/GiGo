@@ -53,7 +53,7 @@ GiGo now exposes `workflows_create`, `workflows_list` and `workflows_get` assist
 
 Supported worker actions: `projects_list`, `tasks_list`, `research_list`, `products_list`, `partners_list`, `leads_list`, `offers_list`, and `workspace_snapshot`. The workspace snapshot records per-module availability and truncation and derives Learning-prefixed projects rather than duplicating the whole Projects module. No AI tool calls, draft writes, internal mutations, external messages, publishing, account changes, or financial operations are executed by this worker.
 
-The scheduled integration is fail-closed behind `WORKFLOW_EXECUTOR_ENABLED=true`. The default is disabled; `wrangler.toml` does not enable it. This is deliberate because migrations 0063 and 0064 are committed but have not been applied. The owner must separately review/apply both migrations and explicitly enable the Worker flag before any queued workflow can execute. If the flag is off, plans remain queued. If the schema is missing after the flag is enabled, the scheduler logs the failure and continues its existing work.
+The scheduled integration is fail-closed behind `WORKFLOW_EXECUTOR_ENABLED=true`. The default is disabled; `wrangler.toml` does not enable it. Production migrations 0063–0066 were applied and verified on 2026-12-28 after explicit owner authorization; migration 0067 is a later forward-only resume-state correction and has not been applied. Keep the executor disabled until migration 0067 is separately approved/applied and a bounded read-only activation test is separately approved. If the flag is off, plans remain queued. If the schema is missing after the flag is enabled, the scheduler logs the failure and continues its existing work.
 
 Tests cover paused-owner denial, audit-before-read ordering, owner filtering, unsupported-action denial, result evidence, and stale lease rejection. This worker is read-only and bounded to one step per cron tick.
 
@@ -62,7 +62,7 @@ Tests cover paused-owner denial, audit-before-read ordering, owner filtering, un
 
 Standalone migration `0065_pause_aware_workflow_claims.sql` tightens the claim RPC itself. It joins the current owner control row and observe policy before selecting a candidate. A paused owner, missing governance row, disabled observe scope, or approval-required observe scope is not claimed, so a paused workflow does not burn retry attempts or leases. The Worker still re-reads the same policy after claim to handle a pause/policy change racing with the claim.
 
-Migration order is 0063, 0064, then 0065. None is applied to production by this branch.
+Migration order is 0063, 0064, then 0065. All three were applied to production on 2026-12-28 after explicit owner authorization and verified in migration history.
 
 The production Wrangler config explicitly sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. The scheduler exits before attempting a claim unless the variable is explicitly changed to `"true"`. This flag is intentionally not enabled by this PR. Enabling requires the owner to review/apply migrations 0063, 0064 and 0065 in order, then separately approve the production flag change.
 
@@ -72,13 +72,13 @@ The production Wrangler config explicitly sets `WORKFLOW_EXECUTOR_ENABLED = "fal
 - PR #98 merged to main as `c7945bdea84f1d5e726d836a820e2c2b52f91a18`; exact-head CI and TypeScript checks passed.
 - Supabase production project `evluebrvgleewebddhjl`: applied migrations 0063, 0064 and 0065 in order. The migration history records `20261228094702`, `20261228094705`, and `20261228094706`. Verified workflow tables, three RPCs, and RLS on both workflow tables.
 - Production `WORKFLOW_EXECUTOR_ENABLED=false` remains unchanged. No workflow execution, email, external message or financial action was performed.
-- PR #99 (`feat/workflow-lifecycle-controls`) adds owner-only workflow pause/resume/cancel API and Operations Centre progress UI plus migration 0066. It is open; migration 0066 is not applied. The PR must remain unmerged until the owner separately authorizes migration 0066 and the RPC is verified.
+- PR #99 (`feat/workflow-lifecycle-controls`) subsequently merged as `3175679adc88ae56e2d09528d185593f62a6dff2`; migration 0066 was applied to production on 2026-12-28 (history version `20261228095945`) and its owner-only RPC grants were verified.
 
 ## Sixth implementation slice: owner workflow lifecycle controls
 
 PR #99 (`feat/workflow-lifecycle-controls`) adds an owner-authenticated `GET/PATCH /api/v1/operations/workflows` API and Operations Centre progress UI. The page shows workflow status, step progress, errors and owner-only Pause, Resume and Cancel actions.
 
-Migration `0066_workflow_owner_controls.sql` adds the authenticated, owner-bound `gigo_control_workflow` RPC. It locks the owner-owned workflow row, validates state transitions and writes an autonomy audit event. Resume is rejected if a step has failed, blocked or been cancelled; those plans need explicit repair/replanning. Cancel marks pending steps cancelled and leaves any already-processing read-only step visible because it cannot be safely interrupted mid-query. Pause prevents future claims while an already-processing step may finish. Migration 0066 is not applied and needs separate owner approval before merge/application.
+Migration `0066_workflow_owner_controls.sql` adds the authenticated, owner-bound `gigo_control_workflow` RPC. It locks the owner-owned workflow row, validates state transitions and writes an autonomy audit event. Resume is rejected if a step has failed, blocked or been cancelled; those plans need explicit repair/replanning. Cancel marks pending steps cancelled and leaves any already-processing read-only step visible because it cannot be safely interrupted mid-query. Pause prevents future claims while an already-processing step may finish. Migration 0066 was applied to production on 2026-12-28 after separate owner approval.
 
 The migration also adds `workflow_steps_parent_owner_idx(workflow_id,user_id)` to cover the composite parent/owner FK flagged by the Supabase performance advisor. Production `WORKFLOW_EXECUTOR_ENABLED=false` remains unchanged.
 
@@ -95,7 +95,34 @@ At the time of this documentation update, GitHub push CI for `85ed0d8` is still 
 ### Production activation verification — 2026-12-28
 
 The Cloudflare Workers production build for `gigo-api` on commit `85ed0d818395e23f9cd5c1a18a1b7a14fe131ad8` succeeded and returned deployed Version ID `2c46846e-9a2d-4a79-858f-5d86453f5974`. The deployed `wrangler.toml` sets `WORKFLOW_EXECUTOR_ENABLED = "true"`. A post-deployment Supabase scheduler heartbeat was observed at `2026-12-28 10:01:35.670 UTC` with `last_outcome=success` and no error code. The scheduled runtime is therefore active. No workflows were queued at the time of verification, so no workflow step ran. The executor remains bounded to one eligible read-only allowlisted step per cron tick and checks the current owner pause state and observe policy before reads. GitHub `GiGo checks` and `typecheck` passed on the follow-up test update commit `a3e9dfce8fabc4fa0b8d9dbbbf274fa68bc30182`. No email, external message, publishing or financial action was performed.
-\n\n## Workflow transient retry hardening — 2026-12-29\n\nThe bounded read-only workflow worker now schedules a database-backed retry for clearly transient read failures (timeouts, network failures, HTTP 429 and HTTP 5xx) instead of immediately failing the step. The existing finish RPC enforces the 5–3600 second retry-delay bounds and max-attempt ceiling; this change uses the existing 300-second delay. Non-transient validation, unsupported-action and result-size failures remain terminal. A stale lease still cannot finalize a step. Regression tests cover transient retry scheduling and terminal result-size errors.\n\nBranch `fix/workflow-transient-read-retries` is open for exact-head CI. No migration, feature flag, provider setting, production deployment or external action changed.
+
+
+## Workflow transient retry and preflight recovery — merged
+
+The bounded read-only workflow worker now schedules database-backed retries for recognizable transient read, owner-policy preflight, and pre-execution audit-write failures. The database finish RPC enforces bounded retry delays and maximum attempts; the worker requests a 300-second delay. Non-transient validation, unsupported-action and result-size failures remain terminal or blocked fail-closed. No workspace data is read before current policy checks and pre-execution audit persistence succeed.
+
+PR #110 added transient read retries, PR #111 corrected HTTP 429/5xx classification, and PR #112 added transient policy/audit preflight recovery. Each was merged after exact-head CI. No external or financial actions were added.
 
 ### Retry classifier precision follow-up — 2026-12-29
 A follow-up regression review found the transient-error regular expression had over-escaped word-boundary tokens, preventing numeric HTTP 429/5xx matching. Corrected the expression and removed malformed-response classification from the transient set. Added an explicit HTTP 503 retry test. Timeout/network retry coverage remains. This follow-up must pass exact-head CI before merge.
+
+
+## Current canonical state — 2026-12-30
+
+- Production Supabase migration history confirms migrations 0063, 0064, 0065 and 0066 were applied on 2026-12-28 after explicit owner approval. Migration 0067 (`0067_resume_completed_workflows.sql`) is in GitHub main but remains unapplied pending separate explicit owner approval.
+- PR #114 merged the 0067 resume-state correction as `3d50b351344ee590aa95741f5f617edc8364d94c`. Resume now derives `running` when a step is still processing, `queued` when pending work remains, and `completed` when every step is already complete. Do not apply 0067 without the owner's separate approval.
+- PR #115 merged a real PostgreSQL 16 integration suite as `2d7cd9d836b2cabdbb5afc65f21f6f55ee03d063`. It uses two independent database sessions to test concurrent claim exclusion, expired-lease reclaim, stale-token fencing and current-token completion against actual migrations 0063 and 0065.
+- PR #116 extended that suite and merged as `4bcfc4c49e5e65c239cc95dd6939994dfbb85b61`. It verifies owner pause, approval-required observe policy and disabled observe policy prevent claims, and expired leases at the attempt ceiling become terminal failed. Re-enabling unpaused, enabled, non-approval observe policy allows a pending step to be claimed.
+- Both PRs #115 and #116 passed exact-head checks and post-merge main checks, including PostgreSQL integration, full GiGo checks, TypeScript typecheck, Worker build, SQL bundle check, unit tests and dependency audit gate.
+- Current repository `wrangler.toml` sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. This is the safe default. Do not infer the live Cloudflare flag or active serving version from GitHub configuration alone.
+- The owner's latest supplied Cloudflare screenshot showed active version `9e959f5a` (commit `5055bb8a5d112ae1ab3af40aeb8ed83401eea240`, PR #113), 100% traffic and 0% errors; it also showed manual deployment `eb7dca91` as Ready but not active. No later dashboard evidence confirms PRs #114–#116 are deployed. The screenshot showed 0 req/sec at capture time, which is not a workflow execution test.
+- The worker remains limited to the internal read-only allowlist and one step per scheduler tick. These tests do not establish exactly-once semantics for future writes, emails, publishing, external integrations or financial actions. Those remain outside the executor and require separate design and approval.
+- No workflow was created or run as part of PRs #114–#116. No production migration, flag, secret, email, external message, publishing or financial action was changed by those PRs.
+
+## Next verification
+
+1. Continue reviewing pause/cancel races between owner lifecycle controls, a claim already in progress, and a read-only step already processing.
+2. Add integration coverage for the owner lifecycle RPC and the final-in-flight-step resume case. The current 0067 regression test is source-structure coverage; 0067 has not yet been exercised against production.
+3. Keep migration 0067 and any executor activation as separate approval gates.
+4. Obtain fresh Cloudflare active-version evidence before describing the newest workflow code as production-live.
+5. Preserve the read-only action allowlist, owner policy re-check, pre-read audit, lease fencing and bounded retry ceiling. Do not broaden to external or financial execution.
