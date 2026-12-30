@@ -111,7 +111,7 @@ export function buildPdfResearchDocumentIngestionPlan(
     if (!Number.isInteger(page.pageNumber) || page.pageNumber < 1 || typeof page.text !== "string") {
       throw new Error("PDF_PAGE_CONTENT_INVALID");
     }
-    const text = page.text.replace(/\\s+/g, " ").trim();
+    const text = page.text.replace(/\s+/g, " ").trim();
     if (!text) continue;
     totalChars += text.length;
     if (totalChars > 300_000) { passageTruncated = true; break; }
@@ -138,7 +138,7 @@ export function buildPdfResearchDocumentIngestionPlan(
       title,
       url: "gigo://research-document/" + document.id,
       publisher: "Owner-uploaded research document",
-      excerpt: passages.slice(0, 2).map(passage => passage.passage_text).join("\\n\\n").slice(0, 5000),
+      excerpt: passages.slice(0, 2).map(passage => passage.passage_text).join("\n\n").slice(0, 5000),
       metadata: {
         ingestion_origin: "private_supabase_storage_upload",
         research_document_id: document.id,
