@@ -39,3 +39,25 @@ test("unsupported formats, invalid provenance and oversized content fail closed"
   assert.throws(() => buildResearchDocumentIngestionPlan({ ...document, id: "bad" }, "text"), /REFERENCE/);
   assert.throws(() => buildResearchDocumentIngestionPlan(document, "x".repeat(500001)), /TOO_LARGE/);
 });
+
+
+test("PDF page passages preserve page locators and unreviewed evidence provenance", async () => {
+  const { buildPdfResearchDocumentIngestionPlan } = await import("../src/research/ingest.ts");
+  const plan = buildPdfResearchDocumentIngestionPlan(
+    { ...document, original_filename: "market-report.pdf", content_type: "application/pdf" },
+    [{ pageNumber: 1, text: "First page evidence." }, { pageNumber: 2, text: "Second page evidence." }],
+    false
+  );
+  assert.equal(plan.extraction_method, "pdf_text");
+  assert.equal(plan.passages.length, 2);
+  assert.deepEqual(plan.passages.map(item => [item.locator_type, item.locator_value]), [["page", "1"], ["page", "2"]]);
+  assert.ok(plan.passages.every(item => item.review_status === "unreviewed"));
+  assert.equal(plan.source.metadata.claim_verification, "not_performed");
+});
+
+test("PDF passage planning rejects scans without a text layer and enforces page bounds", async () => {
+  const { buildPdfResearchDocumentIngestionPlan } = await import("../src/research/ingest.ts");
+  const input = { ...document, content_type: "application/pdf" };
+  assert.throws(() => buildPdfResearchDocumentIngestionPlan(input, [{ pageNumber: 1, text: "  " }], false), /PDF_NO_TEXT_LAYER/);
+  assert.throws(() => buildPdfResearchDocumentIngestionPlan(input, Array.from({length:31}, (_,i) => ({pageNumber:i+1,text:"x"})), false), /PDF_PAGE_LIMIT_INVALID/);
+});
