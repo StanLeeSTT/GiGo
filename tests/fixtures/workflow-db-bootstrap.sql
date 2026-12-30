@@ -31,3 +31,16 @@ create table public.autonomy_policies (
   require_approval boolean not null default true,
   primary key(user_id, scope)
 );
+
+create table public.autonomy_audit_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id),
+  tool_name text not null,
+  action_class text not null,
+  decision text not null,
+  reason_code text,
+  target_ref text,
+  idempotency_key text not null,
+  result_summary text,
+  created_at timestamptz not null default now()
+);
