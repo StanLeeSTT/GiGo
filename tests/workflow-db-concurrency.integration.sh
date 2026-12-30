@@ -92,4 +92,82 @@ if [[ "$FINAL_STATE" != "completed|completed" ]]; then
   exit 1
 fi
 
-echo "Workflow database integration passed: concurrent claim exclusion, expired lease reclaim, stale-token fencing, and current-token completion."
+# Verify lease exhaustion is terminal and owner pause/policy gates prevent claims.
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+insert into public.workflows(id,user_id,name,status,plan,idempotency_key)
+values
+  ('20000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000003',
+   'policy gate integration','queued','{"version":1,"steps":[{"id":"gated","action":"workspace_snapshot"}]}'::jsonb,
+   'integration-workflow-2'),
+  ('20000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000003',
+   'retry exhaustion integration','running','{"version":1,"steps":[{"id":"exhausted","action":"workspace_snapshot"}]}'::jsonb,
+   'integration-workflow-3');
+insert into public.workflow_steps(
+  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key
+) values (
+  '10000000-0000-4000-8000-000000000002',
+  '20000000-0000-4000-8000-000000000003',
+  '30000000-0000-4000-8000-000000000003',
+  'gated','workspace_snapshot','observe','integration-step-2'
+);
+insert into public.workflow_steps(
+  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key,
+  status,attempt_count,max_attempts,lease_token,lease_expires_at,started_at
+) values (
+  '10000000-0000-4000-8000-000000000003',
+  '20000000-0000-4000-8000-000000000004',
+  '30000000-0000-4000-8000-000000000003',
+  'exhausted','workspace_snapshot','observe','integration-step-3',
+  'processing',3,3,'50000000-0000-4000-8000-000000000005',now()-interval '1 second',now()
+);
+update public.autonomy_control_state set is_paused=true
+where user_id='30000000-0000-4000-8000-000000000003';
+SQL
+
+# Even with the owner paused, the claim RPC must terminally fail an expired
+# lease whose attempt budget is exhausted, without claiming another step.
+PAUSED_CLAIM_COUNT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select count(*) from public.gigo_claim_workflow_step(120);")"
+if [[ "$PAUSED_CLAIM_COUNT" != "0" ]]; then
+  echo "Paused owner unexpectedly received a workflow claim." >&2
+  exit 1
+fi
+EXHAUSTED_STATE="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select w.status || '|' || s.status || '|' || s.attempt_count from public.workflows w join public.workflow_steps s on s.workflow_id=w.id where s.id='10000000-0000-4000-8000-000000000003';")"
+if [[ "$EXHAUSTED_STATE" != "failed|failed|3" ]]; then
+  echo "Exhausted lease did not become terminal failed: $EXHAUSTED_STATE" >&2
+  exit 1
+fi
+
+# An approval-required observe policy must also prevent a claim.
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c \
+  "update public.autonomy_control_state set is_paused=false where user_id='30000000-0000-4000-8000-000000000003'; update public.autonomy_policies set require_approval=true where user_id='30000000-0000-4000-8000-000000000003' and scope='observe';" >/dev/null
+APPROVAL_REQUIRED_COUNT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select count(*) from public.gigo_claim_workflow_step(120);")"
+if [[ "$APPROVAL_REQUIRED_COUNT" != "0" ]]; then
+  echo "Approval-required observe policy unexpectedly allowed a claim." >&2
+  exit 1
+fi
+
+# A disabled observe policy must also prevent a claim.
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c \
+  "update public.autonomy_policies set require_approval=false, enabled=false where user_id='30000000-0000-4000-8000-000000000003' and scope='observe';" >/dev/null
+DISABLED_POLICY_COUNT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select count(*) from public.gigo_claim_workflow_step(120);")"
+if [[ "$DISABLED_POLICY_COUNT" != "0" ]]; then
+  echo "Disabled observe policy unexpectedly allowed a claim." >&2
+  exit 1
+fi
+
+# Re-enable the explicitly allowed observe policy and verify the pending step
+# becomes claimable again.
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c \
+  "update public.autonomy_policies set enabled=true, require_approval=false where user_id='30000000-0000-4000-8000-000000000003' and scope='observe';" >/dev/null
+GATED_STEP_ID="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select id::text from public.gigo_claim_workflow_step(120);")"
+if [[ "$GATED_STEP_ID" != "10000000-0000-4000-8000-000000000002" ]]; then
+  echo "Eligible observe policy did not release the pending step: $GATED_STEP_ID" >&2
+  exit 1
+fi
+
+echo "Workflow database integration passed: concurrent claim exclusion, lease recovery/fencing, retry exhaustion, and owner pause/policy gates."
