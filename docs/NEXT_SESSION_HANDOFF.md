@@ -2299,3 +2299,13 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Owner's last Cloudflare dashboard evidence still showed active version `9e959f5a`, not this new merge. Do not claim PR #114/#115 changes are production-live until a fresh active-version screenshot confirms the deployed commit. The screenshot showed 100% traffic and 0% errors but 0 req/sec at capture time.
 - `WORKFLOW_EXECUTOR_ENABLED = "false"` remains the repository default. Migration 0067 remains unapplied to production pending separate explicit owner approval. No workflow was created/executed; no production settings, secrets, email, external messages, publishing, or financial actions changed.
 - Next: continue lifecycle race review (pause/cancel vs claim/finish), test owner pause/policy gating and retry exhaustion against real PostgreSQL, then reconcile Operations Centre workflow status/progress visibility. Request fresh Cloudflare serving-version evidence before claiming production rollout. Keep external and financial execution disabled.
+
+
+## 2026-12-30 — workflow policy gates and retry exhaustion tested (PR #116)
+
+- PR #116, `test(workflows): cover policy gates and retry exhaustion`, merged to `main` as `4bcfc4c49e5e65c239cc95dd6939994dfbb85b61`.
+- Exact PR-head checks passed on `8a053d93afc1523d998b062efd19205bb89b20c6`: full GiGo checks run 52644308106, TypeScript typecheck run 52644308103, and PostgreSQL integration runs 52644287921 and 52644308096. The integration verifies owner-paused, approval-required, and disabled observe policies do not claim work; exhausted expired leases become failed; and re-enabling unpaused, enabled, non-approval observe policy allows a pending step to be claimed.
+- Post-merge main full GiGo checks run 52644461506 passed; PostgreSQL integration run 52644461431 passed. Main commit is verified by these checks.
+- The CI suite now exercises actual PostgreSQL locking/lease recovery/fencing, retry exhaustion, and pause/policy claim gating against migrations 0063 and 0065 in an ephemeral database.
+- No production database, migration, Worker flag, secret, schedule, workflow record, email, external message, publishing or financial action changed. Migration 0067 remains pending separate approval. Repository executor default remains disabled. Production deployment after this merge is not confirmed by current Cloudflare evidence.
+- Next: reconcile stale historical statements in `docs/WORKFLOW_ENGINE.md`, review pause/cancel lifecycle races against real database state transitions, and improve Operations Centre lifecycle visibility only where it reflects persisted facts. Request fresh Cloudflare deployment evidence before claiming these merges are live.
