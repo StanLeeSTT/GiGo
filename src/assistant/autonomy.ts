@@ -70,6 +70,7 @@ const TOOL_ACTIONS: Readonly<Record<string, ToolActionClass>> = {
   projects_list: "observe",
   projects_create: "draft",
   tasks_list: "observe",
+  tasks_get: "observe",
   tasks_create: "draft",
   tasks_update_status: "internal_execute",
   conversations_list: "observe",
