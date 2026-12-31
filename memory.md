@@ -4175,3 +4175,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - All exact-head required checks passed: GiGo checks (run 52894625133: typecheck, build, DB bundle check, full npm test suite and high-severity dependency audit gate), TypeScript typecheck (run 52894625125) and real PostgreSQL workflow concurrency (run 52894625128).
 - The initial PR #132 was closed unmerged after the branch needed to be rebased onto documentation-only main commits; PR #133 replaced it with the same test change on the current main base. No runtime code, database schema, migration, owner policy, feature flag, provider setting or deployment behavior changed.
 - No external actions or financial operations were performed. Financial execution remains permanently prohibited.
+
+
+## 2026-12-31 — durable task-write idempotency design started
+
+- PR #133 is merged as `2a7dd832cca1b30181e95f59f7c7437334cd15e5`; all exact-head checks passed. The live authenticated Assistant task lifecycle smoke test also passed: task create/readback and status update/readback.
+- Code inspection found an important remaining retry gap: `tasks_create` performs a direct owner-authenticated insert and immediate exact-ID readback, but has no durable idempotency key. Readback does not prevent duplicate insertion when a committed write's response is lost and the logical call is retried.
+- Started branch `feat/task-write-idempotency-mainline` from current main and added `docs/TASK_WRITE_IDEMPOTENCY_DESIGN.md`. This is a design-only checkpoint; no runtime code, migration, database or production setting changed.
+- Proposed contract: owner-scoped atomic create; same key + same normalized payload returns the same task ID; same key + different payload fails closed; distinct owners are isolated; exact post-write readback remains mandatory. Do not deduplicate by title or description.
+- Proposed DB implementation is additive: nullable task idempotency key + payload fingerprint, unique partial owner/key index, narrowly granted authenticated `SECURITY INVOKER` RPC relying on existing RLS. Verify grants and Data API exposure. Production migration requires separate owner approval; do not apply migration 0069 or any new migration without approval.
+- Next: review request identity propagation in the Assistant runtime so retries reuse a stable key; implement migration/RPC, runtime mapping, audit semantics and real PostgreSQL concurrent duplicate/RLS tests. Keep workflow-step executor read-only/gated. No external actions; financial execution remains hard-denied.
