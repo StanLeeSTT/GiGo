@@ -740,7 +740,28 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
       user_id: ownerId, project_id: args.project_id ?? null, title, description: args.description ?? null,
       status: "todo", priority, due_at: dueAt, completed_at: null
     }) as Row[];
-    return { created: rows?.[0] ?? null };
+    const created = rows?.[0] ?? null;
+    if (!created || !validUuid(created.id)) {
+      return { created, verification: { verified: false, reason: "The insert did not return a task ID, so persisted task state could not be verified." } };
+    }
+    try {
+      const saved = await db(env, token, "/rest/v1/tasks?select=id,project_id,title,description,status,priority,due_at,completed_at,created_at,updated_at&id=eq." + encodeURIComponent(String(created.id)) + "&limit=1") as Row[];
+      const task = Array.isArray(saved) ? saved[0] : null;
+      const verified = Boolean(task &&
+        task.title === title &&
+        task.description === (args.description ?? null) &&
+        task.project_id === (args.project_id ?? null) &&
+        task.status === "todo" &&
+        task.priority === priority);
+      return {
+        created,
+        verification: verified
+          ? { verified: true, task }
+          : { verified: false, task: task ?? null, reason: "The task was inserted, but its persisted fields did not match the requested values. Inspect the returned record before retrying." }
+      };
+    } catch {
+      return { created, verification: { verified: false, reason: "The task was inserted, but the immediate readback failed. Use tasks_get with the returned ID before retrying; do not create a duplicate." } };
+    }
   }
   if (name === "tasks_update_status") {
     if (!validUuid(args.id)) return { error: "A valid task id is required." };
@@ -748,7 +769,20 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
     const rows = await db(env, token, `/rest/v1/tasks?id=eq.${encodeURIComponent(args.id)}&select=id,title,status,completed_at,updated_at`, "PATCH", {
       status: args.status, completed_at: args.status === "done" ? new Date().toISOString() : null
     }) as Row[];
-    return rows?.length ? { updated: rows[0] } : { error: "Task not found in this workspace." };
+    if (!rows?.length) return { error: "Task not found in this workspace." };
+    try {
+      const saved = await db(env, token, "/rest/v1/tasks?select=id,project_id,title,description,status,priority,due_at,completed_at,created_at,updated_at&id=eq." + encodeURIComponent(args.id) + "&limit=1") as Row[];
+      const task = Array.isArray(saved) ? saved[0] : null;
+      const verified = Boolean(task && task.status === args.status);
+      return {
+        updated: rows[0],
+        verification: verified
+          ? { verified: true, task }
+          : { verified: false, task: task ?? null, reason: "The update returned, but the saved status could not be confirmed. Inspect with tasks_get before retrying." }
+      };
+    } catch {
+      return { updated: rows[0], verification: { verified: false, reason: "The update returned, but immediate readback failed. Use tasks_get with this exact ID before retrying." } };
+    }
   }
   if (name === "conversations_list") {
     return { conversations: await db(env, token, "/rest/v1/assistant_conversations?select=id,title,created_at,updated_at&order=updated_at.desc&limit=50") as Row[] };

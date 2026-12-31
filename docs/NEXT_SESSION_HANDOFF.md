@@ -2470,3 +2470,18 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Adds owner-scoped read-only `tasks_get` with UUID validation and exact task readback; registers it as `observe`; updates planning playbook and autonomous operating manual to require persisted-state verification and acceptance-check evidence before `done`.
 - Exact-head TypeScript, full GiGo checks (build, DB bundle, full tests, YAML validation, dependency audit) and PostgreSQL workflow concurrency all passed.
 - PR remains open/unmerged pending merge decision. No migration, production flag, workflow execution, external side effect or financial action changed. Deployment and live UI verification remain outstanding after merge.
+
+
+## Next AI Brain slice — immediate readback after task writes
+
+- Branch `feat/assistant-task-write-readback` changes Assistant task creation and status updates to perform an immediate exact-ID readback under the authenticated owner's RLS context.
+- A successful write is not reported as verified unless persisted fields match. On readback failure/mismatch the result retains the created/updated record and explicitly says `verified:false`; it warns GiGo to use `tasks_get` and not repeat the write blindly.
+- Regression test checks the readback and partial-success contract. No migration or external execution capability is added. Run exact-head CI, review and merge before deployment verification.
+
+
+## 2026-12-31 — AI Brain task-write verification follow-up
+
+- PR #130 is merged into main as `fcacc3ca558355231ccc835d7e281251ab09a491`; its exact task read tool `tasks_get` is now in main. Earlier PR #130 notes in this handoff that say it is awaiting merge are historical and superseded.
+- PR #131 adds immediate exact-ID owner/JWT/RLS readback after `tasks_create` and `tasks_update_status`, compares persisted fields, and returns the task ID plus `verification.verified=false` on readback failure/mismatch to prevent blind duplicate retries.
+- PR #131's previous exact head `e4617a465a714491594f006d399b1ec766e9f672` passed 528 tests, typecheck/build/database bundle, dependency audit (zero vulnerabilities), and PostgreSQL workflow lease-concurrency integration. The documentation correction itself requires a fresh exact-head CI pass before merge.
+- No schema migration, external action, financial permission or workflow-executor flag change. Do not claim production deployment or live UI/runtime verification until independently checked. Scheduler heartbeat is not proof of workflow-step execution.
