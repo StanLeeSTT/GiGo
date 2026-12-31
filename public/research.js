@@ -21,7 +21,7 @@ async function selectRun(row){
   status.textContent="This saved research brief did not return a valid run ID. Refresh the Research page and select the brief again. No upload was sent.";
   return;
  }
- selected={...row,id:runId};detail.hidden=false;const exportButton=document.querySelector("#export-research-report");if(exportButton)exportButton.disabled=false;["#export-research-json","#export-research-csv","#print-research-report"].forEach(selector=>{const button=document.querySelector(selector);if(button)button.disabled=false;});document.querySelector("#selected-title").textContent=row.title;document.querySelector("#selected-question").textContent=row.research_question;
+ selected={...row,id:runId};updateResearchUploadReadiness();detail.hidden=false;const exportButton=document.querySelector("#export-research-report");if(exportButton)exportButton.disabled=false;["#export-research-json","#export-research-csv","#print-research-report"].forEach(selector=>{const button=document.querySelector(selector);if(button)button.disabled=false;});document.querySelector("#selected-title").textContent=row.title;document.querySelector("#selected-question").textContent=row.research_question;
  await loadRelated();
 }
 async function loadResearchDocuments(){
@@ -140,14 +140,23 @@ document.querySelector("#claim-list").addEventListener("click",async event=>{
 
 
 const researchDocumentInput=document.querySelector("#research-document-file");
+function updateResearchUploadReadiness(){
+ const file=researchDocumentInput?.files?.[0],button=document.querySelector("#research-document-submit"),briefState=document.querySelector("#research-document-brief-state");
+ const ready=Boolean(selected&&getResearchRunId(selected)&&file&&file.size>0&&file.size<=5*1024*1024);
+ if(button){button.disabled=!ready;button.textContent=ready?"Upload "+file.name:"Choose a brief and file first";}
+ if(briefState)briefState.textContent=selected?"Selected brief: "+(selected.title||"Research brief")+" · ID verified. Choose a file, then upload.":"Step 1: select a saved research brief above. Step 2: choose a file below.";
+}
 if(researchDocumentInput)researchDocumentInput.addEventListener("change",()=>{
  const file=researchDocumentInput.files?.[0],selection=document.querySelector("#research-document-selection");
  if(selection)selection.textContent=file?("Selected: "+file.name+" · "+Math.max(1,Math.ceil(file.size/1024))+" KB"):"No file selected.";
+ updateResearchUploadReadiness();
 });
-document.querySelector("#research-document-form").addEventListener("submit",async event=>{
+updateResearchUploadReadiness();
+const researchDocumentForm=document.querySelector("#research-document-form");
+if(researchDocumentForm)researchDocumentForm.addEventListener("submit",async event=>{
  event.preventDefault();
  const uploadStatus=document.querySelector("#research-document-status");
- if(!selected){const error="First select a research brief under “Your research briefs” above.";if(uploadStatus)uploadStatus.textContent=error;showError(new Error(error));return;}
+ if(!selected){const error="First select a saved research brief above. The upload button stays disabled until a brief and file are selected.";if(uploadStatus)uploadStatus.textContent=error;showError(new Error(error));updateResearchUploadReadiness();return;}
  const form=event.currentTarget,file=form.querySelector('input[type="file"]').files[0];
  const runId=getResearchRunId(selected);
  if(!runId){const error="The selected research brief has no valid run ID. Refresh the page and select the saved brief again. No file was uploaded.";if(uploadStatus)uploadStatus.textContent=error;showError(new Error(error));return;}
@@ -160,7 +169,7 @@ document.querySelector("#research-document-form").addEventListener("submit",asyn
  status.textContent="Uploading "+file.name+" to the selected research brief…";
  try{
   await api.request("/api/v1/research/documents",{method:"POST",body:data,signal:controller.signal});
-  form.reset();const selection=document.querySelector("#research-document-selection");if(selection)selection.textContent="No file selected.";
+  form.reset();const selection=document.querySelector("#research-document-selection");if(selection)selection.textContent="No file selected.";updateResearchUploadReadiness();
   if(uploadStatus)uploadStatus.textContent="Upload confirmed. "+file.name+" is saved privately; extraction is a separate step.";
   status.textContent="Private document uploaded and hashed.";
   await loadRelated();
@@ -180,7 +189,7 @@ document.querySelector("#research-document-form").addEventListener("submit",asyn
    if(uploadStatus)uploadStatus.textContent="Upload could not be confirmed, and the document list could not be refreshed: "+(checkError?.message||"Please reload this brief and check before retrying.");
   }
   showError(error);
- }finally{clearTimeout(timeout);button.disabled=false;}
+ }finally{clearTimeout(timeout);updateResearchUploadReadiness();}
 });
 
 document.querySelector("#research-document-list").addEventListener("click",async event=>{
