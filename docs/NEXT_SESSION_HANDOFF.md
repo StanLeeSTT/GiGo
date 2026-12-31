@@ -2485,3 +2485,14 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - PR #131 adds immediate exact-ID owner/JWT/RLS readback after `tasks_create` and `tasks_update_status`, compares persisted fields, and returns the task ID plus `verification.verified=false` on readback failure/mismatch to prevent blind duplicate retries.
 - PR #131's previous exact head `e4617a465a714491594f006d399b1ec766e9f672` passed 528 tests, typecheck/build/database bundle, dependency audit (zero vulnerabilities), and PostgreSQL workflow lease-concurrency integration. The documentation correction itself requires a fresh exact-head CI pass before merge.
 - No schema migration, external action, financial permission or workflow-executor flag change. Do not claim production deployment or live UI/runtime verification until independently checked. Scheduler heartbeat is not proof of workflow-step execution.
+
+
+## 2026-12-31 — PR #131 merged; scheduler live checkpoint
+
+- PR #131 merged as `11149b776c0aabfa55a1d673a9dd2b5bf7ebc939` from exact head `44dc4974121fe1d00c02feac8599bc7352119e7c`. Exact-head GiGo checks, TypeScript typecheck and PostgreSQL workflow lease-concurrency integration all passed. PR #130 is also merged.
+- Main now contains `tasks_get` and immediate persisted-state verification after task creation/status updates. If readback fails or mismatches, the tool returns the exact task ID and `verified:false`; the Assistant must inspect rather than blindly retry.
+- Production Supabase read-only snapshot at 2026-12-31 03:16:34 UTC: scheduler heartbeat success (689 ms), zero job counts for dispatched/claimed/completed/retried/failed on that tick, no error. One enabled Daily Command Briefing schedule at 07:00 Africa/Lagos (next run 06:00 UTC). All 19 durable jobs completed; zero pending, processing or failed. Four workflows and four workflow steps completed.
+- Live migration ledger includes 0063–0068; migration 0069 is still unapplied. No database mutation or migration application occurred in this check.
+- Cron heartbeat is proof of scheduler tick only. It does not establish current workflow-step executor flag state or completion of a workflow by the latest Worker version. Verify Cloudflare active version/traffic and current runtime flag separately before claiming the merged Assistant source is live.
+- Next: continue the AI Brain plan-to-task/orchestration design without weakening safety. Durable task-write idempotency would require a schema-level design and migration; do not fake deduplication with title matching. Keep workflow-step worker read-only until an explicit safe-write design includes atomic idempotency, current owner-policy checks, audit, lease/crash recovery and persisted-effect verification.
+- No external messages, email sends, publishing, collection batches, payment or financial actions. Financial execution remains prohibited.
