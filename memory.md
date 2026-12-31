@@ -4137,3 +4137,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - PR #131 is the follow-on: authenticated owner/JWT/RLS readback after task creation and status updates, persisted-value comparisons, and preservation of the write result/task ID with `verification.verified=false` if readback fails so GiGo does not blindly retry.
 - The prior PR #131 exact head passed 528 tests, typecheck/build/database bundle, zero dependency vulnerabilities and PostgreSQL workflow lease-concurrency integration. This docs-only correction requires a fresh exact-head CI pass before merge.
 - PR #131 is not yet merged at this checkpoint. No schema migration, workflow executor toggle, external messaging, publishing or financial permission change. Production deployment, active Cloudflare traffic/version and live runtime verification remain unconfirmed.
+
+
+## 2026-12-31 — PR #131 merged; live scheduler rechecked
+
+- PR #131 merged by squash as `11149b776c0aabfa55a1d673a9dd2b5bf7ebc939`. Its final exact head `44dc4974121fe1d00c02feac8599bc7352119e7c` passed all required PR checks: GiGo checks, TypeScript typecheck and PostgreSQL workflow lease-concurrency integration. The full checks include typecheck/build/database bundle, tests and dependency audit. PR #130 remains merged as `fcacc3ca558355231ccc835d7e281251ab09a491`.
+- Task verification pair is now on main: read-only exact task tool `tasks_get`, plus immediate owner/JWT/RLS readback after `tasks_create` and `tasks_update_status`. Failed/mismatched readback preserves the exact task ID and warns against blind retries.
+- Fresh production Supabase read-only snapshot at 2026-12-31 03:16:34 UTC: scheduler heartbeat `success`, 689 ms, zero dispatched/claimed/completed/retried/failed jobs, no error code. One enabled `Daily Command Briefing` schedule is set for 07:00 Africa/Lagos; next run recorded as 06:00 UTC. All 19 durable jobs are completed (zero pending/processing/failed); all 4 workflows and all 4 workflow steps are completed.
+- Production migration ledger currently includes timestamped entries through migration 0068; migration 0069 remains unapplied. This was a read-only inspection; no database writes or migration applications occurred.
+- The heartbeat confirms the scheduled cron is ticking, not that the separate workflow-step executor is enabled. Current Cloudflare active version/traffic and live UI verification after PR #131 merge remain unconfirmed. Do not describe merged source as deployed until independently verified.
+- No emails, external messages, publishing, collection batches, payment or financial actions were performed. Financial execution remains prohibited.
