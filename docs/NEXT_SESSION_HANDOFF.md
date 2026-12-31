@@ -2455,3 +2455,10 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - AI Brain source audit confirms playbooks already define plan decomposition, module handoffs, inspect-before-create, durable jobs, checkpoints, evidence and completion checks. Tool registry includes projects/tasks/jobs/workflows and consolidated workspace snapshot. Persisted workflow plans are currently limited to eight read-only actions; draft/internal-mutation execution is not yet supported by this workflow runner.
 - Next: build the safe plan-to-task handoff and verifiable internal completion loop, first with source/test audit, no schema migration and no executor toggle until the live deployed flag is verified. Do not apply migration 0069. External messages, outreach, publishing and financial execution remain gated.
 - This section supersedes the immediately preceding follow-up note that said PR #129 was still awaiting CI/review; it is merged. PR #129's production deployment/active Cloudflare serving version is not yet independently confirmed.
+
+
+## Next AI Brain slice — exact task readback for completion verification
+
+- Branch `feat/assistant-task-verification-read-tool` adds `tasks_get` as a read-only owner-scoped tool, registered in the capability registry and autonomy map. It returns one task's persisted description, status, priority and timestamps by exact ID; invalid IDs and missing tasks fail clearly.
+- Planning instructions now require GiGo to read the exact task back after create/status changes and verify the expected artifact against acceptance criteria before setting `done`. A status value alone is not completion evidence.
+- Tests cover tool registry/runtime/autonomy mapping and playbook behaviour. No schema migration, workflow executor change or external side effect is involved. Continue with exact-head CI and review before merge; deployment/runtime remain separate verification gates.
