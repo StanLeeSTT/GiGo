@@ -143,3 +143,10 @@ A forward-only migration draft `supabase/migrations/0069_creator_video_course_fa
 
 
 Commercial rights verification is stricter than a rights-status dropdown: third-party sources marked licensed or permission-granted require an HTTPS licence/permission evidence link before the course release gate passes. Creator-owned sources can be marked owner-created, while reference-only/unknown sources cannot be used to derive commercial teaching content.
+
+
+### Phase 2 implementation checkpoint — creator library UI and API
+
+The next incremental slice adds a Product Studio creator-video form and private library list, backed by `GET/POST/PATCH /api/v1/creator/videos` through the owner-authenticated business resource handler. The UI records title, platform, HTTPS source URL, duration, rights state, rights evidence URL and notes. Third-party licensed/permission-granted entries require an HTTPS evidence URL in the UI and are revalidated by the Worker. Unknown rights remain the default. The system stores metadata only and does not download video footage.
+
+This interface depends on migration 0069. The migration remains unapplied in production pending explicit owner approval. Caption import, course CRUD, AI generation and lesson editing are not included in this slice.
