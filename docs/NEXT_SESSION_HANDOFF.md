@@ -2462,3 +2462,11 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Branch `feat/assistant-task-verification-read-tool` adds `tasks_get` as a read-only owner-scoped tool, registered in the capability registry and autonomy map. It returns one task's persisted description, status, priority and timestamps by exact ID; invalid IDs and missing tasks fail clearly.
 - Planning instructions now require GiGo to read the exact task back after create/status changes and verify the expected artifact against acceptance criteria before setting `done`. A status value alone is not completion evidence.
 - Tests cover tool registry/runtime/autonomy mapping and playbook behaviour. No schema migration, workflow executor change or external side effect is involved. Continue with exact-head CI and review before merge; deployment/runtime remain separate verification gates.
+
+
+## PR #130 — exact task verification read tool — CI passed
+
+- PR #130: https://github.com/StanLeeSTT/GiGo/pull/130. Branch `feat/assistant-task-verification-read-tool`, exact head `02ed74f9b5da1ecb2fbd4f9f58c0a12b842cc616`; zero commits behind main.
+- Adds owner-scoped read-only `tasks_get` with UUID validation and exact task readback; registers it as `observe`; updates planning playbook and autonomous operating manual to require persisted-state verification and acceptance-check evidence before `done`.
+- Exact-head TypeScript, full GiGo checks (build, DB bundle, full tests, YAML validation, dependency audit) and PostgreSQL workflow concurrency all passed.
+- PR remains open/unmerged pending merge decision. No migration, production flag, workflow execution, external side effect or financial action changed. Deployment and live UI verification remain outstanding after merge.
