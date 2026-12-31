@@ -2496,3 +2496,11 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Cron heartbeat is proof of scheduler tick only. It does not establish current workflow-step executor flag state or completion of a workflow by the latest Worker version. Verify Cloudflare active version/traffic and current runtime flag separately before claiming the merged Assistant source is live.
 - Next: continue the AI Brain plan-to-task/orchestration design without weakening safety. Durable task-write idempotency would require a schema-level design and migration; do not fake deduplication with title matching. Keep workflow-step worker read-only until an explicit safe-write design includes atomic idempotency, current owner-policy checks, audit, lease/crash recovery and persisted-effect verification.
 - No external messages, email sends, publishing, collection batches, payment or financial actions. Financial execution remains prohibited.
+
+
+## 2026-12-31 — Cloudflare production rollout confirmed
+
+- Owner-provided Cloudflare Production > Deployments screenshot/text confirms active `gigo-api` Version ID `b984a1fc`, 100% traffic, 0 req/sec, 0% error rate, deployed Dec 31, 2026 03:19:09 UTC.
+- Deployment history shows PR #131 task-write verification source as Ready build `282a012e` (03:16:25 UTC); later main documentation builds `6fbf8aad` and `b984a1fc` followed. The latest main deployment is active.
+- Deployment status is confirmed; authenticated live UI/runtime smoke test for `tasks_create` -> persisted readback and `tasks_update_status` -> persisted readback is still outstanding. Ask owner to run a harmless test task through the GiGo Assistant and share the result panel. Do not create/delete user tasks on their behalf without approval.
+- 0 req/sec is an observed traffic snapshot, not a deployment failure. No external actions or financial operations were performed.
