@@ -4121,3 +4121,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - New branch `feat/assistant-task-write-readback` makes `tasks_create` and `tasks_update_status` immediately read the exact task back through the authenticated owner JWT/RLS path after a successful write. Create compares title, description, project, initial status and priority; status update verifies the persisted status.
 - If readback fails or mismatches, the tool still returns the write result and exact task ID plus an explicit `verification.verified=false` warning telling GiGo not to retry blindly. This avoids hidden partial success and duplicate tasks. The existing `tasks_get` remains available for later inspection.
 - This is a bounded internal workspace improvement: no schema migration, no external action, no workflow executor setting change. Await PR/CI review before merge and verify deployment separately.
+
+
+## 2026-12-31 — PR #130 merged; PR #131 task-write verification review
+
+- Correction to the earlier PR #130 checkpoint above: PR #130 is now merged into `main` as `fcacc3ca558355231ccc835d7e281251ab09a491` from exact head `c9b83ccd1c86a1914379b7a72211d5c09269ccc5`. Its main-push checks passed. The `tasks_get` read-only exact-ID tool is therefore part of main source.
+- PR #131 (`feat/assistant: verify task writes with immediate readback`) is the follow-on change. It adds authenticated owner/RLS readback after task creation and status updates, compares persisted values, and preserves the write result/task ID with `verified:false` if verification fails so GiGo does not blindly retry.
+- PR #131's previously tested head was `e4617a465a714491594f006d399b1ec766e9f672`; exact-head checks passed with 528 tests, typecheck/build/database bundle, zero dependency vulnerabilities and PostgreSQL workflow lease-concurrency integration. This documentation correction changes the branch head, so rerun and confirm CI against the new exact head before merging.
+- PR #131 is not yet merged at this checkpoint. No schema migration, workflow executor toggle, external messaging, publishing or financial permission change. Production deployment, active Cloudflare traffic/version and live runtime verification remain separate and unconfirmed.
