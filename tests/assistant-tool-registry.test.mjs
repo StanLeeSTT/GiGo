@@ -59,6 +59,19 @@ test("every available assistant capability maps to one real runtime tool", () =>
   }
 });
 
+
+test("assistant can retrieve owner-private research documents and exact extracted passages", () => {
+  assert.match(registry, /id:"research\.documents_list".*state:"available".*approval:"none"/);
+  assert.match(registry, /id:"research\.document_passages_list".*state:"available".*approval:"none"/);
+  assert.match(runtime, /name: "research_documents_list".*List owner-private uploaded documents/);
+  assert.match(runtime, /name: "research_document_passages_list".*Read exact owner-private evidence passages/);
+  assert.match(runtime, /if \(name === "research_documents_list"\)[\s\S]*?research_documents\?/);
+  assert.match(runtime, /if \(name === "research_document_passages_list"\)[\s\S]*?research_evidence_passages\?/);
+  assert.match(runtime, /review_status,reviewer_note/);
+  assert.match(runtime, /claim verification/);
+  assert.match(autonomy, /research_documents_list: "observe"/);
+  assert.match(autonomy, /research_document_passages_list: "observe"/);
+});
 test("planned external capabilities are not advertised as callable runtime tools", () => {
   const planned = registryEntries().filter((entry) => entry.state === "planned");
   const names = new Set(runtimeToolNames());
@@ -76,8 +89,8 @@ test("conversation creation capability description matches the implemented runti
 });
 
 test("assistant capability guidance matches the implemented document and workspace workflows", () => {
-  assert.ok(runtime.includes("Private research documents support uploads and text extraction for supported plain-text, HTML and CSV files"));
-  assert.ok(runtime.includes("PDFs may be stored privately, but binary PDF text extraction and OCR are not implemented"));
+  assert.ok(runtime.includes("Private research documents support owner-private uploads and text extraction for supported plain-text, HTML, CSV and text-layer PDF files"));
+  assert.ok(runtime.includes("Scanned-only PDFs still require OCR, which is not available"));
   assert.ok(runtime.includes("Internal creative briefs, customer support cases, analytics snapshots and learning plans/milestones are executable through tools"));
   assert.ok(runtime.includes("Media generation, customer messaging, outbound outreach delivery and public launch publishing are not enabled"));
   assert.doesNotMatch(runtime, /It does not currently ingest uploaded PDFs, HTML or CSV files/);

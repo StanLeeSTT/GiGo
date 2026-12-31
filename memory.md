@@ -4059,3 +4059,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - In-app preview support: PDF; TXT/CSV; HTML displayed as escaped source text; PNG/JPEG/GIF/WebP images. Unsupported formats retain an Open document viewer state with a Download original fallback. No public storage URL or object key is exposed; HTML is forced to text/plain for preview.
 - Required owner-side runtime test: open the existing testing brief's gigo_research_pdf_extraction_test.pdf before extraction, confirm original PDF renders; run Extract evidence; confirm saved passages appear and disclosure opens; open the same original PDF again after extraction. Also verify an extraction failure does not prevent opening the original.
 - PR #127 assistant read-only document/passages tools remain draft and currently report mergeable=false because its base branch predates PR #128 merge. Rebase/update against current main, rerun exact-head CI, then review/merge separately. No production migrations, outreach, email, publishing or financial actions were performed.
+
+
+## Assistant research-document evidence tools — 2026-12-31
+
+- PR #127 is being updated against the current main after the Research original-document viewer merged. It adds two read-only/observe model tools: research_documents_list (owner-private uploaded document metadata and ingestion status) and research_document_passages_list (exact saved passages with page/section locator, extraction method and review state).
+- Both tools verify the requested research brief belongs to the authenticated owner and use the owner's Supabase JWT/RLS. They expose neither private storage keys nor file bytes. Document list is capped at 50; passage retrieval is capped at 20 records and 3,000 characters per passage, with optional document filter and bounded text search.
+- Assistant guidance directs the model to list document status before retrieving passages. Text-layer PDFs are supported; scanned-only PDFs still require OCR, which is not available. Extraction is not claim verification; passages remain unreviewed evidence until owner review.
+- The user's Research PDF now opens in the live GiGo workspace before and after extraction. Next verify the Assistant tools against the same existing testing brief and uploaded PDF; do not confuse document preview success with assistant retrieval success.
+- No migrations or production database changes are needed for these tools. Do not apply migration 0069 or alter external/financial execution settings. No emails, publishing, collection batches, payments or external messages were performed.
+- Current branch update is source-only until exact-head CI passes, code review is complete, PR #127 is merged and Cloudflare's active production version is independently confirmed.
