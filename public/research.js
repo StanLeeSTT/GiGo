@@ -27,7 +27,7 @@ async function selectRun(row){
 async function loadResearchDocuments(){
  if(!selected)return [];
  const docs=await api.request("/api/v1/research/documents?research_run_id="+encodeURIComponent(selected.id));
- document.querySelector("#research-document-list").innerHTML=(docs||[]).map(doc=>'<article class="module-workbench"><strong>'+esc(doc.original_filename)+'</strong><p>'+esc(doc.content_type)+' · '+esc(Math.ceil(doc.byte_size/1024))+' KB · '+esc(doc.ingestion_status)+'</p><small>SHA-256: '+esc(doc.content_sha256)+'</small><div class="form-actions"><button class="secondary-button" type="button" data-download-document="'+esc(doc.id)+'" data-filename="'+esc(doc.original_filename)+'">Download file</button><button class="secondary-button" type="button" data-extract-document="'+esc(doc.id)+'" '+(!["text/plain","text/html","text/csv","application/pdf"].includes(String(doc.content_type||"").toLowerCase().split(";")[0].trim())?"disabled":"")+'>Extract evidence</button><button class="secondary-button" type="button" data-delete-document="'+esc(doc.id)+'">Delete file</button></div></article>').join("")||'<p class="welcome-copy">No private documents uploaded yet.</p>';
+ document.querySelector("#research-document-list").innerHTML=(docs||[]).map(doc=>'<article class="module-workbench"><strong>'+esc(doc.original_filename)+'</strong><p>'+esc(doc.content_type)+' · '+esc(Math.ceil(doc.byte_size/1024))+' KB · '+esc(doc.ingestion_status)+'</p><small>SHA-256: '+esc(doc.content_sha256)+'</small><div class="form-actions"><button class="secondary-button" type="button" data-open-document="'+esc(doc.id)+'">Open document</button><button class="secondary-button" type="button" data-download-document="'+esc(doc.id)+'" data-filename="'+esc(doc.original_filename)+'">Download file</button><button class="secondary-button" type="button" data-extract-document="'+esc(doc.id)+'" '+(!["text/plain","text/html","text/csv","application/pdf"].includes(String(doc.content_type||"").toLowerCase().split(";")[0].trim())?"disabled":"")+' >Extract evidence</button><button class="secondary-button" type="button" data-delete-document="'+esc(doc.id)+'">Delete file</button></div></article>').join("")||'<p class="welcome-copy">No private documents uploaded yet.</p>';
  return docs||[];
 }
 
@@ -210,14 +210,73 @@ document.querySelector("#research-document-list").addEventListener("click",async
  finally{button.disabled=false;}
 });
 
+let activeDocumentObjectUrl=null,activeResearchDocument=null;
+const documentViewer=document.querySelector("#research-document-viewer");
+const documentViewerBody=document.querySelector("#research-document-viewer-body");
+const documentViewerStatus=document.querySelector("#research-document-viewer-status");
+const documentViewerTitle=document.querySelector("#research-document-viewer-title");
+const documentViewerDownload=document.querySelector("#research-document-viewer-download");
+function closeResearchDocumentViewer(){
+ if(activeDocumentObjectUrl){URL.revokeObjectURL(activeDocumentObjectUrl);activeDocumentObjectUrl=null;}
+ activeResearchDocument=null;documentViewerBody.replaceChildren();documentViewer.close();
+}
+document.querySelector("#research-document-viewer-close").addEventListener("click",closeResearchDocumentViewer);
+documentViewer.addEventListener("click",event=>{if(event.target===documentViewer)closeResearchDocumentViewer();});
+documentViewerDownload.addEventListener("click",async()=>{
+ if(!activeResearchDocument)return;
+ documentViewerDownload.disabled=true;
+ try{await api.download("/api/v1/research/documents?id="+encodeURIComponent(activeResearchDocument.id),activeResearchDocument.original_filename||"research-document");}
+ catch(error){documentViewerStatus.textContent=error?.message||"The original file could not be downloaded.";}
+ finally{documentViewerDownload.disabled=false;}
+});
+document.querySelector("#research-document-list").addEventListener("click",async event=>{
+ const button=event.target.closest("[data-open-document]");if(!button)return;
+ button.disabled=true;
+ try{
+  const docs=await loadResearchDocuments();
+  const doc=(docs||[]).find(item=>item.id===button.dataset.openDocument);
+  if(!doc)throw new Error("This document is no longer in the selected research brief. Refresh the brief and try again.");
+  if(activeDocumentObjectUrl){URL.revokeObjectURL(activeDocumentObjectUrl);activeDocumentObjectUrl=null;}
+  activeResearchDocument=doc;documentViewerTitle.textContent=doc.original_filename||"Document preview";
+  documentViewerStatus.textContent="Loading the original private file. Extraction status: "+String(doc.ingestion_status||"unknown")+".";
+  documentViewerBody.replaceChildren();documentViewer.showModal();
+  const type=String(doc.content_type||"").toLowerCase().split(";")[0].trim();
+  const previewable=["application/pdf","text/plain","text/html","text/csv","image/png","image/jpeg","image/gif","image/webp"].includes(type);
+  if(!previewable){
+   documentViewerStatus.textContent="The original is safely stored and remains available regardless of extraction status. GiGo does not yet have an in-app renderer for "+(type||"this file type")+". Use Download original to open it in a compatible app.";
+   return;
+  }
+  const blob=await api.blob("/api/v1/research/documents?id="+encodeURIComponent(doc.id)+"&view=inline");
+  if(!activeResearchDocument||activeResearchDocument.id!==doc.id)return;
+  activeDocumentObjectUrl=URL.createObjectURL(blob);
+  if(type==="application/pdf"){
+   const frame=document.createElement("iframe");frame.title=doc.original_filename||"PDF document";frame.src=activeDocumentObjectUrl;documentViewerBody.append(frame);
+  }else if(type.startsWith("image/")){
+   const image=document.createElement("img");image.alt=doc.original_filename||"Uploaded image";image.src=activeDocumentObjectUrl;documentViewerBody.append(image);
+  }else{
+   const pre=document.createElement("pre");pre.className="document-viewer-text";pre.textContent=await blob.text();documentViewerBody.append(pre);
+  }
+  documentViewerStatus.textContent="Original file opened. Extraction status: "+String(doc.ingestion_status||"unknown")+". The preview is the uploaded file, not extracted or modified text.";
+ }catch(error){
+  if(!documentViewer.open)documentViewer.showModal();
+  documentViewerStatus.textContent=(error?.message||"Preview could not be loaded.")+" The original remains available through Download original.";
+ }finally{button.disabled=false;}
+});
+
 document.querySelector("#research-document-list").addEventListener("click",async event=>{
  const button=event.target.closest("[data-extract-document]");if(!button||!selected)return;
  const documentId=button.dataset.extractDocument;button.disabled=true;status.textContent="Verifying and extracting private document…";
  try{
   const result=await api.request("/api/v1/research/documents/extract",{method:"POST",body:JSON.stringify({document_id:documentId})});
-  const data=result?.data||{};
-  status.textContent="Saved "+(data.passages_saved||0)+" unreviewed evidence passage(s). Claim verification was not performed.";
-  await loadRelated();
+  const data=result||{};
+  const savedCount=Number(data.passages_saved);
+  if(!Number.isInteger(savedCount)||savedCount<=0)throw new Error("The extraction response did not confirm any saved evidence passages. The original document remains available.");
+  const passages=await loadRelated();
+  if(!Array.isArray(passages)||passages.length<savedCount)throw new Error("GiGo reported "+savedCount+" saved passage(s), but only "+(Array.isArray(passages)?passages.length:0)+" could be reloaded. No success is being reported; refresh the brief and inspect the saved evidence.");
+  const passageDisclosure=document.querySelector("#passage-list")?.closest("details");
+  if(passageDisclosure)passageDisclosure.open=true;
+  document.querySelector("#passage-list")?.scrollIntoView({behavior:"smooth",block:"start"});
+  status.textContent="Verified: "+savedCount+" saved evidence passage(s) are now visible below. They remain unreviewed; claim verification was not performed.";
  }catch(error){showError(error);}
  finally{button.disabled=false;}
 });
