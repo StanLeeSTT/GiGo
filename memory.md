@@ -4155,3 +4155,14 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Deployment history shows the PR #131 task-write verification release as Ready (`282a012e`, 03:16:25 UTC), followed by documentation-only main deployments `6fbf8aad` and active `b984a1fc`. Thus the task verification source was built and the current active deployment is the subsequent main build.
 - This confirms production deployment/traffic allocation from the Cloudflare dashboard, not an authenticated live UI test of Assistant task creation/readback. Next perform owner-authenticated smoke tests in GiGo: create one harmless test task, verify the returned ID/readback fields, update its status and verify again, then clean up only if the UI supports safe deletion and owner approves.
 - Do not treat 0 req/sec as an error; it is a snapshot. No external messages, publishing, collection batches or financial actions were performed.
+
+
+## 2026-12-31 — Authenticated production task lifecycle smoke test passed
+
+- Owner ran the GiGo Assistant smoke test in the authenticated production UI after the task verification rollout.
+- tasks_create created the requested harmless test task; the Assistant then called tasks_get with the exact returned task ID and confirmed the persisted title, description, status, priority and timestamps matched the creation result.
+- tasks_update_status changed that same task from todo to in_progress; a fresh exact-ID tasks_get confirmed the persisted status and unchanged description/priority. This verifies create → exact readback → status update → exact readback in the live Assistant.
+- The test task remains in_progress; no deletion or completion transition was performed. Ask the owner before cleanup or any further change.
+- This closes the authenticated production runtime smoke-test gate for PRs #130/#131 task verification. It does not prove autonomous workflow-step execution or durable retry/idempotency.
+- Follow-on test-only PR #132 adds registry ↔ runtime ↔ autonomy action-class parity checks. PR #132 is open; exact-head CI is pending/in progress. No runtime behavior, schema, migration, feature flag, provider setting, deployment, external action or financial permission changed.
+- Financial execution remains permanently prohibited; external outreach, publishing and collection side effects remain separately gated.
