@@ -61,18 +61,17 @@ test("every available assistant capability maps to one real runtime tool", () =>
 
 
 test("assistant can retrieve owner-private research documents and exact extracted passages", () => {
-  assert.match(registry, /id:"research\\.documents_list".*state:"available".*approval:"none"/);
-  assert.match(registry, /id:"research\\.document_passages_list".*state:"available".*approval:"none"/);
+  assert.match(registry, /id:"research\.documents_list".*state:"available".*approval:"none"/);
+  assert.match(registry, /id:"research\.document_passages_list".*state:"available".*approval:"none"/);
   assert.match(runtime, /name: "research_documents_list".*List owner-private uploaded documents/);
   assert.match(runtime, /name: "research_document_passages_list".*Read exact owner-private evidence passages/);
-  assert.match(runtime, /if \\(name === "research_documents_list"\\)[\\s\\S]*?research_documents\\?/);
-  assert.match(runtime, /if \\(name === "research_document_passages_list"\\)[\\s\\S]*?research_evidence_passages\\?/);
+  assert.match(runtime, /if \(name === "research_documents_list"\)[\s\S]*?research_documents\?/);
+  assert.match(runtime, /if \(name === "research_document_passages_list"\)[\s\S]*?research_evidence_passages\?/);
   assert.match(runtime, /review_status,reviewer_note/);
   assert.match(runtime, /claim verification/);
   assert.match(autonomy, /research_documents_list: "observe"/);
   assert.match(autonomy, /research_document_passages_list: "observe"/);
 });
-
 test("planned external capabilities are not advertised as callable runtime tools", () => {
   const planned = registryEntries().filter((entry) => entry.state === "planned");
   const names = new Set(runtimeToolNames());
