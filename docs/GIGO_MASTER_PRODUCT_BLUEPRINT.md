@@ -555,3 +555,51 @@ Migrations 0010–0042 are committed but not applied; 0002/0003 remain uncertain
 3. Verify AI provider health and collection-provider health without exceeding the configured free quotas or creating paid usage.
 4. Complete Research extraction/evidence traceability and the Whop signed webhook/account test.
 5. Keep outbound delivery and the workflow executor disabled until separate bounded tests are approved.
+
+
+## Creator video library → guided course product factory (2026-12-31)
+
+- The creator product factory is a first-class extension of Product Studio, Learning, Research and Creative Studio, not a disconnected course generator. The goal is to turn a creator's own/rights-cleared video library into a sellable course plus a mobile-readable guided document and companion workbook/templates.
+- Each lesson must link to exact source video time ranges, explain why to watch them, provide original teaching, numbered learner actions, a tangible expected output, a checkpoint/rubric, common mistakes and a clear next stage. Never invent timecodes or copy protected video/transcript content without rights.
+- Implementation contract and phased plan: `docs/CREATOR_VIDEO_COURSE_FACTORY.md`. Initial domain core is being built with timestamp-preserving VTT/SRT parsing, video cue types, rights-aware release validation and Markdown guide rendering. This is not yet a complete user-facing course factory or production release.
+- Existing gap confirmed: Product Studio saves product briefs/outlines; Learning saves project/task milestones; Creative Studio stores creative briefs/output references. None yet persists a creator video library and generates a full course deliverable end to end.
+
+
+## Original BUILD · FIND & SEND · LAUNCH framework alignment — 2026-12-31
+
+The earlier three-part product workflow remains a valid top-level business journey, with the central AI Brain and personal OS coordinating it:
+
+1. **BUILD** — discover demand and customer problems; research evidence; validate the niche; design a differentiated product; produce a source-backed ebook, guide, course, workbook, templates or software concept; quality-check deliverables; connect product to offer and delivery planning. The creator video library/course factory extends this pillar.
+2. **FIND & SEND** — discover and qualify creators/partners and leads; investigate public audience/product fit with evidence; prepare creator-specific product and partnership proposals; manage CRM and compliant outreach. Sender/provider policies, consent and approval gates remain binding; never claim external messaging is live until verified.
+3. **LAUNCH** — coordinate product readiness, offer, storefront/checkout integration, landing-page and sales assets, creator promotion content, social posts/Reels/Shorts, campaign calendar and post-launch analytics. Publishing, payment and public account actions remain separately permission-gated.
+
+Cross-cutting foundations are the private single-owner OS, central AI Brain, shared memory, Universal Collection Engine, Research/evidence, Projects/Tasks, durable Operations/Scheduler, Analytics, Learning and Settings. The modules are specialist capabilities in one orchestrated system, not separate disconnected products.
+
+**Alignment audit:** these three journeys remain the correct product direction. Current implementation is uneven: core workspace and internal workflow foundations exist; Product Studio is still a brief/outline store; Learning is a milestone planner; Creative Studio stores briefs/output references; the creator video course factory is now being implemented as a dedicated Product Studio capability. FIND & SEND is constrained by incomplete/verified provider adapters and outbound policy; LAUNCH still needs end-to-end commerce, content production and analytics verification. Do not mark any pillar complete based only on page presence.
+
+
+### Original Creative Studio output map
+
+The original creative production scope includes eBooks, courses, property/Airbnb media, advertisements, Shorts, websites, social content, presentations, voice assets, brand identity, product photography and marketing assets. These are production tracks under the same Product Factory and Creative Studio workflow. The current Creative Studio is a brief/reference manager, not yet a full generator for every media type. The creator-video course factory is the first focused build-out of the eBook/course teaching-product path; remaining tracks need capability-specific generation, rights, quality and export gates rather than decorative buttons.
+
+
+## GiGo operating model map
+
+```mermaid
+flowchart TB
+  AI[Central AI Brain / Virtual Operating Partner]
+  AI <--> OS[Private Owner Workspace: Memory · Projects · Tasks · Settings]
+  AI <--> OPS[Operations Centre: Scheduler · Workflows · Approvals]
+  AI <--> RES[Research + Evidence + Universal Collection Engine]
+  RES --> BUILD[BUILD: Product Studio]
+  BUILD --> CREATIVE[Creative Studio: eBooks · Courses · Guides · Media · Brand]
+  CREATIVE --> COMMERCE[Commerce: Offers · Products · Store / Delivery]
+  AI <--> FIND[FIND & SEND: Discovery · Partners · Leads / CRM · Outreach]
+  COMMERCE --> LAUNCH[LAUNCH: Marketing · Campaigns · Social · Sales assets]
+  FIND --> LAUNCH
+  LAUNCH --> ANALYTICS[Analytics · Customer feedback · Learning]
+  ANALYTICS --> AI
+  OPS --> AI
+```
+
+The AI Brain is the coordinator, not a separate silo. Research/evidence supports BUILD and FIND; Product Studio owns product definition; Creative Studio creates deliverables; Commerce packages delivery; FIND & SEND handles discovery and approved outreach; LAUNCH prepares distribution; Analytics and Learning feed results back into planning. Operations Centre provides durable execution and approval boundaries across the system.

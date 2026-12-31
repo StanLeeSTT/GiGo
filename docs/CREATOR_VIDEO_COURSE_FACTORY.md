@@ -1,0 +1,145 @@
+# Creator Video Library → Guided Course Product Factory
+
+**Status:** first domain-core implementation in progress; not yet a complete user-facing product or production release.
+
+## Product outcome
+
+GiGo should let a creator turn their own video library and knowledge into a structured, teachable, commercially reviewable digital product. The output is not a transcript dump. It is a guided learning journey in which each stage tells the learner:
+
+1. what to watch in the creator's source video, with an exact verified time range;
+2. what concept or technique to understand;
+3. what to do next, in plain step-by-step instructions;
+4. what tangible output to produce;
+5. how to check whether the stage was completed correctly;
+6. what common mistakes to avoid; and
+7. when to move to the next stage.
+
+The core product may include a course guide, learner workbook, checklists, templates, practical assignments, quizzes, facilitator notes and launch assets. The course must teach a clear transformation rather than merely describe topics.
+
+## Creator library and evidence model
+
+A creator library item should retain:
+- owner-scoped stable ID, title, platform and canonical source URL;
+- video duration and available metadata;
+- source access method and observation timestamp;
+- rights state: creator-owned, licensed, permission granted, reference-only or unknown;
+- permission/licence evidence and any usage restrictions;
+- optional owner-supplied or lawfully obtained transcript/caption track.
+
+Caption/transcript cues retain exact start/end seconds. GiGo must not invent timestamps. If the creator has not supplied a transcript and no lawful transcript source is available, the UI should request one or mark the video as metadata-only. Do not bypass platform access controls or download third-party video content.
+
+A video can be cited as a reference without permission to reproduce its footage or transcript. Commercial course material derived from a source requires a rights state appropriate to the intended use. Unknown or reference-only sources must block commercial release until the owner resolves rights. Creator-owned footage can be embedded or excerpted only within the creator's actual ownership and platform terms.
+
+## Guided course structure
+
+The persistent course structure should be:
+- **Product**: target customer, problem, promise, price hypothesis, positioning and validation.
+- **Course**: audience, measurable outcome, prerequisites, scope and version.
+- **Module**: one coherent stage of the transformation.
+- **Lesson**: objective, duration, video references, steps, deliverables, checkpoint and common mistakes.
+- **Video cue**: source video ID, exact start/end time, why to watch this segment, transcript evidence locator.
+- **Learner step**: instruction, expected output, estimated time, tools/materials and completion state.
+- **Assessment**: checkpoint, quiz, rubric or practical proof.
+- **Asset**: workbook page, checklist, template, worksheet, script or other downloadable companion.
+- **Release manifest**: generated files, version, source snapshot, rights status, review status and known limitations.
+
+## Guided lesson template
+
+Each lesson should be presented in this order:
+
+1. **Outcome** — what the learner can do at the end.
+2. **Watch** — source video title and clickable link, exact time range and reason for watching.
+3. **Understand** — concise teaching explanation in original language, based on reviewed source evidence.
+4. **Do** — numbered actions, one task at a time.
+5. **Produce** — a concrete deliverable or proof of work.
+6. **Check** — self-check, quiz, rubric or pass condition.
+7. **Fix** — common mistakes and troubleshooting.
+8. **Continue** — the next lesson and why it follows.
+
+Where a task is time-based, the guide should make the timing explicit: e.g. "Watch 02:10–04:35", "spend 10 minutes drafting", "complete the 5-minute check". Do not imply the video segment's elapsed time is the same as the learner's task time.
+
+## Product generation pipeline
+
+1. **Intake**: identify creator, audience, desired transformation, current skill level, constraints, product format and commercial goal.
+2. **Library connect**: add owned videos or permitted references; verify metadata, source URL and rights.
+3. **Transcript and timeline**: parse supplied VTT/SRT/text captions; preserve timestamps; split into teachable concepts and examples.
+4. **Evidence map**: link each teaching claim and procedure to one or more source video segments and any independent research.
+5. **Curriculum design**: order modules by prerequisite and learner progression; define outcomes and checkpoints.
+6. **Lesson drafting**: generate original explanations, step-by-step instructions, examples, exercises, templates and assessment rubrics from approved source evidence.
+7. **Companion assets**: generate workbook, worksheets, checklists, scripts, templates, glossary and implementation tracker.
+8. **Editorial QA**: check completeness, consistency, readability, factual support, instructional sequence, duplicate/repetitive material, accessibility, localization and rights.
+9. **Commercial QA**: confirm the product solves a real buyer problem, has a clear promise, appropriate scope, original value, deliverables, pricing assumptions, refund/delivery notes and validation evidence.
+10. **Export and version**: create editable master plus polished PDF/DOCX and companion assets; validate files, page references, links, contents and manifest before marking ready.
+11. **Launch preparation**: create offer description, sales page copy, previews, creator promotion plan and launch tasks. Publishing, payment setup and public promotion remain separately permission-gated.
+
+## Quality gates
+
+A product must not be marked commercially ready just because a file was exported. At minimum:
+- every lesson has a measurable objective, source reference, actionable steps, expected output and checkpoint;
+- every video timecode is valid and within the known video duration;
+- every source has provenance and an appropriate rights state;
+- no unsupported facts, fake testimonials, invented results or unverified income claims;
+- the product promise matches the actual content and deliverables;
+- the guide is complete, readable on mobile, accessible and free of placeholder text;
+- all generated files open and contain expected sections;
+- all factual claims have appropriate source evidence;
+- owner editorial and commercial approval is recorded before release.
+
+## Implementation phases
+
+### Phase 1 — deterministic domain core
+- Typed video, caption cue, course, lesson, learner-step and rights models.
+- VTT/SRT parser retaining exact timestamps.
+- Timecode formatter.
+- Course release-readiness validator.
+- Guided Markdown renderer with source links, time ranges, action steps and checkpoints.
+- Unit tests using synthetic creator-owned video fixtures.
+
+### Phase 2 — private creator library and persistence
+- Owner-scoped video records and rights evidence.
+- Secure upload of caption/transcript files to private storage, with size and type limits.
+- Video duration and source metadata capture.
+- Caption cue persistence and transcript search.
+- No third-party video downloading or rights circumvention.
+
+### Phase 3 — Product Studio integration
+- Course-builder UI: library, audience/outcome, curriculum, lesson timeline and guided step editor.
+- Connect product records to source videos, lesson references and generated assets.
+- Reuse Research evidence and AI provider router for source-grounded drafting.
+- Keep generation resumable with checkpoints and explicit draft/review/ready states.
+
+### Phase 4 — sellable content package
+- Chapter/lesson generation and editing.
+- Workbook, checklists, templates, assessments and implementation tracker.
+- PDF/DOCX/Markdown/JSON exports and manifest.
+- Automated content and rights QA, plus owner review.
+
+### Phase 5 — learner experience
+- Course delivery view with lesson progress, video timecode links, learner actions, uploads/proof, quizzes and completion status.
+- Mobile-first learner navigation.
+- Optional future hosted course delivery only after owner chooses a delivery platform and permissions are reviewed.
+
+## Existing capability gap (baseline inspected 2026-12-31)
+
+- Product Studio currently saves product briefs and outlines; it does not generate complete sellable deliverables.
+- Learning currently creates Projects/Tasks-based learning plans and generic milestones; it is not a video-referenced course player or creator course authoring system.
+- Creative Studio currently stores briefs and output references; it is not a complete media production engine.
+- Research supports owner-private evidence and PDF text extraction with page locators, but source review, claim linking and exports still need full end-to-end runtime verification.
+- Universal Collection Engine has durable execution interfaces and a bounded public HTTPS metadata actor; adapter availability and platform-specific video/library integrations are not yet complete.
+- The current first code milestone adds timestamp-preserving caption parsing, video cue types, course readiness validation and a guided Markdown renderer. It does not yet persist library videos or call an AI model to draft full course content.
+
+## Non-goals and safety
+
+- Do not scrape private libraries, bypass logins, paywalls, CAPTCHAs, robots or platform restrictions.
+- Do not assume that a public video is licensed for resale or derivative use.
+- Do not reproduce full transcripts, footage, voice, likeness or creator assets without rights.
+- Do not invent video timestamps or learner outcomes.
+- Do not publish, sell, send promotional messages or make financial commitments without the owner's explicit authorisation.
+
+
+### Persistence schema milestone
+
+A forward-only migration draft `supabase/migrations/0069_creator_video_course_factory.sql` adds owner-scoped video metadata, timestamped caption cues, courses, modules, lessons, video timecode references, numbered learner steps and companion assets. Child foreign keys carry `user_id` and composite parent identifiers to prevent cross-owner references. RLS is enabled on all eight tables. The migration is not applied to production and must receive schema review plus explicit owner approval before production application.
+
+
+Commercial rights verification is stricter than a rights-status dropdown: third-party sources marked licensed or permission-granted require an HTTPS licence/permission evidence link before the course release gate passes. Creator-owned sources can be marked owner-created, while reference-only/unknown sources cannot be used to derive commercial teaching content.
