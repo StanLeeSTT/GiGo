@@ -2386,3 +2386,12 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - PR #123 is not a complete end-to-end course generator yet: Product Studio UI integration, persistent video/caption API wiring, actual AI router invocation, editable curriculum/lesson workflow, PDF/DOCX/workbook exports, editorial/commercial review UI and learner delivery/progress remain outstanding. Do not mark the feature commercially ready based only on Markdown rendering or a quality-gate function.
 - Product direction reaffirmed: BUILD (research demand → create product), FIND & SEND (creator/partner discovery and approved outreach), LAUNCH (offer, commerce, content distribution and analytics), coordinated by the central AI Brain and private owner OS. Creative Studio tracks include eBooks, courses, property/Airbnb media, ads, Shorts, websites, social, presentations, voice, brand, product photography and marketing.
 - No production migrations, emails, messages, collection batches, publishing, payments or financial actions were executed in this continuation.
+
+
+## 2026-12-31 creator course foundation and library UI follow-up
+
+- PR #123 merged as `0de1177236f812d8807296569834c46347c1fc35` after exact-head Worker build, TypeScript, tests and PostgreSQL concurrency checks passed. It adds the course domain core, caption parser, rights-aware prompt builder, guided Markdown renderer, release validator and migration 0069 draft. No production migration applied.
+- Current follow-up branch `feat/creator-library-product-studio-ui` adds the Product Studio creator-video library UI and owner-authenticated API route `/api/v1/creator/videos`. Fields: title, platform, HTTPS source URL, duration, rights state, rights evidence URL, notes and transcript status. Unknown rights default. Third-party licensed/permission-granted entries require HTTPS evidence. Metadata only; no video downloads.
+- The library UI requires migration 0069 to exist. Production migration 0069 is NOT approved/applied; do not tell the owner this UI is live until migration approval/application and deployment are complete.
+- Added tests for form visibility, HTTPS/rights gates and API route wiring. Exact-head CI is pending.
+- Remaining next steps: finish API and persistence tests; add caption/transcript import to private storage and exact timecode parsing; add course CRUD/module/lesson APIs; connect AI router for JSON course drafting; add Product Studio editor and generated PDF/DOCX/workbook exports; integrate Learning learner progress; verify the full flow end-to-end.
