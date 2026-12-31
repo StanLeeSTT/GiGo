@@ -2394,3 +2394,13 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Branch fix/research-evidence-visibility updates extraction flow to validate a positive passage count, reload saved passages, compare returned count to the API count, open/scroll to the exact-passage list and show a verified visible count. A failed reload is explicitly reported rather than shown as success.
 - Added regression assertions in tests/research-evidence-ui.test.mjs. Latest branch commit 06f158dcc204c0695cae71b1b9b6282cbf9345fa.
 - Run exact-head CI, inspect UI test and other checks, open/merge only after passing. Production deployment and real Research UI test remain required.
+
+
+## Research original-document access requirement — 2026-12-31
+
+- New explicit owner requirement: uploaded Research documents must always be openable from inside GiGo whether or not extraction has run or succeeded.
+- Added Open document control and in-app viewer on branch fix/research-evidence-visibility. Preview support: PDF iframe, text/plain and CSV plus HTML-as-plain-text, PNG/JPEG/GIF/WebP image. Unsupported types open a viewer state with download-original fallback; never claim those are natively rendered.
+- Private viewer retrieves bytes through authenticated API using the owner session. Server uses strict safe MIME allowlist for inline preview, forces uploaded HTML to text/plain, preserves attachment download route for normal download, and does not expose storage object keys or public URLs.
+- The extraction evidence UI fix was missing in the branch's actual current source despite earlier PR summary; it is now applied: read unwrapped API payload, validate positive passages_saved, reload passages, compare visible count, open and scroll exact evidence disclosure. Regression tests added.
+- Latest viewer work commits: backend safe inline response, shared authenticated blob method, Research viewer markup, UI actions + extraction verification, responsive CSS and regression tests. Exact-head CI still required; PR is not merged or production deployed.
+- Verification checklist: pending/unextracted PDF opens; extracted PDF still opens; extraction failure does not hide or remove original; text/CSV/HTML safe text; image preview; unsupported type fallback; download; modal close/reopen; mobile viewport; expired auth refresh; deleted/missing document; saved evidence count equals visible/reloaded passages. No production claim until checks and runtime test.
