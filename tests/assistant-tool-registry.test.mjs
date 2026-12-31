@@ -157,3 +157,42 @@ test("task writes immediately read back persisted state and never hide an unveri
   assert.match(updateBlock, /verification: verified\s*\? \{ verified: true, task \}/);
   assert.match(updateBlock, /Use tasks_get with this exact ID before retrying/);
 });
+
+
+function autonomyToolActions() {
+  const match = autonomy.match(/const TOOL_ACTIONS:[\s\S]*?= \{([\s\S]*?)\n\};/);
+  assert.ok(match, "autonomy tool action map must exist");
+  return new Map([...match[1].matchAll(/^\s*([a-z][a-z0-9_]*): "(observe|analyse|draft|internal_execute|external_execute|financial|unknown)",?$/gm)]
+    .map((item) => [item[1], item[2]]));
+}
+
+test("every available registry tool has an explicit safe autonomy classification", () => {
+  const available = registryEntries().filter((entry) => entry.state === "available");
+  const actions = autonomyToolActions();
+
+  for (const entry of available) {
+    const toolName = entry.id.replaceAll(".", "_");
+    const action = actions.get(toolName);
+    assert.ok(action, `available tool ${toolName} must have an explicit autonomy action class`);
+    assert.ok(
+      ["observe", "analyse", "draft", "internal_execute"].includes(action),
+      `available tool ${toolName} must not be external, financial or unknown (got ${action})`
+    );
+  }
+});
+
+test("runtime tool definitions, handlers, registry entries and autonomy classifications stay in parity", () => {
+  const available = registryEntries().filter((entry) => entry.state === "available");
+  const runtimeNames = runtimeToolNames();
+  const actions = autonomyToolActions();
+  const availableNames = available.map((entry) => entry.id.replaceAll(".", "_"));
+
+  assert.deepEqual([...runtimeNames].sort(), [...availableNames].sort());
+  for (const name of runtimeNames) {
+    assert.ok(actions.has(name), `runtime tool ${name} must be classified before it can execute`);
+    assert.ok(
+      ["observe", "analyse", "draft", "internal_execute"].includes(actions.get(name)),
+      `runtime tool ${name} must remain within the internal action boundary`
+    );
+  }
+});
