@@ -37,3 +37,21 @@ test("owner can explicitly review exact passages before using them for claim ver
   assert.match(client, /review_status:select\.value/);
   assert.match(client, /Only passages marked relevant can support a verification decision/);
 });
+
+
+test("private PDF documents expose the existing text-extraction action in the Research UI", () => {
+  assert.match(client, /\["text\/plain","text\/html","text\/csv","application\/pdf"\]/);
+  assert.match(client, /toLowerCase\(\)\.split\(";"\)\[0\]\.trim\(\)/);
+  assert.ok(client.includes("/api/v1/research/documents/extract"));
+});
+
+
+test("private document upload is visible in the selected research brief without expanding a disclosure", () => {
+  assert.ok(page.includes('<h2>Upload research documents</h2>'));
+  assert.ok(page.indexOf('id="research-document-upload"') < page.indexOf('id="research-detail"'));
+  assert.ok(!page.slice(page.indexOf('id="research-detail"')).includes('id="research-document-form"'));
+  assert.ok(page.includes('id="research-document-file"'));
+  assert.ok(page.includes('id="research-document-form"'));
+  assert.ok(page.includes('Upload to selected research brief'));
+  assert.ok(!page.includes('<summary>Manage private research documents</summary>'));
+});
