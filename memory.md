@@ -4099,3 +4099,18 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Config nuance: current main `wrangler.toml` has `WORKFLOW_EXECUTOR_ENABLED="false"`, but `keep_vars=true` preserves dashboard-managed runtime variables. Historical `docs/WORKFLOW_ENGINE.md` records an owner-approved production enablement on 2026-12-28. Therefore repository default alone does not establish the live Cloudflare flag; obtain current Cloudflare active-version/environment evidence before claiming the deployed workflow-step executor is enabled or disabled. The healthy heartbeat proves cron tick, not that a workflow step ran; there was no queued work in the inspected snapshot.
 - AI Brain audit: core instruction playbooks already require inspect-before-create, structured decomposition, module handoffs, durable jobs, idempotency/checkpoints, evidence status and completion verification. Assistant exposes task/project/job/workflow tools and a bounded consolidated `workspace_snapshot`. Workflow plans currently support only 8 read-only actions and do not yet execute drafts or internal mutations. This is the next safe engineering seam: improve plan-to-task handoff and completion verification, with tests and no migration or executor toggle until the live flag is confirmed.
 - Corrected stale wording below: the PR #129 follow-up is merged, not awaiting CI/review. Production deployment of PR #129 and active Cloudflare serving version remain unverified from available evidence. Migration 0069 remains unapplied. No emails, external messages, publishing, provider collection or financial actions occurred.
+
+
+## AI Brain task verification slice — 2026-12-31
+
+- Added branch `feat/assistant-task-verification-read-tool` with a new owner-scoped read-only Assistant tool `tasks_get`. It validates the task UUID, reads one exact task through the authenticated owner JWT/RLS, returns the persisted description/status/priority/dates, and returns a clear not-found result. It is classified `observe`; it performs no writes and requires no migration.
+- Updated the planning playbook to require exact-ID readback after task creation/status changes and to verify the expected artifact against acceptance criteria before marking a task done. Updated autonomous operating manual and regression tests.
+- This improves the plan → persisted task → verify loop. It does not implement autonomous task execution or prove the workflow-step executor is live. PR/CI status must be checked before merge; production deployment must be verified separately.
+
+
+## 2026-12-31 — PR #130 exact task readback CI passed
+
+- PR #130 opened: `feat(assistant): add exact task verification read tool` (`feat/assistant-task-verification-read-tool`), latest head `02ed74f9b5da1ecb2fbd4f9f58c0a12b842cc616`, based directly on current main with no divergence.
+- Added `tasks_get` as a read-only `observe` capability. It validates the UUID and retrieves one exact owner-owned task through the authenticated JWT/RLS path, including description, status, priority and timestamps. Updated Assistant planning instructions to read back exact task IDs after creation/status changes and verify acceptance criteria before marking done.
+- Exact-head CI all passed: TypeScript typecheck; full GiGo checks including build, database bundle check, full test suite (including 527 tests), YAML validation and high-severity dependency audit; real PostgreSQL workflow lease-concurrency integration.
+- PR #130 remains open and unmerged. No database migration, production setting, workflow executor, external messaging or financial permission changed. Production deployment/runtime verification is separate and not yet confirmed.

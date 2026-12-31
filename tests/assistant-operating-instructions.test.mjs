@@ -104,3 +104,12 @@ test("research playbook includes the full niche portfolio and evidence-led scori
   assert.match(research, /mark missing dimensions unknown/i);
   assert.match(research, /Research never authorises spending, investing, contacting people or publishing/i);
 });
+
+ 
+test("task orchestration verifies exact persisted task state and acceptance checks", () => {
+  const planning = getOperatingPlaybook("Plan and track this work as tasks");
+  assert.match(planning, /call tasks_get with the exact returned task ID/i);
+  assert.match(planning, /verify the persisted fields/i);
+  assert.match(planning, /Before marking a task done, verify its stated artifact\/result against its acceptance check/i);
+  assert.match(planning, /a status change alone is not proof of completion/i);
+});

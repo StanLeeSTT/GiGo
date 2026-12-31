@@ -20,6 +20,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   { id:"projects.list", module:"Projects", description:"List the owner's projects.", state:"available", method:"GET", endpoint:"/api/v1/projects", approval:"none" },
   { id:"projects.create", module:"Projects", description:"Create a project for the owner.", state:"available", method:"POST", endpoint:"/api/v1/projects", approval:"none" },
   { id:"tasks.list", module:"Tasks", description:"List the owner's tasks.", state:"available", method:"GET", endpoint:"/api/v1/tasks", approval:"none" },
+  { id:"tasks.get", module:"Tasks", description:"Read one exact owner-owned task and verify its persisted state.", state:"available", method:"GET", endpoint:"/api/v1/tasks?id={id}", approval:"none" },
   { id:"tasks.create", module:"Tasks", description:"Create a task for the owner.", state:"available", method:"POST", endpoint:"/api/v1/tasks", approval:"none" },
   { id:"tasks.update_status", module:"Tasks", description:"Change the status of an existing task.", state:"available", method:"PATCH", endpoint:"/api/v1/tasks?id={id}", approval:"none" },
   { id:"conversations.list", module:"Assistant Memory", description:"List saved assistant conversations.", state:"available", method:"GET", endpoint:"/api/v1/conversations", approval:"none" },
