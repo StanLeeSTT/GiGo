@@ -2470,3 +2470,10 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Adds owner-scoped read-only `tasks_get` with UUID validation and exact task readback; registers it as `observe`; updates planning playbook and autonomous operating manual to require persisted-state verification and acceptance-check evidence before `done`.
 - Exact-head TypeScript, full GiGo checks (build, DB bundle, full tests, YAML validation, dependency audit) and PostgreSQL workflow concurrency all passed.
 - PR remains open/unmerged pending merge decision. No migration, production flag, workflow execution, external side effect or financial action changed. Deployment and live UI verification remain outstanding after merge.
+
+
+## Next AI Brain slice — immediate readback after task writes
+
+- Branch `feat/assistant-task-write-readback` changes Assistant task creation and status updates to perform an immediate exact-ID readback under the authenticated owner's RLS context.
+- A successful write is not reported as verified unless persisted fields match. On readback failure/mismatch the result retains the created/updated record and explicitly says `verified:false`; it warns GiGo to use `tasks_get` and not repeat the write blindly.
+- Regression test checks the readback and partial-success contract. No migration or external execution capability is added. Run exact-head CI, review and merge before deployment verification.
