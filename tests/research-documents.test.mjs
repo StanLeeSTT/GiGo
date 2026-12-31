@@ -22,6 +22,17 @@ test("private research document storage uses Supabase Storage, owner session and
  assert.match(handler,/DOCUMENT_METADATA_DELETE_FAILED/);
 });
 
+test("multipart upload validates Blob bytes and filename without realm-sensitive File instanceof",()=>{
+ const start=source.indexOf("async function handleResearchDocuments");
+ const end=source.indexOf("async function handleResearchDocumentExtraction",start);
+ const handler=source.slice(start,end);
+ assert.match(handler,/file instanceof Blob/);
+ assert.match(handler,/const fileName = isUploadBlob/);
+ assert.match(handler,/!isUploadBlob \\|\\| !fileName/);
+ assert.match(handler,/const originalName = fileName\.replace/);
+ assert.doesNotMatch(handler,/file instanceof File/);
+});
+
 test("research document metadata is private and owner/run scoped",()=>{
  assert.match(migration,/enable row level security/i);
  assert.match(migration,/research_run_id uuid not null references public\.research_runs/);
