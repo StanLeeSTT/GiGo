@@ -4030,3 +4030,22 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - PR #123 is not a complete end-to-end course generator yet: Product Studio UI integration, persistent video/caption API wiring, actual AI router invocation, editable curriculum/lesson workflow, PDF/DOCX/workbook exports, editorial/commercial review UI and learner delivery/progress remain outstanding. Do not mark the feature commercially ready based only on Markdown rendering or a quality-gate function.
 - Product direction reaffirmed: BUILD (research demand → create product), FIND & SEND (creator/partner discovery and approved outreach), LAUNCH (offer, commerce, content distribution and analytics), coordinated by the central AI Brain and private owner OS. Creative Studio tracks include eBooks, courses, property/Airbnb media, ads, Shorts, websites, social, presentations, voice, brand, product photography and marketing.
 - No production migrations, emails, messages, collection batches, publishing, payments or financial actions were executed in this continuation.
+
+
+## Research evidence visibility defect — 2026-12-31
+
+- Owner reported that clicking Extract evidence appeared to run, but no extracted evidence was visible. Treat this as a real UX/verification defect, not a successful extraction.
+- Root causes found in the live main-branch UI: the shared API client already unwraps response.data, but the extraction handler read result.data again, causing the displayed passage count to become zero; the exact-passage list is inside a collapsed details disclosure, so even successfully reloaded passages remain hidden after extraction.
+- Fix branch: fix/research-evidence-visibility. UI now reads the unwrapped API payload, requires a positive confirmed passage count, reloads passages, checks the returned passage count against the API result, opens and scrolls to the exact-passage disclosure, and reports visible/reloaded count. loadRelated returns passages for this verification and returns null on refresh failure.
+- Added UI regression test covering payload unwrapping, passage reload/count verification, automatic disclosure opening and scroll. Latest UI branch commit: 06f158dcc204c0695cae71b1b9b6282cbf9345fa. Exact-head CI and PR review still pending.
+- No production deployment or data migration performed. Do not call this fixed in production until merged, deployed and tested in the Research UI.
+
+
+## Research original-document viewer and evidence visibility — 2026-12-31
+
+- User requirement: every uploaded Research document must remain accessible from GiGo regardless of whether extraction is pending, successful or failed. The original file viewer is separate from extracted passages.
+- Research UI now adds an Open document action on each uploaded document row and a responsive in-app viewer. PDF is shown in an iframe; TXT/CSV/HTML are displayed as escaped plain text; PNG/JPEG/GIF/WebP are shown as images. Unsupported file types still open the viewer shell with an explicit explanation and Download original fallback.
+- Authenticated blob retrieval uses the existing owner session and refresh flow. Backend serves inline content only for a strict safe MIME allowlist; HTML is forced to text/plain to avoid executing uploaded HTML. Other file types retain attachment download behavior. No public storage URL or storage object key is exposed.
+- Extraction UI fix now unwraps the shared API response correctly, requires a positive saved passage count, reloads evidence, verifies the visible/retrieved count, opens the evidence disclosure and scrolls to it. It does not claim claim-verification.
+- Branch fix/research-evidence-visibility. Viewer and extraction visibility changes are source changes only until exact-head CI passes, PR merges and production deploy is confirmed. Preview deployments are not production releases.
+- Verify all paths: unextracted PDF preview; extracted PDF preview remains accessible; TXT/CSV/HTML safe text rendering; image preview; unsupported DOCX/other file fallback; download; viewer close/reopen; mobile viewport; auth refresh; missing/deleted file; extraction failure leaves original accessible. Do not claim all file types are natively rendered: unsupported formats use download fallback.

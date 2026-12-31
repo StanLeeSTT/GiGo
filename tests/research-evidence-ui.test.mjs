@@ -66,3 +66,40 @@ test("research upload explains readiness and only enables submit for a selected 
   assert.match(client, /updateResearchUploadReadiness\(\);detail\.hidden=false/);
   assert.match(client, /researchDocumentForm\.addEventListener\("submit"/);
 });
+
+
+test("PDF extraction unwraps the API payload, reloads saved passages and opens the evidence panel", () => {
+  assert.match(client, /const data=result\|\|\{\}/);
+  assert.match(client, /const savedCount=Number\(data\.passages_saved\)/);
+  assert.match(client, /const passages=await loadRelated\(\)/);
+  assert.match(client, /passages\.length<savedCount/);
+  assert.match(client, /document\.querySelector\("#passage-list"\)\?\.closest\("details"\)/);
+  assert.match(client, /passageDisclosure\.open=true/);
+  assert.match(client, /scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/);
+  assert.match(client, /Verified: .*saved evidence passage\(s\) are now visible below/);
+  assert.match(client, /return passages\|\|\[\]/);
+});
+
+
+test("uploaded original documents can be opened in the Research viewer before or after extraction", () => {
+  assert.match(source, /url\.searchParams\.get\("view"\) === "inline"/);
+  assert.match(source, /safeInlineType/);
+  assert.match(source, /DOCUMENT_PREVIEW_UNSUPPORTED/);
+  assert.match(source, /requestedInline \? "inline" : "attachment"/);
+  assert.ok(page.includes('id="research-document-viewer"'));
+  assert.ok(page.includes('id="research-document-viewer-body"'));
+  assert.match(client, /data-open-document=/);
+  assert.match(client, /api\.blob\("\/api\/v1\/research\/documents\?id="/);
+  assert.match(client, /Original file opened\. Extraction status:/);
+  assert.match(client, /Use Download original to open it in a compatible app/);
+});
+
+test("PDF extraction confirms saved passages and opens the exact evidence disclosure", () => {
+  assert.match(client, /const data=result\|\|\{\}/);
+  assert.match(client, /const savedCount=Number\(data\.passages_saved\)/);
+  assert.match(client, /const passages=await loadRelated\(\)/);
+  assert.match(client, /passages\.length<savedCount/);
+  assert.match(client, /passageDisclosure\.open=true/);
+  assert.match(client, /scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/);
+  assert.match(client, /Verified: .*saved evidence passage\(s\) are now visible below/);
+});
