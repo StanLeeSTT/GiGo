@@ -105,6 +105,7 @@ const TOOL_DEFINITIONS = [
   { type: "function", function: { name: "projects_list", description: "List the owner's projects.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   { type: "function", function: { name: "projects_create", description: "Create a project in the owner's GiGo workspace.", parameters: { type: "object", properties: { name: { type: "string", minLength: 1, maxLength: 160 }, description: { type: ["string", "null"], maxLength: 5000 } }, required: ["name"], additionalProperties: false } } },
   { type: "function", function: { name: "tasks_list", description: "List the owner's tasks. Optionally filter by project_id or status.", parameters: { type: "object", properties: { project_id: { type: "string" }, status: { type: "string", enum: ["todo", "in_progress", "blocked", "done", "cancelled"] } }, additionalProperties: false } } },
+  { type: "function", function: { name: "tasks_get", description: "Read one exact task owned by the user by its ID, including its description, acceptance checks, status and timestamps. Use after task creation or status changes to verify persisted state. This is read-only.", parameters: { type: "object", properties: { id: { type: "string", minLength: 36, maxLength: 36 } }, required: ["id"], additionalProperties: false } } },
   { type: "function", function: { name: "tasks_create", description: "Create a task in the owner's GiGo workspace.", parameters: { type: "object", properties: { title: { type: "string", minLength: 1, maxLength: 240 }, description: { type: ["string", "null"], maxLength: 5000 }, project_id: { type: ["string", "null"] }, priority: { type: "string", enum: ["low", "normal", "high", "urgent"] }, due_at: { type: ["string", "null"] } }, required: ["title"], additionalProperties: false } } },
   { type: "function", function: { name: "tasks_update_status", description: "Update the status of one existing task owned by the user.", parameters: { type: "object", properties: { id: { type: "string" }, status: { type: "string", enum: ["todo", "in_progress", "blocked", "done", "cancelled"] } }, required: ["id", "status"], additionalProperties: false } } },
   { type: "function", function: { name: "conversations_list", description: "List the owner's saved GiGo conversations.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
@@ -720,6 +721,11 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
       params.set("status", `eq.${args.status}`);
     }
     return { tasks: await db(env, token, `/rest/v1/tasks?${params.toString()}`) };
+  }
+  if (name === "tasks_get") {
+    if (!validUuid(args.id)) return { error: "A valid task ID is required." };
+    const rows = await db(env, token, "/rest/v1/tasks?select=id,project_id,title,description,status,priority,due_at,completed_at,created_at,updated_at&id=eq." + encodeURIComponent(args.id) + "&limit=1") as Row[];
+    return Array.isArray(rows) && rows.length ? { task: rows[0] } : { error: "Task not found in this workspace." };
   }
   if (name === "tasks_create") {
     const title = typeof args.title === "string" ? args.title.trim() : "";
