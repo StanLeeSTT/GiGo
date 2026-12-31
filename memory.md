@@ -4114,3 +4114,10 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Added `tasks_get` as a read-only `observe` capability. It validates the UUID and retrieves one exact owner-owned task through the authenticated JWT/RLS path, including description, status, priority and timestamps. Updated Assistant planning instructions to read back exact task IDs after creation/status changes and verify acceptance criteria before marking done.
 - Exact-head CI all passed: TypeScript typecheck; full GiGo checks including build, database bundle check, full test suite (including 527 tests), YAML validation and high-severity dependency audit; real PostgreSQL workflow lease-concurrency integration.
 - PR #130 remains open and unmerged. No database migration, production setting, workflow executor, external messaging or financial permission changed. Production deployment/runtime verification is separate and not yet confirmed.
+
+
+## 2026-12-31 — Assistant task writes now self-verify (PR in progress)
+
+- New branch `feat/assistant-task-write-readback` makes `tasks_create` and `tasks_update_status` immediately read the exact task back through the authenticated owner JWT/RLS path after a successful write. Create compares title, description, project, initial status and priority; status update verifies the persisted status.
+- If readback fails or mismatches, the tool still returns the write result and exact task ID plus an explicit `verification.verified=false` warning telling GiGo not to retry blindly. This avoids hidden partial success and duplicate tasks. The existing `tasks_get` remains available for later inspection.
+- This is a bounded internal workspace improvement: no schema migration, no external action, no workflow executor setting change. Await PR/CI review before merge and verify deployment separately.
