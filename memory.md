@@ -4147,3 +4147,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Production migration ledger currently includes timestamped entries through migration 0068; migration 0069 remains unapplied. This was a read-only inspection; no database writes or migration applications occurred.
 - The heartbeat confirms the scheduled cron is ticking, not that the separate workflow-step executor is enabled. Current Cloudflare active version/traffic and live UI verification after PR #131 merge remain unconfirmed. Do not describe merged source as deployed until independently verified.
 - No emails, external messages, publishing, collection batches, payment or financial actions were performed. Financial execution remains prohibited.
+
+
+## 2026-12-31 — Cloudflare production rollout confirmed from owner dashboard
+
+- Owner-provided Cloudflare Production > Deployments view shows active `gigo-api` deployment Version ID `b984a1fc`, 100% traffic, 0 req/sec and 0% error rate; deployed Dec 31, 2026 at 03:19:09 UTC.
+- Deployment history shows the PR #131 task-write verification release as Ready (`282a012e`, 03:16:25 UTC), followed by documentation-only main deployments `6fbf8aad` and active `b984a1fc`. Thus the task verification source was built and the current active deployment is the subsequent main build.
+- This confirms production deployment/traffic allocation from the Cloudflare dashboard, not an authenticated live UI test of Assistant task creation/readback. Next perform owner-authenticated smoke tests in GiGo: create one harmless test task, verify the returned ID/readback fields, update its status and verify again, then clean up only if the UI supports safe deletion and owner approves.
+- Do not treat 0 req/sec as an error; it is a snapshot. No external messages, publishing, collection batches or financial actions were performed.
