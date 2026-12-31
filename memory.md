@@ -4166,3 +4166,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - This closes the authenticated production runtime smoke-test gate for PRs #130/#131 task verification. It does not prove autonomous workflow-step execution or durable retry/idempotency.
 - Follow-on test-only PR #132 adds registry ↔ runtime ↔ autonomy action-class parity checks. PR #132 is open; exact-head CI is pending/in progress. No runtime behavior, schema, migration, feature flag, provider setting, deployment, external action or financial permission changed.
 - Financial execution remains permanently prohibited; external outreach, publishing and collection side effects remain separately gated.
+
+
+## 2026-12-31 — PR #133 merged: Assistant autonomy registry parity
+
+- PR #133 (https://github.com/StanLeeSTT/GiGo/pull/133) merged by squash as 2a7dd832cca1b30181e95f59f7c7437334cd15e5 from exact head 00c6a9e9f13649fb3adbd8ce8538c1c45da92353.
+- Adds regression tests requiring every available Assistant registry capability to have an explicit safe autonomy classification, and every model-exposed runtime tool to remain classified as observe/analyse/draft/internal_execute. Existing model-definition ↔ registry ↔ runtime-handler parity remains covered.
+- All exact-head required checks passed: GiGo checks (run 52894625133: typecheck, build, DB bundle check, full npm test suite and high-severity dependency audit gate), TypeScript typecheck (run 52894625125) and real PostgreSQL workflow concurrency (run 52894625128).
+- The initial PR #132 was closed unmerged after the branch needed to be rebased onto documentation-only main commits; PR #133 replaced it with the same test change on the current main base. No runtime code, database schema, migration, owner policy, feature flag, provider setting or deployment behavior changed.
+- No external actions or financial operations were performed. Financial execution remains permanently prohibited.
