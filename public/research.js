@@ -222,6 +222,7 @@ function closeResearchDocumentViewer(){
 }
 document.querySelector("#research-document-viewer-close").addEventListener("click",closeResearchDocumentViewer);
 documentViewer.addEventListener("click",event=>{if(event.target===documentViewer)closeResearchDocumentViewer();});
+documentViewer.addEventListener("close",()=>{if(activeDocumentObjectUrl){URL.revokeObjectURL(activeDocumentObjectUrl);activeDocumentObjectUrl=null;}activeResearchDocument=null;documentViewerBody.replaceChildren();});
 documentViewerDownload.addEventListener("click",async()=>{
  if(!activeResearchDocument)return;
  documentViewerDownload.disabled=true;
