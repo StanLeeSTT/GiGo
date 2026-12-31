@@ -470,9 +470,15 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
         const objectBody = await object.arrayBuffer();
         const safeName = String(rows[0].original_filename).replace(/[\r\n"\\]/g,"_");
         const responseHeaders = new Headers(headers);
-        responseHeaders.set("content-type", String(rows[0].content_type));
+        const requestedInline = url.searchParams.get("view") === "inline";
+        const storedContentType = String(rows[0].content_type || "application/octet-stream").split(";")[0].toLowerCase().trim();
+        const safeInlineType = storedContentType === "application/pdf" ? "application/pdf"
+          : storedContentType === "text/plain" || storedContentType === "text/csv" || storedContentType === "text/html" ? "text/plain; charset=utf-8"
+          : /^image\/(png|jpeg|gif|webp)$/.test(storedContentType) ? storedContentType : null;
+        if (requestedInline && !safeInlineType) return json({ error: { code: "DOCUMENT_PREVIEW_UNSUPPORTED", message: "This file type is kept private and can be downloaded, but it cannot be previewed inside GiGo yet." } }, 415, headers);
+        responseHeaders.set("content-type", requestedInline ? safeInlineType! : String(rows[0].content_type));
         responseHeaders.set("content-length", String(rows[0].byte_size));
-        responseHeaders.set("content-disposition", "attachment; filename=\""+safeName+"\"");
+        responseHeaders.set("content-disposition", (requestedInline ? "inline" : "attachment") + "; filename=\""+safeName+"\"");
         responseHeaders.set("x-content-type-options","nosniff");
         responseHeaders.set("cache-control","private, no-store");
         return new Response(objectBody,{status:200,headers:responseHeaders});
