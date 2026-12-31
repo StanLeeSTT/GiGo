@@ -27,6 +27,8 @@ const TOOL_ACTIONS: Readonly<Record<string, ToolActionClass>> = {
   workspace_snapshot: "observe",
   integrations_readiness: "observe",
   research_list: "observe",
+  research_documents_list: "observe",
+  research_document_passages_list: "observe",
   research_create: "draft",
   research_discover_sources: "analyse",
   research_save_source: "draft",
