@@ -166,3 +166,12 @@ A follow-up regression review found the transient-error regular expression had o
 ### Assistant status terminology clarification — 2026-12-31
 
 The cron scheduler and workflow-step executor are separate. The cron continues scheduled operations and heartbeat persistence; `WORKFLOW_EXECUTOR_ENABLED=false` gates only the bounded workflow-step claim/execute path. Assistant tool responses should therefore say `workflow_executor_disabled` (not `worker_disabled`) and explicitly identify the scheduled workflow executor. This is a terminology correction only; it does not enable execution.
+
+
+### PR #129 merged; current deployment-state interpretation — 2026-12-31
+
+PR #129 merged as `9f1fed61be561b8fb838452b67122f03734a0354`; exact-head TypeScript, full GiGo checks and PostgreSQL lease-concurrency checks passed, as did main push checks. Assistant status strings now accurately name the workflow-step executor rather than saying the scheduled worker is disabled. No execution flag changed.
+
+The current repository `wrangler.toml` sets `WORKFLOW_EXECUTOR_ENABLED="false"`, and `keep_vars=true` preserves dashboard-managed variables. Historical production notes record a prior owner-approved enablement on 2026-12-28. These facts are not sufficient to infer the present live Cloudflare variable: confirm the active production version and deployed variable in the dashboard before claiming the workflow-step executor is currently enabled or disabled. The 2026-12-31 02:57:34 UTC Supabase heartbeat succeeded in 409 ms with zero jobs dispatched; there were no queued workflow steps. This verifies the scheduled cron tick, not execution of a workflow step.
+
+The next AI Brain engineering seam is a tested plan-to-task handoff and internal completion-verification loop. Existing playbooks already specify decomposition, module handoffs, inspect-before-create, checkpoints, evidence and acceptance checks. Existing durable workflow runner is limited to eight read-only actions. Do not expand it to draft writes or internal mutations without explicit design, owner-policy checks, audit, idempotency and tests; no migration 0069 or executor toggle is authorized by this documentation update.
