@@ -66,3 +66,16 @@ test("research upload explains readiness and only enables submit for a selected 
   assert.match(client, /updateResearchUploadReadiness\(\);detail\.hidden=false/);
   assert.match(client, /researchDocumentForm\.addEventListener\("submit"/);
 });
+
+
+test("PDF extraction unwraps the API payload, reloads saved passages and opens the evidence panel", () => {
+  assert.match(client, /const data=result\|\|\{\}/);
+  assert.match(client, /const savedCount=Number\(data\.passages_saved\)/);
+  assert.match(client, /const passages=await loadRelated\(\)/);
+  assert.match(client, /passages\.length<savedCount/);
+  assert.match(client, /document\.querySelector\("#passage-list"\)\?\.closest\("details"\)/);
+  assert.match(client, /passageDisclosure\.open=true/);
+  assert.match(client, /scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/);
+  assert.match(client, /Verified: .*saved evidence passage\(s\) are now visible below/);
+  assert.match(client, /return passages\|\|\[\]/);
+});
