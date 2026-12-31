@@ -51,7 +51,8 @@ async function loadRelated(){
  document.querySelector("#link-passage").innerHTML=(passages||[]).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.passage_text.slice(0,120))+'</option>').join("");
  document.querySelector("#claim-evidence-list").innerHTML=(links||[]).map(link=>'<p class="welcome-copy">'+esc(link.relationship)+' · claim '+esc(link.claim_id)+' ↔ passage '+esc(link.passage_id)+'</p>').join("")||'<p class="welcome-copy">No claim/evidence links yet.</p>';
  await loadResearchDocuments();
- }catch(error){showError(error);}
+ return passages||[];
+ }catch(error){showError(error);return null;}
 }
 
 const exportReportButton=document.querySelector("#export-research-report");
