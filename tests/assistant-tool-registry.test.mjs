@@ -120,7 +120,10 @@ test("workflow tools are owner-scoped and the scheduled executor is explicitly f
   assert.match(runtime, /name: "workflows_create".*Save a bounded multi-step internal read-only workflow plan/);
   assert.match(runtime, /gigo_create_workflow/);
   assert.match(runtime, /WORKFLOW_EXECUTOR_ENABLED === "true"/);
-  assert.match(runtime, /queued_worker_disabled/);
+  assert.match(runtime, /queued_workflow_executor_disabled/);
+  assert.match(runtime, /workflow_executor_disabled; queued plans are not executing/);
+  assert.doesNotMatch(runtime, /worker_disabled; queued plans are not executing/);
+  assert.match(runtime, /the workflow-step executor is disabled/);
   assert.match(runtime, /workflows\?select=id,name,description,status/);
   assert.match(runtime, /workflow_steps\?select=id,step_key,action_name/);
   assert.match(autonomy, /workflows_create: "draft"/);

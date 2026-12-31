@@ -4083,3 +4083,9 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Important distinction: the cron scheduler is ticking successfully, but there was no queued work to execute in that snapshot. Repository `wrangler.toml` still defaults `WORKFLOW_EXECUTOR_ENABLED=false`; the separate read-only workflow-step executor remains disabled by default. Do not claim autonomous workflow-step execution is active. Do not change the flag without a separate, bounded owner approval.
 - Handoff and workflow-engine documentation had stale statements claiming PR #127 was still unmerged / awaiting runtime test and older migration state. This checkpoint supersedes those statements; retain history but use this entry as the current state.
 - Next: proceed with the AI Brain's safe internal planning/orchestration and scheduler observability review, starting with tests and a read-only audit. Keep external messaging, outreach, publishing, provider collection and financial actions disabled/gated. Do not apply migration 0069. No email, external message, publishing, collection batch, payment or financial action was performed in this continuation.
+
+
+## Workflow executor status wording correction — 2026-12-31
+
+- Follow-up code review found Assistant workflow status labels conflated the active scheduled cron Worker with the separately feature-gated workflow-step executor. Updated `workflows_list`, `workflows_get` and `workflows_create` status strings and explanatory note to say `workflow_executor_disabled` / `queued_workflow_executor_disabled`, and to name the scheduled workflow executor explicitly when enabled. No runtime flag or execution behaviour changed.
+- Added regression coverage to require the precise executor wording. This is a source/PR change until exact-head CI passes, merge occurs and production deployment is independently confirmed.

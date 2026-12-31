@@ -2438,3 +2438,9 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Scheduler interpretation: scheduled cron heartbeat is healthy, but this snapshot had no queued work. `wrangler.toml` defaults `WORKFLOW_EXECUTOR_ENABLED=false`; the separate bounded read-only workflow-step executor remains disabled by default. Do not claim autonomous workflow execution is active and do not change the flag without separate explicit bounded approval.
 - This section supersedes earlier stale notes in this file that say PR #127 remains draft/unmerged or that the Assistant runtime test is still pending. Those older notes are retained as historical checkpoints only.
 - Next development priority: continue AI Brain safe internal planning/tool orchestration and scheduler reliability/observability, beginning with a read-only audit and tests. Keep outbound email, external messages, publishing, collection batches and financial actions gated. Migration 0069 remains unapplied and must not be applied without separate approval. No email, external message, publishing, collection batch, payment or financial action occurred in this continuation.
+
+
+## Workflow status wording accuracy follow-up — 2026-12-31
+
+- Fix branch `fix/workflow-executor-status-wording` corrects Assistant workflow status labels: the cron scheduler is active and heartbeating, while the separate workflow-step executor is disabled by default. Previous wording called the scheduled worker disabled, which could falsely imply the cron itself was stopped.
+- Updated list/get/create tool responses and regression test. No feature flag, workflow, database state or production setting changed. Await exact-head CI and PR review; do not describe the wording change as live until merged and deployed.
