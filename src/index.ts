@@ -496,7 +496,16 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
     const form = await request.formData();
     const runId = String(form.get("research_run_id")||"");
     const file = form.get("file");
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(runId) || !(file instanceof File)) return json({ error: { code: "INVALID_UPLOAD", message: "Provide a research_run_id and one file." } },400,headers);
+    // Cloudflare Workers can expose multipart file values as Blob-like objects.
+    // Validate the byte-bearing object and filename structurally instead of relying
+    // on a realm-sensitive File instanceof check.
+    const isUploadBlob = typeof Blob !== "undefined" && file instanceof Blob;
+    const fileName = isUploadBlob && typeof (file as Blob & { name?: unknown }).name === "string"
+      ? String((file as Blob & { name: string }).name)
+      : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(runId) || !isUploadBlob || !fileName) {
+      return json({ error: { code: "INVALID_UPLOAD", message: "GiGo received an incomplete upload. Refresh the brief, reselect the file, and retry. If it persists, report code INVALID_UPLOAD." } },400,headers);
+    }
     if (file.size<1 || file.size>5*1024*1024) return json({ error: { code: "FILE_TOO_LARGE", message: "Research files must be between 1 byte and 5 MiB." } },413,headers);
     // Store arbitrary file formats; normalize missing or malformed browser MIME values.
     // Automatic extraction remains restricted to the supported text formats.
@@ -516,7 +525,7 @@ async function handleResearchDocuments(request: Request, env: Env, headers: Head
     const digest = await crypto.subtle.digest("SHA-256",bytes);
     const hash = Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("");
     const id = crypto.randomUUID();
-    const originalName = file.name.replace(/[\\/\r\n\0]/g,"_").slice(0,255) || "research-upload";
+    const originalName = fileName.replace(/[\\/\r\n\0]/g,"_").slice(0,255) || "research-upload";
     const objectKey = ownerId+"/"+runId+"/"+id;
     pendingObjectKey = objectKey;
     const stored = await fetchSupabaseResearchObject(env, token, objectKey, { method: "POST", body: bytes, headers: { "content-type": type, "x-upsert": "false" } });
