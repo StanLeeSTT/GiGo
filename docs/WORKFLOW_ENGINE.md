@@ -161,3 +161,8 @@ A follow-up regression review found the transient-error regular expression had o
 - Production Supabase migration ledger independently confirms migrations 0063, 0064, 0065, 0066, 0067 and 0068 are applied. This supersedes older historical bullets in this document that list only 0063–0066 as the applied set.
 - Current repository `wrangler.toml` sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. The durable scheduler still runs its scheduled operations/heartbeat, but the separate bounded read-only workflow-step executor returns without claiming work unless that flag is explicitly enabled in the deployed environment. Do not conflate healthy cron heartbeat with active autonomous workflow-step execution.
 - Keep the executor disabled by default. Any future enablement requires separate explicit owner approval, confirmed active Worker configuration, a narrowly scoped read-only test workflow, verified owner pause/policy gates, pre-read audit, lease fencing, retry ceiling, and a rollback plan. Never expand this executor to external messaging, publishing, financial actions or provider collection without a separate design and approval.
+
+
+### Assistant status terminology clarification — 2026-12-31
+
+The cron scheduler and workflow-step executor are separate. The cron continues scheduled operations and heartbeat persistence; `WORKFLOW_EXECUTOR_ENABLED=false` gates only the bounded workflow-step claim/execute path. Assistant tool responses should therefore say `workflow_executor_disabled` (not `worker_disabled`) and explicitly identify the scheduled workflow executor. This is a terminology correction only; it does not enable execution.
