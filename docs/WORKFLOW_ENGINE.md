@@ -152,3 +152,12 @@ A follow-up regression review found the transient-error regular expression had o
 - Read-only production inventory after migration: 4 workflow rows and 4 step rows, all currently `completed`. No workflow was created, claimed or executed as part of this migration rollout.
 - Repository `wrangler.toml` still sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. No scheduler/worker activation, production secret change, external email/message, publishing or financial action occurred.
 - Next: deploy/verify the latest Worker code separately, confirm the active Cloudflare production version, inspect scheduler heartbeat, and continue read-only AI/provider/Operations Centre smoke tests. Keep the executor disabled until a separate bounded execution approval.
+
+
+## 2026-12-31 — Production scheduler heartbeat and current executor state
+
+- Read-only production query at 2026-12-31 02:51:34 UTC returned scheduler heartbeat `last_outcome=success`, `duration_ms=457`, zero dispatched/claimed/completed/retried/failed jobs and `error_code=null`.
+- Production inventory at the same check: 19 durable job rows, zero queued/processing/waiting jobs; 4 workflow rows, 4 workflow steps, zero pending/processing/retry-scheduled steps. The heartbeat verifies the scheduled Worker tick, not a workflow execution (there was no eligible queued work).
+- Production Supabase migration ledger independently confirms migrations 0063, 0064, 0065, 0066, 0067 and 0068 are applied. This supersedes older historical bullets in this document that list only 0063–0066 as the applied set.
+- Current repository `wrangler.toml` sets `WORKFLOW_EXECUTOR_ENABLED = "false"`. The durable scheduler still runs its scheduled operations/heartbeat, but the separate bounded read-only workflow-step executor returns without claiming work unless that flag is explicitly enabled in the deployed environment. Do not conflate healthy cron heartbeat with active autonomous workflow-step execution.
+- Keep the executor disabled by default. Any future enablement requires separate explicit owner approval, confirmed active Worker configuration, a narrowly scoped read-only test workflow, verified owner pause/policy gates, pre-read audit, lease fencing, retry ceiling, and a rollback plan. Never expand this executor to external messaging, publishing, financial actions or provider collection without a separate design and approval.
