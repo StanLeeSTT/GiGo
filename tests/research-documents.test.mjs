@@ -29,7 +29,7 @@ test("multipart upload validates Blob bytes and filename without realm-sensitive
  assert.match(handler,/file instanceof Blob/);
  assert.match(handler,/const fileName = isUploadBlob/);
  assert.match(handler,/!isUploadBlob \\|\\| !fileName/);
- assert.match(handler,/const originalName = fileName\\.replace/);
+ assert.match(handler,/const originalName = fileName\.replace/);
  assert.doesNotMatch(handler,/file instanceof File/);
 });
 
