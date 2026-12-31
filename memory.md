@@ -4006,6 +4006,14 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Immediate remaining owner-assisted verification: confirm active Cloudflare version/traffic; manually run the trusted targeted provider-health GitHub Actions workflow only after confirming secrets and cost budget; complete authenticated visual QA; verify Whop signed webhook/account binding; continue research extraction/evidence implementation. Keep external delivery and financial execution gated.
 
 
+## Research upload interaction follow-up — 2026-12-31
+
+- Owner reported that the visible Research document upload button appeared to do nothing. The previous UI left the submit button active even when no saved research brief or file was selected; native required-file validation could stop submission without running the JavaScript status handler. The selected-brief prerequisite was also not surfaced clearly enough.
+- Follow-up branch `fix/research-upload-interaction` repairs malformed upload-panel paragraph markup, adds a visible live status line for the selected brief, and keeps the upload button disabled until a valid saved brief and a 1-byte–5-MiB file are selected. The button label then identifies the selected filename; readiness refreshes on file selection and brief selection. The form explicitly declares multipart encoding, and a regression test covers readiness and submit wiring.
+- This is source/PR work only until exact-head CI passes, the PR is merged, and Cloudflare production shows the matching main commit. Do not tell the owner the upload click is fixed in production before those checks.
+- Next: run exact-head CI; merge only if required checks pass; verify Cloudflare production; ask owner to hard-refresh Research and test one PDF. Then complete end-to-end Research QA (upload, extraction, page citations, owner review, claim linking, exports) and continue remaining product readiness audit.
+
+
 ## Wrangler toolchain dependency audit follow-up — 2026-12-31
 
 - CI identified high-severity findings in the Wrangler/Miniflare development-tool dependency chain: ws 8.23.1 is affected by GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr; ws 8.23.2 fixed those issues and 8.23.4 is a later release. The advisory set also includes later December 18 ws fixes; 8.23.4 includes those fixes as well.

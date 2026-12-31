@@ -52,6 +52,17 @@ test("private document upload is visible in the selected research brief without 
   assert.ok(!page.slice(page.indexOf('id="research-detail"')).includes('id="research-document-form"'));
   assert.ok(page.includes('id="research-document-file"'));
   assert.ok(page.includes('id="research-document-form"'));
-  assert.ok(page.includes('Upload to selected research brief'));
+  assert.ok(page.includes('Choose a brief and file first'));
+  assert.ok(client.includes('button.textContent=ready?"Upload "+file.name:"Choose a brief and file first"'));
   assert.ok(!page.includes('<summary>Manage private research documents</summary>'));
+});
+
+
+test("research upload explains readiness and only enables submit for a selected brief and valid file", () => {
+  assert.ok(page.includes('id="research-document-brief-state"'));
+  assert.ok(page.includes('id="research-document-submit"'));
+  assert.match(client, /function updateResearchUploadReadiness\(\)/);
+  assert.match(client, /selected&&getResearchRunId\(selected\)&&file&&file\.size>0&&file\.size<=5\*1024\*1024/);
+  assert.match(client, /updateResearchUploadReadiness\(\);detail\.hidden=false/);
+  assert.match(client, /researchDocumentForm\.addEventListener\("submit"/);
 });

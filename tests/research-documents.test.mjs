@@ -114,7 +114,7 @@ test("research page registers every research and document control at page load",
  assert.match(researchFormHandler,/await loadRuns\(\)/);
  assert.match(researchFormHandler,/if\(result\?\.\[0\]\)await selectRun\(result\[0\]\)/);
  assert.doesNotMatch(researchFormHandler,/research-document-form|research-document-list/);
- assert.match(client,/document\.querySelector\("#research-document-form"\)\.addEventListener\("submit"/);
+ assert.match(client,/researchDocumentForm\.addEventListener\("submit"/);
  assert.match(client,/data-download-document/);
  assert.match(client,/data-delete-document/);
  assert.match(client,/data-extract-document/);
@@ -123,7 +123,7 @@ test("research upload UI explains selected-brief destination and Android file-pi
  assert.match(page,/First select a saved research brief/);
  assert.match(page,/Downloads, Documents, or your device storage/);
  assert.match(page,/id="research-document-file" type="file" name="file" accept="\*\/\*"/);
- assert.match(client,/First select a research brief under/);
+ assert.match(client,/First select a saved research brief above/);
  assert.match(client,/5 MiB/);
 });
 test("research upload validates and propagates the selected research run ID",()=>{
