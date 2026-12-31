@@ -4004,3 +4004,10 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Cloudflare active production version after the latest main commits remains unconfirmed. The latest Worker source is not certified production-live from GitHub CI alone. No Cloudflare deployment or Worker variable change was made.
 - Keep `WORKFLOW_EXECUTOR_ENABLED=false`. No workflow, external email/message, publishing, collection request, payment or financial action was executed.
 - Immediate remaining owner-assisted verification: confirm active Cloudflare version/traffic; manually run the trusted targeted provider-health GitHub Actions workflow only after confirming secrets and cost budget; complete authenticated visual QA; verify Whop signed webhook/account binding; continue research extraction/evidence implementation. Keep external delivery and financial execution gated.
+
+
+## Wrangler toolchain dependency audit follow-up — 2026-12-31
+
+- CI identified high-severity findings in the Wrangler/Miniflare development-tool dependency chain: ws 8.23.1 is affected by GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr; ws 8.23.2 fixed those issues and 8.23.4 is a later release. The advisory set also includes later December 18 ws fixes; 8.23.4 includes those fixes as well.
+- Branch `fix/wrangler-ws-security-audit` adds npm override `ws: 8.23.4`, updates the lockfile's ws package and Miniflare dependency resolution, and adds a regression assertion. This is a dev-tool dependency override only; verify clean `npm ci`, full test/build and `npm audit --audit-level=high` before merging. Do not bypass the audit gate.
+- This is not yet merged or deployed. No production Worker runtime dependency changed; no migration, external action, collection, message, publishing or financial action occurred.
