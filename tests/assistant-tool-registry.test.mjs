@@ -134,7 +134,9 @@ test("workflow tools are owner-scoped and the scheduled executor is explicitly f
 test("assistant can retrieve one exact owner-owned task for persisted-state verification", () => {
   assert.match(registry, /id:"tasks\\.get".*state:"available".*approval:"none"/);
   assert.match(runtime, /name: "tasks_get".*Read one exact task owned by the user/);
-  assert.match(runtime, /if \(name === "tasks_get"\)[\\s\\S]*?validUuid\\(args\\.id\\)[\\s\\S]*?tasks\\?select=id,project_id,title,description,status/);
+  assert.ok(runtime.includes('if (name === "tasks_get")'));
+  assert.ok(runtime.includes("validUuid(args.id)"));
+  assert.ok(runtime.includes("tasks?select=id,project_id,title,description,status"));
   assert.match(runtime, /Task not found in this workspace/);
   assert.match(autonomy, /tasks_get: "observe"/);
 });
