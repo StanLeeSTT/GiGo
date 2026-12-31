@@ -4129,3 +4129,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - PR #131 (`feat/assistant: verify task writes with immediate readback`) is the follow-on change. It adds authenticated owner/RLS readback after task creation and status updates, compares persisted values, and preserves the write result/task ID with `verified:false` if verification fails so GiGo does not blindly retry.
 - PR #131's previously tested head was `e4617a465a714491594f006d399b1ec766e9f672`; exact-head checks passed with 528 tests, typecheck/build/database bundle, zero dependency vulnerabilities and PostgreSQL workflow lease-concurrency integration. This documentation correction changes the branch head, so rerun and confirm CI against the new exact head before merging.
 - PR #131 is not yet merged at this checkpoint. No schema migration, workflow executor toggle, external messaging, publishing or financial permission change. Production deployment, active Cloudflare traffic/version and live runtime verification remain separate and unconfirmed.
+
+
+## 2026-12-31 — PR #130 merged; PR #131 task-write verification review
+
+- Correction to the earlier PR #130 checkpoint: PR #130 is merged into `main` as `fcacc3ca558355231ccc835d7e281251ab09a491` from exact head `c9b83ccd1c86a1914379b7a72211d5c09269ccc5`; main-push checks passed. The read-only exact-ID `tasks_get` tool is now in main.
+- PR #131 is the follow-on: authenticated owner/JWT/RLS readback after task creation and status updates, persisted-value comparisons, and preservation of the write result/task ID with `verification.verified=false` if readback fails so GiGo does not blindly retry.
+- The prior PR #131 exact head passed 528 tests, typecheck/build/database bundle, zero dependency vulnerabilities and PostgreSQL workflow lease-concurrency integration. This docs-only correction requires a fresh exact-head CI pass before merge.
+- PR #131 is not yet merged at this checkpoint. No schema migration, workflow executor toggle, external messaging, publishing or financial permission change. Production deployment, active Cloudflare traffic/version and live runtime verification remain unconfirmed.
