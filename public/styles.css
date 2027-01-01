@@ -702,3 +702,32 @@ input,textarea,select{accent-color:#70d8d0}
 .document-viewer-body img{display:block;max-width:100%;max-height:64vh;margin:auto;object-fit:contain}
 .document-viewer-text{margin:0;padding:16px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}
 @media(max-width:600px){.document-viewer-dialog{width:96vw;max-width:96vw;max-height:94vh}.document-viewer-shell{max-height:94vh;padding:12px}.document-viewer-body iframe{height:62vh;min-height:280px}}
+
+
+.creator-course-print {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #17262b;
+  background: #fff;
+  padding: 28px;
+}
+#creator-course-content {
+  width: 100%;
+  min-height: 320px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+@media print {
+  body * { visibility: hidden !important; }
+  #creator-course-print, #creator-course-print * { visibility: visible !important; }
+  #creator-course-print {
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    padding: 24px !important;
+    background: #fff !important;
+    color: #17262b !important;
+  }
+}

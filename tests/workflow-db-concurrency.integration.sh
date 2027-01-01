@@ -15,6 +15,16 @@ psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migr
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0068_serialize_workflow_claims_with_lifecycle.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0072_allow_idempotent_internal_task_workflows.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0073_service_role_agent_workflow_creation.sql"
+# Creator-course schema is exercised in the same isolated Postgres instance.
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+create table if not exists public.products (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  unique (id,user_id)
+);
+SQL
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0069_creator_video_course_factory.sql"
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0074_creator_course_content_and_progress.sql"
 
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 insert into auth.users(id) values ('30000000-0000-4000-8000-000000000003');
@@ -357,6 +367,33 @@ SQL
 )"
 if [[ "$AGENT_WORKFLOW_RESULT" != *"queued" ]]; then
   echo "Service-role agent workflow wrapper did not create an owner-bound workflow: $AGENT_WORKFLOW_RESULT" >&2
+  exit 1
+fi
+
+# Creator-course caption replacement and learner progress are owner-bound.
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+insert into public.creator_library_videos(id,user_id,title,platform,source_url,duration_seconds,rights_status)
+values ('70000000-0000-4000-8000-000000000007','30000000-0000-4000-8000-000000000003','Owned source video','YouTube','https://video.example/owned',120,'owner_created');
+select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',false);
+select public.gigo_replace_creator_caption_cues(
+  '70000000-0000-4000-8000-000000000007',
+  '[{"start_seconds":1.0,"end_seconds":3.0,"text":"Start with the brief."},{"start_seconds":4.0,"end_seconds":6.0,"text":"Map the process."}]'::jsonb
+);
+insert into public.creator_courses(id,user_id,title,target_audience,promised_outcome,course_content)
+values ('71000000-0000-4000-8000-000000000007','30000000-0000-4000-8000-000000000003','Integration course','New learners','Create a workflow','{"title":"Integration course","modules":[]}'::jsonb);
+insert into public.creator_course_enrollments(id,user_id,course_id,learner_name,learner_email)
+values ('72000000-0000-4000-8000-000000000007','30000000-0000-4000-8000-000000000003','71000000-0000-4000-8000-000000000007','Test learner','learner@example.com');
+insert into public.creator_course_progress(user_id,course_id,enrollment_id,lesson_key,status,percent_complete)
+values ('30000000-0000-4000-8000-000000000003','71000000-0000-4000-8000-000000000007','72000000-0000-4000-8000-000000000007','lesson-1-1','in_progress',40);
+SQL
+CAPTION_COUNT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c "select count(*) from public.creator_video_caption_cues where video_id='70000000-0000-4000-8000-000000000007';")"
+if [[ "$CAPTION_COUNT" != "2" ]]; then
+  echo "Creator caption RPC did not persist both cues: $CAPTION_COUNT" >&2
+  exit 1
+fi
+PROGRESS_COUNT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c "select count(*) from public.creator_course_progress where lesson_key='lesson-1-1' and percent_complete=40;")"
+if [[ "$PROGRESS_COUNT" != "1" ]]; then
+  echo "Creator learner progress was not persisted: $PROGRESS_COUNT" >&2
   exit 1
 fi
 

@@ -141,10 +141,10 @@ export function buildCourseDraftingPrompt(
     },
     permittedForDerivativeTeaching: ["owner_created", "licensed", "permission_granted"].includes(video.rightsStatus),
     captionCues: ["owner_created", "licensed", "permission_granted"].includes(video.rightsStatus)
-      ? captions.slice(0, 200).map((cue) => ({
+      ? captions.slice(0, 50).map((cue) => ({
           startSeconds: cue.startSeconds,
           endSeconds: cue.endSeconds,
-          text: cue.text.slice(0, 2000)
+          text: cue.text.slice(0, 800)
         }))
       : []
   }));
@@ -167,7 +167,8 @@ export function buildCourseDraftingPrompt(
 /** A release gate: a course is not commercially cleared merely because a guide can be rendered. */
 export function evaluateGuidedCourse(
   course: GuidedCourse,
-  videos: CreatorLibraryVideo[]
+  videos: CreatorLibraryVideo[],
+  captionCuesByVideo?: ReadonlyMap<string, TimedCaptionCue[]>
 ): CourseQualityReport {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -198,6 +199,12 @@ export function evaluateGuidedCourse(
         errors.push(`${label}: “${video.title}” needs an HTTPS licence or permission evidence link before commercial use.`);
       }
       if (!isHttpsUrl(video.url)) errors.push(`${label}: “${video.title}” must have a valid HTTPS source URL.`);
+      if (captionCuesByVideo) {
+        const suppliedCues = captionCuesByVideo.get(video.id) ?? [];
+        if (!suppliedCues.some(sourceCue => cue.startSeconds < sourceCue.endSeconds && cue.endSeconds > sourceCue.startSeconds)) {
+          errors.push(`${label}: video segment does not overlap any imported caption cue for “${video.title}”.`);
+        }
+      }
       if (!cue.teachingPurpose.trim()) warnings.push(`${label}: explain why learners should watch this video segment.`);
       if (!Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) || cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds) {
         errors.push(`${label}: video segment has invalid timestamps.`);
