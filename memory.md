@@ -4323,3 +4323,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - A controlled attempt to apply `0060_shared_outbound_quota.sql` via the Supabase migration tool failed with PostgreSQL syntax error 42601 while compiling the PL/pgSQL body of `private.gigo_set_outbound_send_policy`. No successful migration result was returned; do not assume any objects were created. Re-check table existence and migration ledger before any retry.
 - Do not bypass the failure by manually inserting migration ledger rows or by enabling any sender. Reproduce the migration against isolated PostgreSQL, inspect the exact function DDL/tool statement handling, correct the source migration if needed, and run the shared-quota integration tests before reapplying.
 - Outbound sending remains disabled. The existing Brevo key is transactional-only; the adapter only calls `/v3/smtp/email`, and the adapter registry is empty. Partnership/marketing outreach requires a separate Brevo Marketing API integration and separate least-privilege key after implementation review. Do not create that key or configure the proposed Reply-To until the owner reviews and explicitly approves activation.
+
+
+## Creator-course permissions hardening — 2027-01-01
+
+- Production migrations 0069 and 0074 are applied and their creator tables have RLS enabled.
+- Production ACL inspection found anon SELECT privileges on the creator tables despite owner-only RLS policies. Follow-up migration 0075 revokes anon table access, explicitly grants authenticated/service_role access, and converts `gigo_replace_creator_caption_cues` to SECURITY INVOKER so it operates within the caller's RLS context.
+- Migration 0075 is pending CI and production application. Do not declare creator-course production ready until anonymous table grants are false, the caption RPC is SECURITY INVOKER, and authenticated caption import/readback passes.
+- Existing baseline Supabase advisor warnings remain; the new caption RPC warning should disappear after migration 0075.
