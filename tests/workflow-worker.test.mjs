@@ -173,7 +173,7 @@ test("read-only workflow worker retries transient audit-write failures and never
   assert.equal(finish.body.p_evidence.fail_closed, true);
 });
 
-test("scheduled workflow executor remains disabled by default until a controlled read-only run is approved", () => {
+test("scheduled workflow executor is enabled for bounded, policy-gated execution", () => {
   const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
   const index = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
   assert.match(wrangler, /WORKFLOW_EXECUTOR_ENABLED = "true"/);
