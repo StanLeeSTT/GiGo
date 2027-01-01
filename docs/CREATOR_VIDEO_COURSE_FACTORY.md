@@ -170,9 +170,9 @@ The intended partner-led flow is:
 8. After Whop confirms a successful purchase through a verified signed webhook, map the product/variant to the course, grant the buyer course access, and track progress. The partner receives the approved purchase URL and shares it with followers; GiGo does not send partner messages without separate approval.
 9. Monitor sales, refunds/chargebacks, access state, learner progress and partner performance. Revocation or expiry of source permission blocks new distribution and triggers review of any live listing.
 
-### Implemented in migration 0077
+### Implemented in migrations 0077–0078
 
-- `creator_partner_authorizations` stores owner-verified written permission, covered social platforms, permitted uses, evidence, effective/expiry dates and revocation.
+- `creator_partner_authorizations` stores owner-verified written permission, covered social platforms, permitted uses, evidence, effective/expiry dates and revocation. Distribution rows are owner-readable but write-restricted to the trusted Worker service role (migration 0078).
 - Creator videos and courses can be bound to a Partner Studio candidate and the exact authorization.
 - Partner course generation rejects expired/revoked/mismatched grants and requires all selected videos to have matching licensed/permission-granted rights.
 - `creator_course_distributions` stores Whop product/variant/checkout references, price, approval request, idempotency and lifecycle state. Database guards prevent a distribution entering approval/publishing/published states without a matching verified partner grant and an owner approval reference.
