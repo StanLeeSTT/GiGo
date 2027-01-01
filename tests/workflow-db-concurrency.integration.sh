@@ -8,10 +8,12 @@ trap 'rm -rf "$TMP"' EXIT
 
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/tests/fixtures/workflow-db-bootstrap.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0063_durable_workflows.sql"
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0064_owner_workflow_creation.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0065_pause_aware_workflow_claims.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0066_workflow_owner_controls.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0067_resume_completed_workflows.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0068_serialize_workflow_claims_with_lifecycle.sql"
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0072_allow_idempotent_internal_task_workflows.sql"
 
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 insert into auth.users(id) values ('30000000-0000-4000-8000-000000000003');
@@ -309,6 +311,27 @@ CANCEL_FINAL_STATE="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STO
   "select w.status || '|' || s.status from public.workflows w join public.workflow_steps s on s.workflow_id=w.id where s.id='10000000-0000-4000-8000-000000000006';")"
 if [[ "$CANCEL_FINAL_STATE" != "cancelled|completed" ]]; then
   echo "Cancellation did not remain terminal after in-flight completion: $CANCEL_FINAL_STATE" >&2
+  exit 1
+fi
+
+# Verify migration 0072 accepts only the exact internal task-status schema and
+# stores the action as internal_execute in an owner-bound workflow.
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+insert into public.autonomy_policies(user_id,scope,enabled,require_approval)
+values ('30000000-0000-4000-8000-000000000003','internal_execute',true,false)
+on conflict (user_id,scope) do update set enabled=true, require_approval=false;
+select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',false);
+select public.gigo_create_workflow(
+  'internal task status integration',
+  null,
+  'integration-task-workflow-1',
+  '{"version":1,"steps":[{"id":"set-status","action":"tasks_update_status","input":{"task_id":"50000000-0000-4000-8000-000000000005","status":"in_progress"},"idempotency_key":"task-status-step-001"}]}'::jsonb
+);
+SQL
+INTERNAL_ACTION_CLASS="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select action_class from public.workflow_steps where action_name='tasks_update_status' and user_id='30000000-0000-4000-8000-000000000003' limit 1;")"
+if [[ "$INTERNAL_ACTION_CLASS" != "internal_execute" ]]; then
+  echo "Internal task workflow was not persisted with internal_execute action class: $INTERNAL_ACTION_CLASS" >&2
   exit 1
 fi
 
