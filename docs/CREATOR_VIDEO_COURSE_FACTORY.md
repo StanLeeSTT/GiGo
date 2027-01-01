@@ -176,7 +176,7 @@ The intended partner-led flow is:
 - Creator videos and courses can be bound to a Partner Studio candidate and the exact authorization.
 - Partner course generation rejects expired/revoked/mismatched grants and requires all selected videos to have matching licensed/permission-granted rights.
 - `creator_course_distributions` stores Whop product/variant/checkout references, price, approval request, idempotency and lifecycle state. Database guards prevent a distribution entering approval/publishing/published states without a matching verified partner grant and an owner approval reference.
-- Product Studio now includes partner authorization capture and partner/authorization selectors.
+- Partners & Outreach now captures written partner acceptance of the course-creation, Whop commercial-sale and link-promotion terms, including covered platforms and agreed restrictions. Product Studio no longer asks the owner to complete a second authorization form; it automatically binds the active partner acceptance when a partner is selected.
 
 ### Not yet implemented / release blockers
 
@@ -184,8 +184,13 @@ The intended partner-led flow is:
 - Whop purchase webhooks are currently persisted as a sales ledger; they do not yet grant access to a specific creator course.
 - Learner sign-in, purchase verification, course player, learner progress UI and partner-facing purchase-link handoff still need implementation and end-to-end tests.
 - The Whop connected account currently has no products. Account connection is verified, but that does not mean course publishing is live.
-- Partner permission capture is an owner attestation backed by external written evidence; GiGo must not represent a URL alone as proof that the partner signed it. The owner must actually verify the partner and scope before marking the grant.
+- Partner acceptance is recorded from Partners & Outreach against the partner's written acceptance evidence. The owner must verify the partner identity, evidence and scope; a URL alone is not proof of acceptance.
 - Scraping provider readiness must be verified independently. Apify/Decodo quota-gated providers must not be invoked unless their owner quota is explicitly authorized.
 
 - Whop management now supports durable-approval-gated creation of a hidden one-time course variant (`POST /variants`) and a separate checkout configuration (`POST /checkout_configurations`). Both actions are pinned to the configured GiGo Whop account, idempotent, and audited through the existing Whop action execution ledger. Product creation is forced hidden; making a product visible remains a separate approved product update.
 - These actions are backend primitives only at this checkpoint. The creator distribution UI/orchestrator still needs to create the distribution manifest, request the ordered approvals, execute and reconcile each step, store the returned IDs/checkout URL, and then enable partner link handoff. No real Whop product, variant or checkout was created in these tests.
+
+
+### UX correction — partner acceptance belongs in outreach
+
+The separate authorization form has been removed from Product Studio. Partners & Outreach now contains the acceptance record, explaining that the partner's agreed video references and permitted captions will be used to create an original course, sold through Whop, with the partner sharing the purchase link. The record captures written acceptance evidence, covered platforms, explicit course-derivation/commercial-sale/link-promotion agreement and negotiated restrictions (including revenue share, costs, source/video scope and duties). Product Studio selects the partner and automatically binds the active agreement; the user does not re-enter the same authorization there. A general partnership response without those explicit terms must not be treated as course-commercial permission.
