@@ -50,7 +50,7 @@ creatorForm.addEventListener("submit",async event=>{
  event.preventDefault();
  const raw=Object.fromEntries(new FormData(creatorForm).entries());
  const payload={...raw,duration_seconds:raw.duration_seconds===""?null:Number(raw.duration_seconds),rights_evidence_url:raw.rights_evidence_url.trim()||null,rights_notes:raw.rights_notes.trim()||null,partner_candidate_id:raw.partner_candidate_id||null,partner_authorization_id:raw.partner_authorization_id||null};
- if(payload.partner_candidate_id&&payload.partner_authorization_id)payload.rights_status="permission_granted";
+ if(payload.partner_candidate_id&&payload.partner_authorization_id){payload.rights_status="permission_granted";const grant=creatorPartnerAuthorizations.find(a=>a.id===payload.partner_authorization_id);if(!payload.rights_evidence_url&&grant?.evidence_url)payload.rights_evidence_url=grant.evidence_url;}
  if(Boolean(payload.partner_candidate_id)!==Boolean(payload.partner_authorization_id)){creatorStatus.textContent="Partner videos must have both a partner and a verified authorization.";return;}
  if(!/^https:\/\//i.test(payload.source_url)){creatorStatus.textContent="Use a valid HTTPS source URL.";return;}
  if(["licensed","permission_granted"].includes(payload.rights_status)&&!payload.rights_evidence_url){creatorStatus.textContent="Add the HTTPS licence or permission evidence link before recording third-party commercial rights.";return;}
