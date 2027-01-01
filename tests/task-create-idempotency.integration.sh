@@ -73,10 +73,11 @@ insert into public.assistant_conversations(id,user_id,title)
 values ('40000000-0000-4000-8000-000000000031','30000000-0000-4000-8000-000000000031','Idempotency test');
 SQL
 psql "$DB" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0070_task_create_idempotency.sql"
+psql "$DB" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0071_restrict_task_idempotency_function_grants.sql"
 
-# Function grants are deliberately narrow.
-GRANTS="$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -c "select has_function_privilege('anon','public.gigo_create_task(text,uuid,text,text,text,timestamptz)','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.gigo_create_task(text,uuid,text,text,text,timestamptz)','EXECUTE')::text;")"
-if [[ "$GRANTS" != "false|true" ]]; then echo "Unexpected task RPC grants: $GRANTS" >&2; exit 1; fi
+# RPCs are authenticated-owner only; trigger function is not executable by API roles.
+GRANTS="$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -c "select has_function_privilege('anon','public.gigo_create_task(text,uuid,text,text,text,timestamptz)','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.gigo_create_task(text,uuid,text,text,text,timestamptz)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.gigo_create_task(text,uuid,text,text,text,timestamptz)','EXECUTE')::text || '|' || has_function_privilege('anon','public.prevent_task_idempotency_mutation()','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.prevent_task_idempotency_mutation()','EXECUTE')::text || '|' || has_function_privilege('service_role','public.prevent_task_idempotency_mutation()','EXECUTE')::text;")"
+if [[ "$GRANTS" != "false|true|false|false|false|false" ]]; then echo "Unexpected task idempotency function grants: $GRANTS" >&2; exit 1; fi
 
 CALL_A="set role authenticated; set request.jwt.claim.sub='$OWNER_A'; select (public.gigo_create_task('$KEY',null,'Idempotent task','same payload','normal',null)->'task'->>'id');"
 FIRST_ID="$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -c "$CALL_A")"
