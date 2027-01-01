@@ -25,6 +25,7 @@ import { configureTelegramCommands, configureTelegramWebhook, createTelegramPair
 import { runTelegramAssistantTurn } from "./integrations/telegram-assistant";
 import { handleGmailIntegrationRequest } from "./integrations/gmail";
 import { runOneReadOnlyWorkflowStep } from "./operations/workflow-worker";
+import { buildCourseDraftingPrompt, buildGuidedCourseMarkdown, evaluateGuidedCourse, parseCaptionTrack, type CreatorLibraryVideo, type GuidedCourse } from "./product-factory/video-course";
 export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
