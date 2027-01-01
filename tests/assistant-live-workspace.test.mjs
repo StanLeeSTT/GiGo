@@ -44,8 +44,8 @@ test("assistant client consumes streamed events instead of waiting for a final t
   assert.match(client, /tool_finished/);
   assert.match(client, /addWorkflowStep/);
   assert.ok(client.includes('event.status==="completed"?"completed":"failed"'));
-  assert.match(styles, /backdrop-filter:blur(22px)/);
-  assert.match(styles, /.workflow-step.is-failed/);
+  assert.ok(styles.includes("backdrop-filter:blur(22px)"));
+  assert.ok(styles.includes(".workflow-step.is-failed"));
 });
 
 test("live workspace layout is compact and responsive", () => {
