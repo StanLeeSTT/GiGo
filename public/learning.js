@@ -19,3 +19,43 @@ projectForm.addEventListener("submit",async e=>{e.preventDefault();const b=proje
 document.querySelector("#create-learning-path").addEventListener("click",async()=>{const p=current();if(!p){status.textContent="Choose a learning plan first.";return;}const b=document.querySelector("#create-learning-path");b.disabled=true;try{const existing=new Set(tasks.filter(t=>t.project_id===p.id).map(t=>String(t.title||"").toLowerCase()));const missing=path.filter(x=>!existing.has(("study: "+x[0]).toLowerCase()));for(const [title,description,priority] of missing)await api.request("/api/v1/tasks",{method:"POST",body:JSON.stringify({project_id:p.id,title:"Study: "+title,description,priority})});await load();status.textContent=missing.length?missing.length+" study milestones created.":"The standard study path already exists.";}catch(err){status.textContent="Could not create study path: "+err.message;}finally{b.disabled=false;}});
 taskForm.addEventListener("submit",async e=>{e.preventDefault();const p=current();if(!p){status.textContent="Choose a learning plan before adding a milestone.";return;}const b=taskForm.querySelector("button");b.disabled=true;try{await api.request("/api/v1/tasks",{method:"POST",body:JSON.stringify({project_id:p.id,title:"Study: "+document.querySelector("#learning-task-title").value.trim(),description:document.querySelector("#learning-task-description").value.trim()||null,priority:document.querySelector("#learning-task-priority").value})});taskForm.reset();await load();status.textContent="Learning milestone saved.";}catch(err){status.textContent="Could not save milestone: "+err.message;}finally{b.disabled=false;}});
 load();
+const purchasedCourseList=document.querySelector("#purchased-course-list");
+const purchasedCourseStatus=document.querySelector("#purchased-course-status");
+function renderPurchasedCourses(rows){
+ const courses=Array.isArray(rows)?rows:[];
+ if(!courses.length){purchasedCourseList.innerHTML='<div class="empty-card">No purchased courses are linked to this verified email yet.</div>';return;}
+ purchasedCourseList.innerHTML=courses.map(enrollment=>{
+  const course=Array.isArray(enrollment.creator_courses)?enrollment.creator_courses[0]:enrollment.creator_courses;
+  if(!course)return "";
+  const modules=Array.isArray(course.creator_course_modules)?course.creator_course_modules:[];
+  return '<article class="data-card"><div><strong>'+api.esc(course.title||"Purchased course")+'</strong><p>'+api.esc(course.promised_outcome||course.subtitle||"Your guided learning course")+'</p><div class="course-module-list">'+modules.sort((a,b)=>a.position-b.position).map(module=>{
+   const lessons=Array.isArray(module.creator_course_lessons)?module.creator_course_lessons:[];
+   return '<section class="course-module"><h4>'+api.esc(module.title)+'</h4>'+lessons.sort((a,b)=>a.position-b.position).map(lesson=>'<div class="course-lesson"><div><strong>'+api.esc(lesson.title)+'</strong><p>'+api.esc(lesson.objective||"")+'</p><small>'+api.esc(String(lesson.estimated_minutes||10))+' min</small></div><button class="secondary-button" type="button" data-course-progress data-enrollment="'+api.esc(enrollment.id)+'" data-lesson="'+api.esc(lesson.id)+'">Mark complete</button></div>').join("")+'</section>';
+  }).join("")+'</div></div></article>';
+ }).join("");
+}
+async function loadPurchasedCourses(){
+ purchasedCourseStatus.textContent="Checking verified purchases…";
+ try{
+  const result=await api.request("/api/v1/creator/learner/courses");
+  const rows=result&&Array.isArray(result.courses)?result.courses:[];
+  renderPurchasedCourses(rows);
+  purchasedCourseStatus.textContent=(Number(result?.claimed_entitlements||0)>0?result.claimed_entitlements+" purchase(s) linked. ":"")+rows.length+" active course(s) available.";
+ }catch(error){
+  purchasedCourseList.innerHTML='<div class="empty-card">Purchased courses could not be loaded.</div>';
+  purchasedCourseStatus.textContent=error.message||"Verify your checkout email and try again.";
+ }
+}
+document.querySelector("#refresh-purchased-courses").addEventListener("click",loadPurchasedCourses);
+purchasedCourseList.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-course-progress]");if(!button)return;
+ button.disabled=true;const original=button.textContent;button.textContent="Saving…";
+ try{
+  await api.request("/api/v1/creator/learner/progress",{method:"POST",body:JSON.stringify({
+   enrollment_id:button.dataset.enrollment,lesson_key:button.dataset.lesson,status:"completed",percent_complete:100
+  })});
+  button.textContent="Completed";button.classList.add("status-pill");
+ }catch(error){button.textContent=original;purchasedCourseStatus.textContent=error.message||"Could not save course progress.";}
+ finally{button.disabled=false;}
+});
+loadPurchasedCourses();
