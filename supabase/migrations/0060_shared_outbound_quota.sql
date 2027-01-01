@@ -22,6 +22,7 @@ create table if not exists public.outbound_send_attempts (
   user_id uuid not null references auth.users(id) on delete cascade,
   local_send_date date not null,
   provider text not null check (provider in ('gmail', 'brevo', 'resend')),
+  recipient_count integer not null default 1 check (recipient_count between 1 and 30),
   outcome text not null default 'reserved'
     check (outcome in ('reserved', 'accepted', 'rejected', 'unknown')),
   provider_message_id text check (provider_message_id is null or char_length(provider_message_id) <= 500),
@@ -95,8 +96,8 @@ begin
 
   -- Increases must follow the deliberate 10 -> 15 -> 20 -> 30 ramp.
   if next_limit > current_policy.daily_attempt_limit
-     and next_limit <> case current_policy.daily_attempt_limit
-       when 10 then 15 when 15 then 20 when 20 then 30 else current_policy.daily_attempt_limit end then
+     and next_limit <> (case current_policy.daily_attempt_limit
+       when 10 then 15 when 15 then 20 when 20 then 30 else current_policy.daily_attempt_limit end) then
     raise exception 'OUTBOUND_DAILY_LIMIT_RAMP_REQUIRED' using errcode = '22023';
   end if;
 
@@ -134,7 +135,8 @@ grant execute on function public.gigo_set_outbound_send_policy(integer, boolean)
 
 create or replace function public.gigo_reserve_outbound_attempt(
   p_owner_id uuid,
-  p_provider text
+  p_provider text,
+  p_recipient_count integer
 )
 returns jsonb
 language plpgsql
@@ -153,6 +155,9 @@ begin
   if p_provider is null or p_provider not in ('gmail', 'brevo', 'resend') then
     raise exception 'OUTBOUND_PROVIDER_INVALID' using errcode = '22023';
   end if;
+  if p_recipient_count is null or p_recipient_count not between 1 and 30 then
+    raise exception 'OUTBOUND_RECIPIENT_COUNT_INVALID' using errcode = '22023';
+  end if;
 
   select * into policy_row
   from public.owner_outbound_send_policy
@@ -168,31 +173,48 @@ begin
   on conflict (user_id, local_send_date) do nothing;
 
   update public.outbound_daily_usage
-  set attempted_count = attempted_count + 1,
+  set attempted_count = attempted_count + p_recipient_count,
       updated_at = now()
   where user_id = p_owner_id
     and local_send_date = local_date
-    and attempted_count < policy_row.daily_attempt_limit
+    and attempted_count + p_recipient_count <= policy_row.daily_attempt_limit
   returning attempted_count into reserved_count;
 
   if reserved_count is null then
     raise exception 'OUTBOUND_DAILY_LIMIT_REACHED' using errcode = '54000';
   end if;
 
-  insert into public.outbound_send_attempts(user_id, local_send_date, provider)
-  values (p_owner_id, local_date, p_provider)
+  insert into public.outbound_send_attempts(user_id, local_send_date, provider, recipient_count)
+  values (p_owner_id, local_date, p_provider, p_recipient_count)
   returning id into attempt_id;
 
   return jsonb_build_object(
     'reserved', true,
     'attempt_id', attempt_id,
     'provider', p_provider,
+    'recipient_count', p_recipient_count,
     'local_send_date', local_date,
     'attempted_count', reserved_count,
     'attempts_remaining', policy_row.daily_attempt_limit - reserved_count,
     'daily_attempt_limit', policy_row.daily_attempt_limit
   );
 end;
+$$;
+
+revoke all on function public.gigo_reserve_outbound_attempt(uuid, text, integer) from public, anon, authenticated, service_role;
+grant execute on function public.gigo_reserve_outbound_attempt(uuid, text, integer) to service_role;
+
+-- Backward-compatible single-recipient wrapper used by the owner-only Gmail test.
+create or replace function public.gigo_reserve_outbound_attempt(
+  p_owner_id uuid,
+  p_provider text
+)
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $$
+  select public.gigo_reserve_outbound_attempt(p_owner_id, p_provider, 1);
 $$;
 
 revoke all on function public.gigo_reserve_outbound_attempt(uuid, text) from public, anon, authenticated, service_role;
@@ -255,5 +277,7 @@ comment on table public.outbound_daily_usage is
   'One shared outbound attempt counter per owner and Africa/Lagos calendar date, regardless of provider. Failed and uncertain attempts are not refunded.';
 comment on table public.outbound_send_attempts is
   'Audit ledger for each provider attempt reserved immediately before external I/O. Claiming or leasing an outbox row must not call the reservation RPC.';
+comment on function public.gigo_reserve_outbound_attempt(uuid, text, integer) is
+  'Service-role-only atomic shared quota reservation for an exact frozen recipient count. Requires an owner policy with global pause disabled. Counts Gmail, Brevo and Resend against one daily limit.';
 comment on function public.gigo_reserve_outbound_attempt(uuid, text) is
-  'Service-role-only atomic shared quota reservation. Requires an owner policy with global pause disabled. Counts Gmail, Brevo and Resend against one daily limit.';
+  'Backward-compatible single-recipient wrapper around the recipient-count reservation RPC.';
