@@ -92,6 +92,8 @@ test("Whop entitlement and learner portal migrations bind access to verified pur
   assert.match(entitlements, /whop_product_id=v_event\.product_id and whop_variant_id=v_event\.plan_id/);
   assert.match(entitlements, /refund\.created/);
   assert.match(entitlements, /dispute\.created/);
+  assert.match(entitlements, /payment_already_refunded/);
+  assert.match(entitlements, /payment_already_disputed/);
   assert.match(entitlements, /buyer_email_sha256/);
   assert.match(entitlements, /revoke all on public\.creator_course_entitlements from public,anon,authenticated/);
   assert.match(learnerPortal, /creator_courses_entitled_learner_read/);
