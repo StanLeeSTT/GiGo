@@ -1562,7 +1562,7 @@ const AGENT_CYCLE_TOOL = {
   }
 };
 
-function validateAgentCyclePlan(value: unknown, jobId: string): { valid: boolean; plan?: JsonRecord; name?: string; description?: string; error?: string } {
+export function validateAgentCyclePlan(value: unknown, jobId: string): { valid: boolean; plan?: JsonRecord; name?: string; description?: string; error?: string } {
   if (!isJsonRecord(value) || !isJsonRecord(value.plan) || !Array.isArray(value.plan.steps)) return { valid: false, error: "AGENT_PLAN_SHAPE_INVALID" };
   const rawSteps = value.plan.steps as unknown[];
   if (rawSteps.length < 2 || rawSteps.length > 3) return { valid: false, error: "AGENT_PLAN_STEP_COUNT_INVALID" };
