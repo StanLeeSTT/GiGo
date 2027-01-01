@@ -25,6 +25,7 @@ create table if not exists public.products (
 SQL
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0069_creator_video_course_factory.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0074_creator_course_content_and_progress.sql"
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0075_harden_creator_course_permissions.sql"
 
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 insert into auth.users(id) values ('30000000-0000-4000-8000-000000000003');
@@ -374,11 +375,13 @@ fi
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 insert into public.creator_library_videos(id,user_id,title,platform,source_url,duration_seconds,rights_status)
 values ('70000000-0000-4000-8000-000000000007','30000000-0000-4000-8000-000000000003','Owned source video','YouTube','https://video.example/owned',120,'owner_created');
+set role authenticated;
 select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',false);
 select public.gigo_replace_creator_caption_cues(
   '70000000-0000-4000-8000-000000000007',
   '[{"start_seconds":1.0,"end_seconds":3.0,"text":"Start with the brief."},{"start_seconds":4.0,"end_seconds":6.0,"text":"Map the process."}]'::jsonb
 );
+reset role;
 insert into public.creator_courses(id,user_id,title,target_audience,promised_outcome,course_content)
 values ('71000000-0000-4000-8000-000000000007','30000000-0000-4000-8000-000000000003','Integration course','New learners','Create a workflow','{"title":"Integration course","modules":[]}'::jsonb);
 insert into public.creator_course_enrollments(id,user_id,course_id,learner_name,learner_email)
@@ -386,6 +389,17 @@ values ('72000000-0000-4000-8000-000000000007','30000000-0000-4000-8000-00000000
 insert into public.creator_course_progress(user_id,course_id,enrollment_id,lesson_key,status,percent_complete)
 values ('30000000-0000-4000-8000-000000000003','71000000-0000-4000-8000-000000000007','72000000-0000-4000-8000-000000000007','lesson-1-1','in_progress',40);
 SQL
+ANON_CREATOR_ACCESS="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname like 'creator_%' and has_table_privilege('anon',c.oid,'SELECT');")"
+if [[ "$ANON_CREATOR_ACCESS" != "0" ]]; then
+  echo "Anonymous role retains creator-table SELECT access: $ANON_CREATOR_ACCESS" >&2
+  exit 1
+fi
+CAPTION_RPC_SECURITY="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c "select prosecdef::text || '|' || has_function_privilege('authenticated',p.oid,'EXECUTE')::text from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='gigo_replace_creator_caption_cues';")"
+if [[ "$CAPTION_RPC_SECURITY" != "false|true" ]]; then
+  echo "Caption RPC must be SECURITY INVOKER and authenticated-only: $CAPTION_RPC_SECURITY" >&2
+  exit 1
+fi
+
 CAPTION_COUNT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c "select count(*) from public.creator_video_caption_cues where video_id='70000000-0000-4000-8000-000000000007';")"
 if [[ "$CAPTION_COUNT" != "2" ]]; then
   echo "Creator caption RPC did not persist both cues: $CAPTION_COUNT" >&2
