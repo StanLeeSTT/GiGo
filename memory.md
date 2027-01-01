@@ -4264,3 +4264,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - This is a first safe internal-execution slice, not full autonomy parity: other internal actions, general proactive goal planning, provider health/credential verification, creator-course generation/editor/export/learner delivery and full production smoke tests remain.
 - External sending/publishing and financial actions remain excluded; no external messages, publishing or money movement were triggered.
 - Next: run full CI on this branch, inspect failures, add more internal action handlers only with per-action schemas and readback tests, review migration 0072, then obtain production migration/deployment evidence before claiming it live.
+
+
+## Migration 0072 SQL correction — 2027-01-01
+
+- First production application attempt of migration 0072 was rejected by PostgreSQL syntax validation before any schema changes were committed. The migration was not applied; the live migration ledger remains unchanged.
+- Root cause: the generated SQL file contained a malformed duplicated fragment because a JavaScript string replacement interpreted a SQL regex end-anchor as a replacement token. Rebuilt the migration from the canonical 0064 function using a callback replacement and corrected the exact JSON object key-count check to a scalar count over `jsonb_object_keys`.
+- Added the 0064 and 0072 migrations to the isolated PostgreSQL workflow integration script and added an end-to-end `gigo_create_workflow` assertion that the task-status step is persisted with `action_class = internal_execute`.
+- Do not apply migration 0072 to production until this correction PR passes PostgreSQL integration and full CI. The failed attempt did not change production schema or migration history.
