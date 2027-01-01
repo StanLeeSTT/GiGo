@@ -1147,9 +1147,10 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     if (!videoResult.ok) return apiError(videoResult,"Could not load creator videos. Confirm migration 0069 is applied.");
     const videoRows = Array.isArray(videoResult.payload) ? videoResult.payload as JsonRecord[] : [];
     if (videoRows.length !== ids.length) return json({ error: { code: "VIDEO_OWNERSHIP_MISMATCH", message: "Every selected video must exist in your private creator library." } }, 403, headers);
-    const captionResult = await creatorApi(env,token,"/rest/v1/creator_video_caption_cues?select=video_id,start_seconds,end_seconds,cue_text&id=not.is.null"+userFilter+"&video_id="+encodeURIComponent(inFilter)+"&order=start_seconds.asc&limit=5000");
-    if (!captionResult.ok) return apiError(captionResult,"Could not load caption cues. Import captions before generating the course.");
-    const cueRows = Array.isArray(captionResult.payload) ? captionResult.payload as JsonRecord[] : [];
+    const cueResults = await Promise.all(ids.map(videoId => creatorApi(env,token,"/rest/v1/creator_video_caption_cues?select=video_id,start_seconds,end_seconds,cue_text"+userFilter+"&video_id=eq."+encodeURIComponent(videoId)+"&order=start_seconds.asc&limit=200")));
+    const failedCueResult = cueResults.find(result => !result.ok);
+    if (failedCueResult) return apiError(failedCueResult,"Could not load caption cues. Import captions before generating the course.");
+    const cueRows = cueResults.flatMap(result => Array.isArray(result.payload) ? result.payload as JsonRecord[] : []);
     const videos: CreatorLibraryVideo[] = videoRows.map(row => ({
       id: String(row.id), title: String(row.title), url: String(row.source_url), platform: String(row.platform),
       durationSeconds: typeof row.duration_seconds === "number" ? row.duration_seconds : null,
@@ -1233,9 +1234,11 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
       rightsEvidenceUrl:typeof row.rights_evidence_url==="string"?row.rights_evidence_url:null
     }));
     if (videos.length !== referencedIds.length) return json({ error: { code: "COURSE_SOURCE_OWNERSHIP_MISMATCH", message: "Every lesson video must exist in your private library." } },403,headers);
-    const captionResult = referencedIds.length ? await creatorApi(env,token,"/rest/v1/creator_video_caption_cues?select=video_id,start_seconds,end_seconds,cue_text&user_id=eq."+encodeURIComponent(ownerId)+"&video_id="+encodeURIComponent(inFilter)+"&order=start_seconds.asc&limit=5000") : {ok:true,status:200,payload:[]};
-    if (!captionResult.ok) return apiError(captionResult,"Could not verify imported captions for the edited lessons.");
-    const captionRows = Array.isArray(captionResult.payload) ? captionResult.payload as JsonRecord[] : [];
+    if (referencedIds.length > 25 || referencedIds.some(id => !/^[0-9a-f-]{36}$/i.test(id))) return json({ error: { code: "COURSE_VIDEO_REFERENCE_LIMIT", message: "Course edits may reference up to 25 valid creator video IDs." } },400,headers);
+    const captionResults = await Promise.all(referencedIds.map(videoId => creatorApi(env,token,"/rest/v1/creator_video_caption_cues?select=video_id,start_seconds,end_seconds,cue_text&user_id=eq."+encodeURIComponent(ownerId)+"&video_id=eq."+encodeURIComponent(videoId)+"&order=start_seconds.asc&limit=200")));
+    const failedCaptionResult = captionResults.find(result => !result.ok);
+    if (failedCaptionResult) return apiError(failedCaptionResult,"Could not verify imported captions for the edited lessons.");
+    const captionRows = captionResults.flatMap(result => Array.isArray(result.payload) ? result.payload as JsonRecord[] : []);
     const captionMap = new Map<string,{startSeconds:number;endSeconds:number;text:string}[]>();
     for (const row of captionRows) {
       const id = String(row.video_id);
