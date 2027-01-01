@@ -846,7 +846,7 @@ const BUSINESS_FIELDS: Record<BusinessResource, string[]> = {
   marketing_assets: ["title","asset_type","platform","campaign_name","objective","audience","content","status","metadata"],
   customer_support_cases: ["customer_name","customer_email","subject","issue_description","priority","status","response_draft","internal_notes","source","resolved_at"],
   creative_briefs: ["title","asset_type","brief","generation_prompt","target_platform","aspect_ratio","reference_urls","status","output_url","notes"],
-  creator_library_videos: ["title","platform","source_url","duration_seconds","rights_status","rights_notes","rights_evidence_url","transcript_status","source_metadata"]
+  creator_library_videos: ["title","platform","source_url","duration_seconds","rights_status","rights_notes","rights_evidence_url","partner_candidate_id","partner_authorization_id","transcript_status","source_metadata"]
 };
 const BUSINESS_COLUMNS: Record<BusinessResource, string> = {
   products: "id,research_run_id,name,summary,target_customer,customer_problem,proposed_solution,product_type,outline,price_amount,price_currency,status,validation_notes,created_at,updated_at",
@@ -856,7 +856,7 @@ const BUSINESS_COLUMNS: Record<BusinessResource, string> = {
   marketing_assets: "id,title,asset_type,platform,campaign_name,objective,audience,content,status,metadata,created_at,updated_at",
   customer_support_cases: "id,customer_name,customer_email,subject,issue_description,priority,status,response_draft,internal_notes,source,created_at,updated_at,resolved_at",
   creative_briefs: "id,title,asset_type,brief,generation_prompt,target_platform,aspect_ratio,reference_urls,status,output_url,notes,created_at,updated_at",
-  creator_library_videos: "id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url,transcript_status,source_metadata,created_at,updated_at"
+  creator_library_videos: "id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url,partner_candidate_id,partner_authorization_id,transcript_status,source_metadata,created_at,updated_at"
 };
 async function handleBusinessResource(request: Request, env: Env, headers: Headers, resource: BusinessResource): Promise<Response> {
   if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
