@@ -4377,3 +4377,27 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 
 
 - Post-migration Supabase advisor review (2027-01-01 20:09 UTC): the two new service-only ledger tables (`outbound_daily_usage`, `outbound_send_attempts`) are included in the existing RLS-enabled/no-policy INFO group; this is intentional because neither anon nor authenticated has table access and only service_role receives table grants. The quota functions did not add a new exposed SECURITY DEFINER warning. Existing project-level findings remain (11 authenticated SECURITY DEFINER functions, leaked-password protection disabled, plus existing performance lints); do not describe the overall project as warning-free or make broad permission changes without targeted review.
+
+
+## Continuation checkpoint — 2027-01-01 20:13 UTC
+
+### Continuous AI Brain
+- Production schedule `GiGo Continuous AI Brain Cycle` (`959af01a-b538-42dc-b9a7-134c2571c3a4`) is enabled. Scheduler heartbeat was `success` at 20:11:35 UTC.
+- First due time is 20:19:35 UTC (21:19:35 Africa/Lagos). At 20:12:23 UTC, no agent-cycle job existed and `last_run_at` was null. This is expected before the first due time, not evidence of a failed cycle.
+- The scheduled cycle code reads owner-scoped projects, tasks, research, products, offers, partners, leads, approvals, recent jobs and operation events. It checks the unpaused owner state and observe/internal_execute policies before asking the model for at most one validated, reversible internal workflow. It cannot create tasks, mark tasks done, contact people, publish, spend or perform financial actions.
+- Next verification: after 20:19:35 UTC, read back schedule `last_run_at`, the exact `custom` job with `input.agent_cycle=true`, its progress/checkpoint/provider/model/result, any created internal workflow and its step execution/audit events. Heartbeat alone is insufficient.
+
+### Creator Video Course Factory
+- Production schema contains all ten creator tables: video metadata, caption cues, courses/modules/lessons/video refs/steps/assets, enrollments and learner progress. The existing handoff records migrations 0069, 0074 and 0075 applied and the authenticated-role caption/progress DB smoke tests passing.
+- Latest read-only production counts are all zero: videos, caption cues, courses, enrollments and progress. No real creator course has been authored yet.
+- Product Studio currently supports owner video metadata, creator-supplied WebVTT/SRT captions, AI course generation from timestamped rights-cleared caption evidence, structured JSON editing, Markdown export, browser print/Save PDF, owner-managed enrollments and progress tracking.
+- Confirmed release gaps: DOCX export is not implemented; there is no learner-facing course portal/login experience; learner RLS policies exist but the current Product Studio enrollment/progress UI is owner-side management only. The Worker HTTP authenticated smoke test also remains outstanding.
+- Do not mark a third-party video commercially cleared without an HTTPS licence/permission evidence link. Do not download footage or bypass platform restrictions. Keep owner editorial approval before any commercial release.
+
+### Research-provider readiness
+- Production `collection_providers` currently has three configured records. Apify and Decodo both report `owner_quota_required`; no health check has been recorded. GiGo Safe HTTP Batch is `public_web_permitted`, but its quota state is `unknown` and no health check has been recorded.
+- Do not spend Apify/Decodo quota or claim a provider is verified-ready. Next safe step is a no-cost, bounded health check of GiGo Safe HTTP Batch, then update provider health metadata only if the check is actually successful.
+
+### Verification boundaries
+- The Cloudflare Worker HTTP endpoint could not be independently fetched through the available web retrieval route; this is not a confirmed outage. Cloudflare dashboard screenshot / signed-in browser smoke test is still needed to prove the active Worker version and authenticated API behaviour.
+- No provider quota was consumed, no outbound message was sent, and no financial action occurred during this checkpoint.
