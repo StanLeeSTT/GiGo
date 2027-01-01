@@ -1105,6 +1105,21 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   const userFilter = "&user_id=eq." + encodeURIComponent(ownerId);
   const apiError = (result: CreatorApiResult, fallback: string) => json({ error: { code: "CREATOR_STORAGE_FAILED", message: result.status >= 500 ? fallback : (isJsonRecord(result.payload) && typeof result.payload.message === "string" ? result.payload.message : fallback) } }, result.status >= 500 ? 502 : result.status, headers);
 
+  if(path === "/api/v1/creator/learner/courses") {
+    if(request.method!=="GET")return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use GET to view purchased courses."}},405,headers);
+    let email:string|null=null;
+    try{email=await verifiedUserEmail(token,env);}catch{return json({error:{code:"AUTH_PROVIDER_UNAVAILABLE",message:"Could not verify your learner email."}},502,headers);}
+    if(!email)return json({error:{code:"VERIFIED_EMAIL_REQUIRED",message:"Verify the email address used at checkout before claiming purchased courses."}},403,headers);
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(email));
+    const emailHash=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,"0")).join("");
+    const claim=await creatorApi(env,token,"/rest/v1/rpc/gigo_claim_creator_course_entitlements","POST",{p_email_sha256:emailHash});
+    if(!claim.ok)return apiError(claim,"Could not securely match your verified email to Whop purchases.");
+    const enrollments=await creatorApi(env,token,
+      "/rest/v1/creator_course_enrollments?select=id,user_id,course_id,status,enrolled_at,creator_courses!inner(id,title,subtitle,target_audience,promised_outcome,course_content,creator_course_modules(id,position,title,learning_outcome,creator_course_lessons(id,position,title,objective,estimated_minutes,teaching_content,checkpoint,creator_course_steps(id,position,title,instruction,expected_output,time_minutes),creator_course_video_refs(id,position,start_seconds,end_seconds,teaching_purpose))))&learner_user_id=eq."+encodeURIComponent(ownerId)+"&status=eq.active&order=enrolled_at.desc");
+    if(!enrollments.ok)return apiError(enrollments,"Could not load your purchased course library. Confirm learner portal migration 0080 is applied.");
+    return json({data:{claimed_entitlements:Number(claim.payload??0),courses:enrollments.payload??[]}},200,headers);
+  }
+
   const authorizationMatch = path.match(/^\/api\/v1\/creator\/partner-authorizations(?:\/([0-9a-f-]{36}))?$/i);
   if (authorizationMatch) {
     const authorizationId = authorizationMatch[1];
@@ -1416,6 +1431,17 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
 }
 
 type AssistantResource = "assistant_conversations" | "assistant_messages" | "memory_items";
+async function verifiedUserEmail(token: string, env: Env): Promise<string | null> {
+  const response = await fetch(new URL("/auth/v1/user",env.SUPABASE_URL!), {
+    headers:{apikey:env.SUPABASE_ANON_KEY!,authorization:"Bearer "+token,accept:"application/json"},
+    signal:AbortSignal.timeout(10000)
+  });
+  if(!response.ok)return null;
+  const user=await response.json() as JsonRecord;
+  if(typeof user.email!=="string" || !(typeof user.email_confirmed_at==="string" || typeof user.confirmed_at==="string"))return null;
+  return user.email.trim().toLowerCase();
+}
+
 async function verifiedUserId(token: string, env: Env): Promise<string | null> {
   let response: Response;
   try {
