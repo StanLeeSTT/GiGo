@@ -1,6 +1,6 @@
 -- Extend the private creator course factory with structured content and learner progress.
 alter table public.creator_courses
-  add column if not exists course_content jsonb not null default '{}'::jsonb;
+  add column if not exists course_content jsonb not null default '{}'::jsonb check (jsonb_typeof(course_content) = 'object');
 
 create table if not exists public.creator_course_enrollments (
   id uuid primary key default gen_random_uuid(),
