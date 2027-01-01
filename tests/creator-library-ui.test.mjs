@@ -28,5 +28,6 @@ test("creator video API is owner-scoped and validates source and rights fields",
   assert.match(worker, /if \(resource === "creator_library_videos" && body\.rights_status === undefined\) body\.rights_status = "unknown"/);
   assert.match(worker, /INVALID_SOURCE_URL/);
   assert.match(worker, /INVALID_RIGHTS_EVIDENCE_URL/);
+  assert.match(worker, /RIGHTS_EVIDENCE_REQUIRED/);
   assert.match(worker, /body\.user_id = ownerId/);
 });
