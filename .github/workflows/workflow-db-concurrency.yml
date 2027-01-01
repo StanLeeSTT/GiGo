@@ -36,5 +36,5 @@ jobs:
         run: bash tests/workflow-db-concurrency.integration.sh
       - name: Exercise real PostgreSQL task-create idempotency and owner isolation
         run: |
-          createdb gigo_task_test
+          PGPASSWORD=postgres createdb --host=localhost --username=postgres gigo_task_test
           bash tests/task-create-idempotency.integration.sh
