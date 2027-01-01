@@ -48,3 +48,27 @@ test("live workspace layout is compact and responsive", () => {
   assert.match(styles, /\.module-node\.is-active/);
   assert.match(styles, /@media\(max-width:820px\)/);
 });
+
+test("Assistant task creation uses stable persisted tool identity and atomic idempotent RPC", () => {
+  assert.match(runtime, /async function taskCreateIdempotencyKey/);
+  assert.match(runtime, /gigo-task-create:v1:/);
+  assert.match(runtime, /crypto\.subtle\.digest\("SHA-256"/);
+  assert.match(runtime, /gigo_create_task/);
+  assert.match(runtime, /already_exists: alreadyExists/);
+  assert.match(runtime, /tasks_get/);
+  assert.match(runtime, /round-\$\{round\}-call-\$\{callIndex\}/);
+  assert.doesNotMatch(runtime, /\/rest\/v1\/tasks\?select=id,project_id,title,description,status,priority,due_at,created_at", "POST"/);
+});
+
+test("task idempotency migration is owner scoped, conflict safe and does not elevate RPC privileges", () => {
+  const migration = readFileSync(new URL("../supabase/migrations/0070_task_create_idempotency.sql", import.meta.url), "utf8");
+  assert.match(migration, /unique index if not exists tasks_user_idempotency_key_uidx/);
+  assert.match(migration, /on public\.tasks\(user_id, idempotency_key\)/);
+  assert.match(migration, /security invoker/);
+  assert.match(migration, /auth\.uid\(\)/);
+  assert.match(migration, /on conflict \(user_id, idempotency_key\)/);
+  assert.match(migration, /idempotency_payload is distinct from normalized_payload/);
+  assert.match(migration, /from anon/);
+  assert.match(migration, /to authenticated/);
+  assert.match(migration, /project not found in the authenticated owner workspace/);
+});
