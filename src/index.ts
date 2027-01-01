@@ -1115,20 +1115,22 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     if (request.method === "POST" && !authorizationId) {
       const input = await readJson(request);
       const uses = ["derive_course","commercial_distribution","promote_course_link","embed_source_links","use_name_branding","reproduce_media"];
+      const authorizedPlatforms = Array.isArray(input?.authorized_platforms) ? input.authorized_platforms : [];
+      const authorizedUses = Array.isArray(input?.authorized_uses) ? input.authorized_uses : [];
       if (!input || typeof input.partner_candidate_id !== "string" || !/^[0-9a-f-]{36}$/i.test(input.partner_candidate_id)
         || !["signed_agreement","email_confirmation","platform_message","contract","other"].includes(String(input.confirmation_method))
         || typeof input.evidence_url !== "string" || !/^https:\/\//i.test(input.evidence_url)
         || input.partner_identity_confirmed !== true
-        || !Array.isArray(input.authorized_platforms) || input.authorized_platforms.length < 1 || input.authorized_platforms.length > 8
-        || input.authorized_platforms.some((v:unknown)=>typeof v!=="string"||v.length>40)
-        || !Array.isArray(input.authorized_uses) || !["derive_course","commercial_distribution","promote_course_link"].every(v=>input.authorized_uses.includes(v))
-        || input.authorized_uses.some((v:unknown)=>typeof v!=="string"||!uses.includes(v))) {
+        || authorizedPlatforms.length < 1 || authorizedPlatforms.length > 8
+        || authorizedPlatforms.some((v:unknown)=>typeof v!=="string"||v.length>40)
+        || !["derive_course","commercial_distribution","promote_course_link"].every(v=>authorizedUses.includes(v))
+        || authorizedUses.some((v:unknown)=>typeof v!=="string"||!uses.includes(v))) {
         return json({error:{code:"PARTNER_AUTHORIZATION_INVALID",message:"Record the partner's verified written permission, HTTPS evidence, covered social platforms, and all three required commercial uses before saving."}},400,headers);
       }
       const partner = await creatorApi(env,token,"/rest/v1/partner_candidates?select=id,status&id=eq."+encodeURIComponent(input.partner_candidate_id)+userFilter+"&limit=1");
       if(!partner.ok)return apiError(partner,"Could not verify the selected partner.");
       if(!Array.isArray(partner.payload)||partner.payload.length!==1)return json({error:{code:"PARTNER_NOT_FOUND",message:"The selected partner is not in your private Partner Studio."}},404,headers);
-      const body = {user_id:ownerId,partner_candidate_id:input.partner_candidate_id,status:"granted",partner_identity_confirmed:true,confirmation_method:input.confirmation_method,evidence_url:input.evidence_url,authorized_platforms:input.authorized_platforms,authorized_uses:input.authorized_uses,restrictions:typeof input.restrictions==="string"?input.restrictions.slice(0,4000):null,effective_at:typeof input.effective_at==="string"?input.effective_at:null,expires_at:typeof input.expires_at==="string"?input.expires_at:null,verified_at:new Date().toISOString(),verified_by:ownerId};
+      const body = {user_id:ownerId,partner_candidate_id:input.partner_candidate_id,status:"granted",partner_identity_confirmed:true,confirmation_method:input.confirmation_method,evidence_url:input.evidence_url,authorized_platforms:authorizedPlatforms,authorized_uses:authorizedUses,restrictions:typeof input.restrictions==="string"?input.restrictions.slice(0,4000):null,effective_at:typeof input.effective_at==="string"?input.effective_at:null,expires_at:typeof input.expires_at==="string"?input.expires_at:null,verified_at:new Date().toISOString(),verified_by:ownerId};
       const result=await creatorApi(env,token,"/rest/v1/creator_partner_authorizations?select=id,partner_candidate_id,status,authorized_platforms,authorized_uses,evidence_url,verified_at","POST",body);
       if(!result.ok)return apiError(result,"Could not save verified partner authorization.");
       return json({data:Array.isArray(result.payload)?result.payload[0]??null:result.payload},201,headers);
