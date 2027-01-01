@@ -344,8 +344,17 @@ if [[ "$AGENT_RPC_GRANTS" != "false|true" ]]; then
   echo "Agent workflow RPC grants are not service-role-only: $AGENT_RPC_GRANTS" >&2
   exit 1
 fi
-AGENT_WORKFLOW_RESULT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
-  "select set_config('request.jwt.claim.role','service_role',false); select public.gigo_create_agent_workflow('30000000-0000-4000-8000-000000000003','scheduled agent integration',null,'agent-cycle-integration-1','{\\"version\\":1,\\"steps\\":[{\\"id\\":\\"snapshot\\",\\"action\\":\\"workspace_snapshot\\",\\"input\\":{},\\"idempotency_key\\":\\"agent-cycle-integration-step-1\\"}]}'::jsonb)->>'status';")"
+AGENT_WORKFLOW_RESULT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 <<'SQL'
+select set_config('request.jwt.claim.role','service_role',false);
+select public.gigo_create_agent_workflow(
+  '30000000-0000-4000-8000-000000000003',
+  'scheduled agent integration',
+  null,
+  'agent-cycle-integration-1',
+  '{"version":1,"steps":[{"id":"snapshot","action":"workspace_snapshot","input":{},"idempotency_key":"agent-cycle-integration-step-1"}]}'::jsonb
+)->>'status';
+SQL
+)"
 if [[ "$AGENT_WORKFLOW_RESULT" != *"queued" ]]; then
   echo "Service-role agent workflow wrapper did not create an owner-bound workflow: $AGENT_WORKFLOW_RESULT" >&2
   exit 1
