@@ -82,6 +82,10 @@ test("partner-sourced commercial courses require verified partner rights and are
   assert.doesNotMatch(ui, /creator-partner-authorization-form/);
   assert.match(ui, /creator-course-authorization/);
   assert.match(script, /loadCreatorPartnerPermissions/);
+  assert.match(ui, /creator-course-distribution/);
+  assert.match(ui, /Save Whop distribution draft/);
+  assert.match(script, /creator\/course-distributions/);
+  assert.match(script, /No Whop listing or checkout has been created/);
 });
 
 
