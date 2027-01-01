@@ -9,6 +9,8 @@ const hardening = await readFile(new URL("../supabase/migrations/0075_harden_cre
 const partnerDistribution = await readFile(new URL("../supabase/migrations/0077_partner_course_whop_distribution.sql", import.meta.url), "utf8");
 const distributionGrants = await readFile(new URL("../supabase/migrations/0078_restrict_course_distribution_writes.sql", import.meta.url), "utf8");
 const ui = await readFile(new URL("../public/products.html", import.meta.url), "utf8");
+const partnerUi = await readFile(new URL("../public/partners.html", import.meta.url), "utf8");
+const partnerScript = await readFile(new URL("../public/partners.js", import.meta.url), "utf8");
 const script = await readFile(new URL("../public/products.js", import.meta.url), "utf8");
 
 test("creator video metadata is owner-scoped and requires evidence for licensed third-party sources", () => {
@@ -71,8 +73,11 @@ test("partner-sourced commercial courses require verified partner rights and are
   assert.match(partnerDistribution, /enable row level security/);
   assert.match(distributionGrants, /revoke all on table public\.creator_course_distributions from public, anon, authenticated, service_role/);
   assert.match(distributionGrants, /grant select on table public\.creator_course_distributions to authenticated/);
-  assert.match(ui, /creator-partner-authorization-form/);
+  assert.match(partnerUi, /partner-course-acceptance-form/);
+  assert.match(partnerUi, /commercial sale\/distribution through Whop/);
+  assert.match(partnerScript, /creator\/partner-authorizations/);
+  assert.match(partnerScript, /promote_course_link/);
+  assert.doesNotMatch(ui, /creator-partner-authorization-form/);
   assert.match(ui, /creator-course-authorization/);
   assert.match(script, /loadCreatorPartnerPermissions/);
-  assert.match(script, /authorized_uses/);
 });
