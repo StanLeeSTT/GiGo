@@ -4429,3 +4429,18 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Final PR-head verification `9541ba23569b617933ad577124632429e46ff248`: GiGo checks, TypeScript/browser JS checks and isolated PostgreSQL concurrency/owner-isolation/shared-outbound-quota/creator-course integration all passed. The new PostgreSQL integration additionally proved service_role can create an owner-bound workflow through the wrapper while anon/authenticated cannot execute it.
 - The existing durable job remains in `waiting_for_worker` with its validated plan checkpoint and next retry scheduled at 20:31:35 UTC (21:31:35 Africa/Lagos). Do not create a duplicate job or workflow. Re-read the exact job after retry; confirm workflow/step rows, task read/update/readback, audit and job completion. The retry should reuse the saved plan rather than call the model again.
 - No outbound email, external contact, publication, spend or financial execution occurred.
+
+
+## Continuous AI Brain — first end-to-end scheduled cycle verified — 2027-01-01 20:33 UTC
+
+- After applying migration 0076, the existing durable job `fccbf3c5-8e87-4df6-8acf-b33c206655ff` retried successfully at 20:32:34 UTC. It reused its saved `agent_workflow_request` checkpoint; the saved-plan recovery path reported provider `saved-agent-plan`, model `workflow-recovery`, and did not need to generate a second plan.
+- The job is `completed`; checkpoint stage is `completed`; result identifies workflow `760d1fcc-06b2-4c4d-89dd-be8e175fe2ce` (`Start verification task`). Exactly one workflow was created for the job.
+- Workflow status is `completed`. Both dependency-ordered steps completed with attempt_count=1:
+  1. `tasks_list` (observe): read 3 owner-scoped tasks; stored serialized result, SHA-256 evidence and audit event.
+  2. `tasks_update_status` (internal_execute): moved existing task `6e2348dd-6e39-41d2-a7a2-4a16719f6ba6` (`Verify project and task tool execution`) from `todo` to `in_progress`; exact owner-scoped readback matched and evidence SHA-256 was stored.
+- Two workflow audit events are recorded. The final task status is `in_progress`; the workflow and durable job are both `completed`. No task was marked done. No external contact, email, publishing, spending or financial action occurred.
+- This is the first production proof of the intended chain: scheduled dispatch → AI planning → durable saved plan → service-role workflow creation → leased read step → audited internal write → exact readback → completed workflow/job. Continue monitoring repeated cycles and add more safe, bounded action types only with corresponding tests and owner policy gates.
+
+### Analytics deployment follow-up
+- Analytics redesign PR #147 is merged and its checks passed. It is implemented in `public/analytics.html`, `public/analytics.js` and `public/styles.css`.
+- Cloudflare Worker deployment and signed-in browser verification have not yet been independently confirmed in this session. Run `npx wrangler deploy` from the repo root, then verify the Analytics page and its owner-scoped API requests in the deployed Worker. Do not describe the redesign as live until that check passes.
