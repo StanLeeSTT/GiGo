@@ -88,7 +88,7 @@ begin
       raise exception 'workflow step input must be an object' using errcode = '22023';
     end if;
     if step_action = 'tasks_update_status' then
-      if jsonb_object_length(step_input) <> 2
+      if (select count(*) from jsonb_object_keys(step_input)) <> 2
         or not (step_input ? 'task_id')
         or not (step_input ? 'status')
         or coalesce(step_input->>'task_id','') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
