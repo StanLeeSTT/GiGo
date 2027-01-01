@@ -4197,3 +4197,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - CI on initial PR head had a GiGo checks failure at collection engine tests (typecheck/build/db bundle succeeded in that run); a later full CI run is queued/in progress for updated head. PostgreSQL concurrency workflow also needs review for this task-specific migration; existing workflow concurrency tests do not by themselves prove task-create concurrency.
 - Important remaining verification: inspect CI logs/results; add/run real PostgreSQL task-create concurrency, same-key replay, payload-conflict, cross-owner isolation, RLS and function-grant tests; review migration SQL and RPC index inference. Do not merge until exact-head required checks and task-specific DB tests pass.
 - Migration 0070 is not applied to production. No Supabase production writes, Cloudflare deployment, workflow executor flag change, external messaging, publishing or financial operation occurred. Financial execution remains hard-denied; workflow steps remain read-only/gated.
+
+
+## 2027-01-01 — PR #134 extended with real PostgreSQL task idempotency tests
+
+- PR #134 now includes `tests/task-create-idempotency.integration.sh`, wired into `.github/workflows/workflow-db-concurrency.yml` using a separate fresh PostgreSQL database. It tests same-key replay, different-payload conflict, per-owner key isolation, chat request UUID replay/conflict, narrow function grants, and two-session concurrent task creation.
+- Integration runner's first attempt failed before running the test because `createdb` used the local Unix socket; workflow now invokes it with TCP host/user/password. Recheck the latest run for the actual migration/integration result.
+- A prior exact-head GiGo checks run passed (typecheck, build, DB bundle, npm test and dependency audit) at commit `4ca7a71503eb76c36c3247091af2bfb7877d1be1`. The separate TypeScript workflow was also green at that head. The task-specific PostgreSQL suite still needs a successful run on the latest commit.
+- Latest code/CI workflow change at this checkpoint: `d186217b5c6d5b1016532b7af90af75beb6f2055`; PR #134 remains open and unmerged. No production migration applied and no Cloudflare deploy. Continue only after latest exact-head checks, especially task-specific PostgreSQL integration, pass.
