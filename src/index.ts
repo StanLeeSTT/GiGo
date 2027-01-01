@@ -1562,7 +1562,7 @@ const AGENT_CYCLE_TOOL = {
   }
 };
 
-export function validateAgentCyclePlan(value: unknown, jobId: string): { valid: boolean; plan?: JsonRecord; name?: string; description?: string; error?: string } {
+export function validateAgentCyclePlan(value: unknown, jobId: string, knownTaskIds: ReadonlySet<string> = new Set()): { valid: boolean; plan?: JsonRecord; name?: string; description?: string; error?: string } {
   if (!isJsonRecord(value) || !isJsonRecord(value.plan) || !Array.isArray(value.plan.steps)) return { valid: false, error: "AGENT_PLAN_SHAPE_INVALID" };
   const rawSteps = value.plan.steps as unknown[];
   if (rawSteps.length < 2 || rawSteps.length > 3) return { valid: false, error: "AGENT_PLAN_STEP_COUNT_INVALID" };
@@ -1595,6 +1595,7 @@ export function validateAgentCyclePlan(value: unknown, jobId: string): { valid: 
       return { valid: false, error: "AGENT_ACTION_NOT_ALLOWLISTED" };
     }
     if (typeof input.task_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.task_id)) return { valid: false, error: "AGENT_TASK_ID_INVALID" };
+    if (!knownTaskIds.has(input.task_id)) return { valid: false, error: "AGENT_TASK_NOT_PRESENT_IN_OWNER_CONTEXT" };
     if (input.status !== "in_progress" && input.status !== "blocked") return { valid: false, error: "AGENT_STATUS_NOT_AUTONOMOUSLY_ALLOWED" };
     const dependencies = Array.isArray(step.depends_on) ? step.depends_on : [];
     if (!dependencies.some(dependency => typeof dependency === "string" && readIds.has(dependency))) return { valid: false, error: "AGENT_UPDATE_MUST_DEPEND_ON_OWNER_READ" };
@@ -1691,7 +1692,8 @@ async function executeDurableJob(env: Env, job: DurableJob): Promise<void> {
       }
     }
     if (agentRequest) {
-      const validated = validateAgentCyclePlan(agentRequest, job.id);
+      const knownTaskIds = new Set((Array.isArray(context.tasks) ? context.tasks : []).filter(isJsonRecord).map(task => String(task.id ?? "")));
+      const validated = validateAgentCyclePlan(agentRequest, job.id, knownTaskIds);
       if (!validated.valid || !validated.plan || !validated.name) {
         report = "The AI Brain did not queue a workflow because its proposed plan failed safety validation: " + (validated.error ?? "AGENT_PLAN_INVALID");
       } else {
