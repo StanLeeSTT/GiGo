@@ -98,4 +98,7 @@ test("Whop entitlement and learner portal migrations bind access to verified pur
   assert.match(worker, /creator\/learner\/courses/);
   assert.match(worker, /verifiedUserEmail/);
   assert.match(worker, /email_confirmed_at/);
+  assert.match(worker, /creator\/learner\/progress/);
+  assert.match(worker, /COURSE_ENROLLMENT_NOT_FOUND/);
+  assert.match(worker, /resolution=merge-duplicates,return=representation/);
 });
