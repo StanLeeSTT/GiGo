@@ -98,6 +98,10 @@ async function downloadCourseMarkdown(courseId){
   const href=URL.createObjectURL(blob);const link=document.createElement("a");link.href=href;link.download=result.filename||"GiGo-guided-course.md";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(href);
  }catch(error){courseStatus.textContent=error.message||"Could not export course.";}
 }
+async function downloadCourseDocx(courseId){
+ try{await api.download("/api/v1/creator/courses/"+encodeURIComponent(courseId)+"/export/docx");courseStatus.textContent="Editable Word document downloaded.";}
+ catch(error){courseStatus.textContent=error.message||"Could not export the Word document.";}
+}
 document.querySelector("#save-creator-course").addEventListener("click",async()=>{
  if(!activeCourseId)return;
  try{const edited=JSON.parse(courseContent.value);editorStatus.textContent="Saving lesson edits…";
@@ -107,6 +111,7 @@ document.querySelector("#save-creator-course").addEventListener("click",async()=
  }catch(error){editorStatus.textContent=error.message||"Course JSON is invalid or could not be saved.";}
 });
 document.querySelector("#export-creator-course").addEventListener("click",()=>{if(activeCourseId)downloadCourseMarkdown(activeCourseId);});
+document.querySelector("#export-creator-course-docx").addEventListener("click",()=>{if(activeCourseId)downloadCourseDocx(activeCourseId);});
 document.querySelector("#print-creator-course").addEventListener("click",async()=>{
  if(!activeCourseId)return;
  try{
