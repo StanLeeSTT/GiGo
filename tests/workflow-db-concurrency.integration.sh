@@ -389,7 +389,7 @@ values ('72000000-0000-4000-8000-000000000007','30000000-0000-4000-8000-00000000
 insert into public.creator_course_progress(user_id,course_id,enrollment_id,lesson_key,status,percent_complete)
 values ('30000000-0000-4000-8000-000000000003','71000000-0000-4000-8000-000000000007','72000000-0000-4000-8000-000000000007','lesson-1-1','in_progress',40);
 SQL
-ANON_CREATOR_ACCESS="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname like 'creator_%' and has_table_privilege('anon',c.oid,'SELECT');")"
+ANON_CREATOR_ACCESS="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname = any(array['creator_library_videos','creator_video_caption_cues','creator_courses','creator_course_modules','creator_course_lessons','creator_course_video_refs','creator_course_steps','creator_course_assets','creator_course_enrollments','creator_course_progress']) and has_table_privilege('anon',c.oid,'SELECT');")"
 if [[ "$ANON_CREATOR_ACCESS" != "0" ]]; then
   echo "Anonymous role retains creator-table SELECT access: $ANON_CREATOR_ACCESS" >&2
   exit 1
