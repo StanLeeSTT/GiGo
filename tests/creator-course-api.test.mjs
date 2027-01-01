@@ -6,6 +6,7 @@ const worker = await readFile(new URL("../src/index.ts", import.meta.url), "utf8
 const schema = await readFile(new URL("../supabase/migrations/0069_creator_video_course_factory.sql", import.meta.url), "utf8");
 const extension = await readFile(new URL("../supabase/migrations/0074_creator_course_content_and_progress.sql", import.meta.url), "utf8");
 const hardening = await readFile(new URL("../supabase/migrations/0075_harden_creator_course_permissions.sql", import.meta.url), "utf8");
+const partnerDistribution = await readFile(new URL("../supabase/migrations/0077_partner_course_whop_distribution.sql", import.meta.url), "utf8");
 const ui = await readFile(new URL("../public/products.html", import.meta.url), "utf8");
 const script = await readFile(new URL("../public/products.js", import.meta.url), "utf8");
 
@@ -53,4 +54,22 @@ test("course editor, Markdown export and learner progress endpoints are present"
   assert.match(script, /downloadCourseMarkdown/);
   assert.match(script, /downloadCourseDocx/);
   assert.match(ui, /export-creator-course-docx/);
+});
+
+test("partner-sourced commercial courses require verified partner rights and are bound to the same authorization", () => {
+  assert.match(worker, /creator\/partner-authorizations/);
+  assert.match(worker, /PARTNER_PERMISSION_NOT_ACTIVE/);
+  assert.match(worker, /PARTNER_VIDEO_RIGHTS_MISMATCH/);
+  assert.match(worker, /partner_candidate_id: partnerId/);
+  assert.match(partnerDistribution, /creator_partner_authorizations/);
+  assert.match(partnerDistribution, /partner_identity_confirmed/);
+  assert.match(partnerDistribution, /commercial_distribution/);
+  assert.match(partnerDistribution, /promote_course_link/);
+  assert.match(partnerDistribution, /gigo_guard_partner_course_distribution/);
+  assert.match(partnerDistribution, /explicit owner Whop publishing approval is required/);
+  assert.match(partnerDistribution, /enable row level security/);
+  assert.match(ui, /creator-partner-authorization-form/);
+  assert.match(ui, /creator-course-authorization/);
+  assert.match(script, /loadCreatorPartnerPermissions/);
+  assert.match(script, /authorized_uses/);
 });
