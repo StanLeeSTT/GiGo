@@ -37,3 +37,15 @@ test("workflow creation atomically inserts owner-bound read-only steps", () => {
   assert.match(migration, /'workflow:' \|\| workflow_id::text/);
   assert.match(migration, /return jsonb_build_object\('id',workflow_id,'status','queued'/);
 });
+
+const internalMigration = readFileSync(new URL("../supabase/migrations/0072_allow_idempotent_internal_task_workflows.sql", import.meta.url), "utf8");
+
+test("internal task workflow creation is separately classified and validates its exact input schema", () => {
+  assert.match(internalMigration, /'workspace_snapshot','tasks_update_status'/);
+  assert.match(internalMigration, /step_action = 'tasks_update_status'/);
+  assert.match(internalMigration, /'internal_execute' else 'observe'/);
+  assert.match(internalMigration, /step_input->>'task_id'/);
+  assert.match(internalMigration, /step_input->>'status'/);
+  assert.match(internalMigration, /'todo','in_progress','blocked','done','cancelled'/);
+  assert.match(internalMigration, /read-only workflow actions require empty input/);
+});

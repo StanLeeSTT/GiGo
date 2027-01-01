@@ -173,10 +173,10 @@ test("read-only workflow worker retries transient audit-write failures and never
   assert.equal(finish.body.p_evidence.fail_closed, true);
 });
 
-test("scheduled workflow executor remains disabled by default until a controlled read-only run is approved", () => {
+test("scheduled workflow executor is enabled for bounded, policy-gated execution", () => {
   const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
   const index = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
-  assert.match(wrangler, /WORKFLOW_EXECUTOR_ENABLED = "false"/);
+  assert.match(wrangler, /WORKFLOW_EXECUTOR_ENABLED = "true"/);
   assert.match(index, /if \(env\.WORKFLOW_EXECUTOR_ENABLED !== "true"\) return/);
 });
 
@@ -244,3 +244,57 @@ test("read-only workflow worker retries an HTTP 5xx response", async () => {
   assert.equal(finish.body.p_outcome, "retry");
   assert.equal(finish.body.p_retry_delay_seconds, 300);
 });
+
+test("internal task status workflow audits, owner-scopes the write, and verifies exact readback", async () => {
+  const calls = [];
+  const task = { id: "50000000-0000-4000-8000-000000000005", user_id: "30000000-0000-4000-8000-000000000003", title: "Safe task", status: "todo", completed_at: null };
+  const result = await runOneReadOnlyWorkflowStep({
+    sha256Hex: async () => "9".repeat(64),
+    now: () => new Date("2027-01-01T20:00:00.000Z"),
+    serviceRest: async (path, method = "GET", body) => {
+      calls.push({ path, method, body });
+      if (path.includes("gigo_claim_workflow_step")) return [claimedStep({ action_name: "tasks_update_status", action_class: "internal_execute", input: { task_id: task.id, status: "done" } })];
+      if (path.includes("autonomy_control_state")) return [{ is_paused: false }];
+      if (path.includes("scope=eq.observe")) return [{ enabled: true, require_approval: false, policy_version: 7 }];
+      if (path.includes("scope=eq.internal_execute")) return [{ enabled: true, require_approval: false, policy_version: 8 }];
+      if (path.includes("autonomy_audit_events")) return null;
+      if (path.includes("/rest/v1/tasks?") && method === "GET") return [{ ...task }];
+      if (path.includes("/rest/v1/tasks?") && method === "PATCH") {
+        task.status = body.status; task.completed_at = body.completed_at;
+        return [{ ...task }];
+      }
+      if (path.includes("gigo_finish_workflow_step")) return true;
+      throw new Error("Unexpected call " + path);
+    }
+  });
+  assert.equal(result.outcome, "completed");
+  const auditIndex = calls.findIndex(call => call.path.includes("autonomy_audit_events"));
+  const patchIndex = calls.findIndex(call => call.method === "PATCH");
+  const readbackIndex = calls.findIndex((call, index) => index > patchIndex && call.method === "GET" && call.path.includes("/rest/v1/tasks?"));
+  assert.ok(auditIndex >= 0 && auditIndex < patchIndex && patchIndex < readbackIndex);
+  assert.match(calls[patchIndex].path, /user_id=eq\.30000000-0000-4000-8000-000000000003/);
+  const finish = calls.find(call => call.path.includes("gigo_finish_workflow_step"));
+  assert.equal(finish.body.p_outcome, "completed");
+  assert.equal(finish.body.p_evidence.verification, "write_applied_and_exact_owner_scoped_readback_matched");
+  assert.equal(finish.body.p_result.task.status, "done");
+});
+
+test("internal task status workflow fails closed when internal execution policy is disabled", async () => {
+  const calls = [];
+  const result = await runOneReadOnlyWorkflowStep({
+    sha256Hex: async () => "8".repeat(64),
+    serviceRest: async (path, method = "GET", body) => {
+      calls.push({ path, method, body });
+      if (path.includes("gigo_claim_workflow_step")) return [claimedStep({ action_name: "tasks_update_status", action_class: "internal_execute", input: { task_id: "50000000-0000-4000-8000-000000000005", status: "done" } })];
+      if (path.includes("autonomy_control_state")) return [{ is_paused: false }];
+      if (path.includes("scope=eq.observe")) return [{ enabled: true, require_approval: false, policy_version: 7 }];
+      if (path.includes("scope=eq.internal_execute")) return [{ enabled: false, require_approval: false, policy_version: 8 }];
+      if (path.includes("autonomy_audit_events")) return null;
+      if (path.includes("gigo_finish_workflow_step")) return true;
+      throw new Error("Unexpected call " + path);
+    }
+  });
+  assert.equal(result.outcome, "blocked_by_policy");
+  assert.equal(calls.some(call => call.method === "PATCH"), false);
+});
+
