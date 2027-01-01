@@ -141,17 +141,36 @@ function resolveApprovedAction(accountId: string, resource: unknown, action: unk
   const id = resourceId === null || resourceId === undefined || resourceId === "" ? null : typeof resourceId === "string" && safeId(resourceId) ? resourceId : undefined;
   if (id === undefined) return null;
   if (resource === "products" && action === "create" && id === null) {
-    const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","plan_options","experience_ids","metadata"];
+    const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","plan_options","experience_ids","metadata","visibility"];
     if (!allowedKeys(parameters,keys) || typeof parameters.title !== "string" || !parameters.title.trim() || parameters.title.length > 200) return null;
-    return { method:"POST",path:"products",body:{...parameters,company_id:accountId},resource,action,resourceId:null };
+    return { method:"POST",path:"products",body:{...parameters,visibility:"hidden",company_id:accountId},resource,action,resourceId:null };
   }
   if (resource === "products" && action === "update" && id) {
-    const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","metadata","store_page_config","gallery_images","product_tax_code_id"];
+    const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","metadata","store_page_config","gallery_images","product_tax_code_id","visibility"];
     if (!allowedKeys(parameters,keys) || Object.keys(parameters).length === 0) return null;
     return { method:"PATCH",path:"products/"+encodeURIComponent(id),body:parameters,resource,action,resourceId:id };
   }
   if (resource === "products" && action === "delete" && id && Object.keys(parameters).length === 0) {
     return { method:"DELETE",path:"products/"+encodeURIComponent(id),resource,action,resourceId:id };
+  }
+  if (resource === "plans" && action === "create" && id === null) {
+    const keys = ["product_id","title","description","initial_price","currency","billing_type","visibility","expiration_days","unlimited_stock","stock","release_method","metadata"];
+    if (!allowedKeys(parameters,keys)
+      || typeof parameters.product_id !== "string" || !/^prod_[A-Za-z0-9_-]{4,120}$/.test(parameters.product_id)
+      || typeof parameters.initial_price !== "number" || !Number.isFinite(parameters.initial_price) || parameters.initial_price < 0
+      || parameters.billing_type !== "one_time"
+      || typeof parameters.currency !== "string" || !/^[A-Za-z]{3}$/.test(parameters.currency)
+      || parameters.title !== undefined && (typeof parameters.title !== "string" || parameters.title.length > 80)
+      || parameters.description !== undefined && (typeof parameters.description !== "string" || parameters.description.length > 1000)
+      || parameters.stock !== undefined && (!Number.isInteger(parameters.stock) || (parameters.stock as number) < 0)) return null;
+    return { method:"POST",path:"variants",body:{...parameters,account_id:accountId,billing_type:"one_time",visibility:"hidden"},resource,action,resourceId:null };
+  }
+  if (resource === "plans" && action === "create_checkout" && id && /^plan_[A-Za-z0-9_-]{4,120}$/.test(id)) {
+    const keys = ["metadata","redirect_url"];
+    if (!allowedKeys(parameters,keys)
+      || parameters.redirect_url !== undefined && (typeof parameters.redirect_url !== "string" || !/^https:\/\//i.test(parameters.redirect_url))
+      || parameters.metadata !== undefined && !isRecord(parameters.metadata)) return null;
+    return { method:"POST",path:"checkout_configurations",body:{...parameters,account_id:accountId,variant_id:id,mode:"payment"},resource,action,resourceId:id };
   }
   if (resource === "memberships" && id && ["cancel","pause","resume","uncancel"].includes(action)) {
     const keys = action === "pause" ? ["resumes_at","void_payments"] : action === "cancel" ? ["cancel_at_period_end","cancellation_reason"] : [];
