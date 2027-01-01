@@ -62,6 +62,16 @@ begin
     if v_event.payment_id is null or (v_event.buyer_email_sha256 is null and v_event.buyer_whop_user_id is null) then
       return jsonb_build_object('processed',false,'reason','buyer_identity_missing');
     end if;
+    if exists(select 1 from public.whop_payment_events e
+      where e.user_id=p_user_id and e.payment_id=v_event.payment_id
+        and e.event_type='refund.created') then
+      return jsonb_build_object('processed',true,'reason','payment_already_refunded');
+    end if;
+    if exists(select 1 from public.whop_payment_events e
+      where e.user_id=p_user_id and e.payment_id=v_event.payment_id
+        and e.event_type='dispute.created') then
+      return jsonb_build_object('processed',true,'reason','payment_already_disputed');
+    end if;
     for v_distribution in
       select * from public.creator_course_distributions
       where user_id=p_user_id and status='published'
