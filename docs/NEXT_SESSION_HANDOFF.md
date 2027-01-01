@@ -2636,3 +2636,16 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - The proposed plan is checkpointed on the durable job before workflow creation. Retries reuse the saved plan and a stable job-scoped idempotency key. Migration 0073 adds a service-role-only wrapper that binds the job owner to the existing authenticated atomic workflow validator.
 - The recurring 30-minute schedule is deliberately not yet inserted. It must wait for PR #137 CI, migration 0073 production application, Worker deployment confirmation and an authenticated production smoke test. Once verified, create one owner schedule with `job_type='custom'` and `job_input.agent_cycle=true`.
 - This is a first proactive cycle, not full autonomy parity: it does not create tasks, run research scans, ingest sources, or use external write providers. Further safe internal action handlers and provider adapters remain to be completed.
+
+
+## Creator course production work — 2027-01-01
+
+- Started replacement branch `feat/creator-course-production` from current main to avoid merging stale draft PR #125 directly.
+- Added owner-scoped creator video API support with HTTPS source validation, explicit rights states and mandatory HTTPS evidence for `licensed` / `permission_granted` sources.
+- Added caption import endpoint for WebVTT/SRT. Captions are parsed into timestamped cues and stored through the authenticated atomic RPC `gigo_replace_creator_caption_cues`; the RPC checks owner, cue shape, duration and text bounds before replacing the cue set.
+- Added AI guided-course generation from supplied creator captions. The drafting prompt is rights-aware, source timestamps are retained, and the quality gate now verifies that each lesson time range overlaps imported caption evidence. Unreviewed/unknown-rights sources cannot be used as derivative teaching sources.
+- Added structured course content storage, lesson editing through a validated structured course document, Markdown export, print-to-PDF flow, owner-managed learner enrollments and per-lesson progress/checkpoint tracking.
+- Migration 0074 adds `creator_courses.course_content`, owner-private enrollment/progress tables, learner-scoped read/update policies and the atomic caption replacement RPC. It has not yet been applied to production.
+- Existing creator foundation migration 0069 is present in the repository but has not yet been applied to production. Both 0069 and 0074 must pass isolated PostgreSQL integration before production application.
+- The current UI includes caption import, course generation, structured lesson JSON editing, Markdown export, print/PDF, learner enrollment and progress tracking. DOCX export and a separate learner-facing portal remain future work.
+- The feature branch includes PostgreSQL integration coverage for migrations 0069/0074, caption replacement and learner progress. Do not merge or apply migrations until full CI passes.
