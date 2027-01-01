@@ -20,6 +20,7 @@
     <button class="primary-button" type="submit">Generate guided course</button>
   </form>
   <div id="creator-course-list" class="card-grid"></div>
+  <section class="module-workbench" id="creator-course-distribution"><p class="eyebrow">WHOP DISTRIBUTION</p><h3>Prepare a course sale</h3><p class="welcome-copy">Create a private distribution draft for a ready partner course. This does not publish a Whop product or create a checkout link; owner approval and the publishing workflow are separate.</p><form id="creator-distribution-form" class="form-grid"><label>Ready partner course<select id="creator-distribution-course" name="course_id" required></select></label><label>One-time price<input name="price_amount" type="number" min="0.01" max="1000000" step="0.01" required placeholder="49.00"></label><label>Currency<select name="price_currency"><option value="USD">USD</option><option value="NGN">NGN</option><option value="GBP">GBP</option><option value="EUR">EUR</option></select></label><button class="primary-button" type="submit">Save Whop distribution draft</button></form><div id="creator-distribution-status" class="inline-message" role="status"></div><div id="creator-distribution-list" class="data-list"></div></section>
   <div id="creator-course-editor" class="module-workbench" hidden>
     <h3>Structured lesson editor</h3>
     <p class="welcome-copy">Edit lesson objectives, video timecodes, practical steps and checkpoints in the structured course document.</p>
