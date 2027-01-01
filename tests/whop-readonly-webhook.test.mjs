@@ -46,7 +46,7 @@ test("Whop event normalizer stores only allowlisted sales facts", () => {
   assert.equal(event.partnerId, "aff_1");
   assert.equal(event.amount, 20);
   assert.equal(event.buyerEmail, "private@example.com");
-  assert.equal(event.buyerWhopUserId, null);
+  assert.equal(event.buyerWhopUserId, "user_buyer123");
   assert.deepEqual(event.safeMetadata, { campaign_id: "campaign_1" });
   assert.equal("customer" in event, false);
   assert.equal(normalizeWhopSalesEvent("msg_2", { type: "payment.succeeded", data: { id: "pay_2", amount: "99999999999999999999", currency: "usd" } }).amount, null);
@@ -276,7 +276,7 @@ test("Whop route stores a matched sales event with idempotent upsert and allowli
     data: {
       id: "pay_route_1",
       total: { amount: "25.00", currency: "usd" },
-      customer: { email: "private@example.com" },
+      customer: { id: "user_buyer123", email: "private@example.com" },
       metadata: { campaign_id: "campaign_safe", private_note: "never store" }
     }
   };
