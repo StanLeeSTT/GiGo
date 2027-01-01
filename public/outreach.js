@@ -33,7 +33,7 @@ campaignForm.addEventListener("submit",async e=>{
 });
 campaignList.addEventListener("click",async e=>{const b=e.target.closest("[data-open-campaign]");if(!b)return;selected=campaigns.find(c=>c.id===b.dataset.openCampaign)||null;renderSelected();await loadCampaignDetails();});
 document.querySelector("#save-campaign-kind").addEventListener("click",async()=>{
- if(!selected)return;try{await api.request("/api/v1/outreach/campaigns/"+encodeURIComponent(selected.id)+"/kind",{method:"POST",body:JSON.stringify({campaign_kind:kindSelect.value})});selected.campaign_kind=kindSelect.value;say("Campaign type saved. Partnership messages carry the required 50/50 terms.");await loadCampaigns();}catch(e){say("Could not change campaign type: "+e.message);}
+ if(!selected)return;try{await api.request("/api/v1/outreach/campaigns/"+encodeURIComponent(selected.id)+"/kind",{method:"POST",body:JSON.stringify({campaign_kind:kindSelect.value})});selected.campaign_kind=kindSelect.value;say("Campaign type saved. Partnership proposals must explain the creator-video course, Whop sale, link promotion and agreed revenue-share terms.");await loadCampaigns();}catch(e){say("Could not change campaign type: "+e.message);}
 });
 recipientForm.addEventListener("submit",async e=>{
  e.preventDefault();if(!selected)return;const f=new FormData(recipientForm);const payload={email:f.get("email"),recipient_name:f.get("recipient_name")||null,organisation:f.get("organisation")||null};
