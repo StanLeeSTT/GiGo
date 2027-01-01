@@ -2754,3 +2754,20 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 ### Verification boundaries
 - The Cloudflare Worker HTTP endpoint could not be independently fetched through the available web retrieval route; this is not a confirmed outage. Cloudflare dashboard screenshot / signed-in browser smoke test is still needed to prove the active Worker version and authenticated API behaviour.
 - No provider quota was consumed, no outbound message was sent, and no financial action occurred during this checkpoint.
+
+
+## Analytics dashboard redesign — 2027-01-01 20:19 UTC
+
+- PR #147 merged to `main` as `04a10566787d30e126b5acf025aff0926add8811`.
+- Replaced the old count-card-first Analytics page with a responsive dark operations dashboard inspired by the owner's reference image: headline KPI cards, workspace activity bars, task-status distribution, commercial pipeline record bars, and a detailed owner-scoped module inventory table with direct module links.
+- Preserved the existing Whop account verification, verified sales-event reporting, partner attribution and webhook delivery diagnostics below the dashboard.
+- All charts are derived from the existing owner-authenticated module API responses. The commercial chart explicitly says it is not a conversion funnel. The page does not invent historical growth, revenue, profit, ROI or conversion figures; verified Whop event amounts remain separated and are not an accounting ledger.
+- Added responsive mobile/tablet layouts, restrained panel/bar animations and reduced-motion support.
+- Verification on final PR head `17283778aba4818eb3cde65579d5bc4834851c14`: GiGo checks passed, TypeScript/browser-JS validation passed, and PostgreSQL workflow concurrency/shared outbound quota integration passed. An earlier intermediate run failed only because a legacy test asserted the former page description; the original description was preserved in metadata and the final-head checks passed.
+- PR merge does not deploy the Cloudflare Worker automatically in this workflow. Confirm the post-merge Worker deployment and perform a signed-in browser smoke test before calling the redesign live.
+
+## Continuous AI Brain first scheduled cycle — verification still pending — 2027-01-01 20:20 UTC
+
+- The enabled schedule `GiGo Continuous AI Brain Cycle` (`959af01a-b538-42dc-b9a7-134c2571c3a4`) reached its first due time at 20:19:35 UTC.
+- Read-only production query at 20:20:03 UTC still showed `last_run_at=null`, no `agent_cycle=true` job, and the most recent scheduler heartbeat at 20:19:34 UTC. This is not evidence of an AI cycle; it may simply be awaiting the next scheduler tick.
+- Re-check after the next heartbeat. If the due schedule remains undispatched, inspect scheduler logs and schedule-dispatch logic before changing the interval or inserting another schedule. Never create a duplicate schedule. A successful heartbeat alone is not proof that AI Brain ran.
