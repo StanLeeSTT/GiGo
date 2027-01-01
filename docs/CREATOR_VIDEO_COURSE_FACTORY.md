@@ -155,3 +155,34 @@ Migration 0069 creates the owner-private source/course foundation. Migration 007
 ## Security rollout verification — 2027-01-01
 
 Migrations 0069, 0074 and 0075 are applied in production. All ten creator tables have RLS enabled and anonymous table privileges revoked. The caption replacement RPC is SECURITY INVOKER, executable only by authenticated users. A production authenticated-role smoke test stored and read back two timestamped cues and removed its temporary test video. The remaining gate is the deployed Worker HTTP smoke test.
+
+## Partner → Course → Whop commercial workflow
+
+The intended partner-led flow is:
+
+1. Discover and qualify a partner from permitted public creator metadata and approved collection providers. Store canonical public profile/video references and provenance. Do not bypass login walls, platform restrictions, robots/terms, or download third-party media.
+2. Obtain partner's explicit written permission and record the evidence URL, identity verification, covered platforms, expiry/restrictions, and allowed uses. A grant must explicitly cover `derive_course`, `commercial_distribution`, and `promote_course_link`.
+3. Link each partner video to that exact partner and authorization. Only licensed or permission-granted videos bound to the same authorization may be used to generate a partner course.
+4. Generate original lessons from permitted timestamped captions and other authorized source material. Keep the original video as a link/reference unless the permission expressly covers additional uses.
+5. Complete editorial QA, commercial QA, and partner review. No unsupported claims, fabricated timestamps, copied transcripts, or unverified income promises.
+6. Prepare a Whop product, one-time variant, checkout link, and distribution manifest. Keep the product hidden until all checks and approvals are complete.
+7. Require explicit owner approval for each consequential Whop action (product, price/variant, checkout and making the listing public). Use stable idempotency keys and reconcile ambiguous outcomes before retrying.
+8. After Whop confirms a successful purchase through a verified signed webhook, map the product/variant to the course, grant the buyer course access, and track progress. The partner receives the approved purchase URL and shares it with followers; GiGo does not send partner messages without separate approval.
+9. Monitor sales, refunds/chargebacks, access state, learner progress and partner performance. Revocation or expiry of source permission blocks new distribution and triggers review of any live listing.
+
+### Implemented in migration 0077
+
+- `creator_partner_authorizations` stores owner-verified written permission, covered social platforms, permitted uses, evidence, effective/expiry dates and revocation.
+- Creator videos and courses can be bound to a Partner Studio candidate and the exact authorization.
+- Partner course generation rejects expired/revoked/mismatched grants and requires all selected videos to have matching licensed/permission-granted rights.
+- `creator_course_distributions` stores Whop product/variant/checkout references, price, approval request, idempotency and lifecycle state. Database guards prevent a distribution entering approval/publishing/published states without a matching verified partner grant and an owner approval reference.
+- Product Studio now includes partner authorization capture and partner/authorization selectors.
+
+### Not yet implemented / release blockers
+
+- GiGo's Worker has not yet implemented the full Whop product → variant → checkout → public visibility execution chain for these distribution records. No Whop product, price or checkout was created by migration 0077.
+- Whop purchase webhooks are currently persisted as a sales ledger; they do not yet grant access to a specific creator course.
+- Learner sign-in, purchase verification, course player, learner progress UI and partner-facing purchase-link handoff still need implementation and end-to-end tests.
+- The Whop connected account currently has no products. Account connection is verified, but that does not mean course publishing is live.
+- Partner permission capture is an owner attestation backed by external written evidence; GiGo must not represent a URL alone as proof that the partner signed it. The owner must actually verify the partner and scope before marking the grant.
+- Scraping provider readiness must be verified independently. Apify/Decodo quota-gated providers must not be invoked unless their owner quota is explicitly authorized.
