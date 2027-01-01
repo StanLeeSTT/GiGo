@@ -104,6 +104,10 @@ test("Whop entitlement and learner portal migrations bind access to verified pur
   assert.match(worker, /email_confirmed_at/);
   assert.match(worker, /creator\/learner\/progress/);
   assert.match(worker, /COURSE_ENROLLMENT_NOT_FOUND/);
+  assert.match(worker, /creator\/course-distributions/);
+  assert.match(worker, /COURSE_NOT_DISTRIBUTABLE/);
+  assert.match(worker, /PARTNER_AUTHORIZATION_INACTIVE/);
+  assert.match(worker, /WHOP_ACCOUNT_NOT_CONFIGURED/);
   assert.match(worker, /resolution=merge-duplicates,return=representation/);
   assert.match(learningUi, /purchased-course-library/);
   assert.match(learningUi, /purchased-course-list/);
