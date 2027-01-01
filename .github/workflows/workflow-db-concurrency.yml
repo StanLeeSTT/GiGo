@@ -1,5 +1,5 @@
 name: Workflow database concurrency
-# Task idempotency is validated against a separate isolated PostgreSQL database.
+# Task idempotency is validated against a fresh isolated PostgreSQL database with owner-scoped auth.
 on:
   push:
     branches: [main, 'test/**', 'fix/**']
