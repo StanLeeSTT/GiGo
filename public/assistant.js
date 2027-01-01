@@ -64,7 +64,7 @@ function setWorkflowStepStatus(row,status,event){
  if(!row)return;
  row.classList.remove("is-running","is-completed","is-failed","is-skipped","is-unknown");row.classList.add("is-"+status);
  const marker=row.querySelector(".workflow-step-marker");if(marker)marker.textContent=status==="completed"?"✓":status==="failed"?"!":status==="skipped"?"—":"?";
- const detail=row.querySelector("small");if(detail)detail.textContent=String(event?.module||"Workspace")+" · "+status.replace(/_/g," ").toUpperCase();
+ const detail=row.querySelector("small");if(detail)detail.textContent=(String(event?.module||"Workspace")+" · "+status.replace(/_/g," ").toUpperCase()+(status==="failed"&&event?.reason?" — "+String(event.reason).slice(0,140):""));
  const stamp=row.querySelector("time");if(stamp)stamp.textContent=status==="unknown"?"Outcome not confirmed":new Date().toLocaleTimeString();
 }
 function handleExecutionEvent(event){
