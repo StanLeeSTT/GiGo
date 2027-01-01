@@ -96,7 +96,7 @@ async function streamAssistantChat(text){
  const sendRequest=()=>fetch("/api/v1/assistant/chat/stream",{
   method:"POST",signal:requestSignal,
   headers:{"content-type":"application/json",authorization:"Bearer "+token},
-  body:JSON.stringify({message:text,conversation_id:conversation})
+  body:JSON.stringify({message:text,conversation_id:conversation,request_id:requestId})
  });
  try{
   let response=await sendRequest();
