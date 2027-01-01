@@ -292,3 +292,75 @@ test("Whop webhook delivery diagnostics expose only account identity fields and 
   assert.equal(payload.data.deliveries[0].account_id_matches_configured_account, true);
   assert.equal(JSON.stringify(payload).includes("private@example.com"), false);
 });
+
+test("Whop course variant creation is approval-gated and forced hidden with a one-time price", async () => {
+  let seen;
+  globalThis.fetch = async (url, init) => {
+    seen = { url: String(url), init };
+    return new Response(JSON.stringify({ id: approvalId, status: "pending" }), { status: 200 });
+  };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/manage/approvals", {
+    method: "POST", headers: { "content-type": "application/json", "idempotency-key": "course-price-approve-01" },
+    body: JSON.stringify({ resource: "plans", action: "create", resource_id: null, parameters: {
+      product_id: "prod_course1234", title: "Creator course access", billing_type: "one_time",
+      initial_price: 49, currency: "usd", visibility: "visible"
+    } })
+  });
+  const response = await handleWhopManagementRequest(request, integrationEnv, new URL(request.url), owner);
+  const payload = await response.json();
+  const sent = JSON.parse(seen.init.body).p_payload.action_payload;
+  assert.equal(response.status, 201);
+  assert.equal(payload.data.action, "create");
+  assert.equal(sent.action, "create");
+  assert.equal(sent.parameters.account_id, env.WHOP_ACCOUNT_ID);
+  assert.equal(sent.parameters.visibility, "hidden");
+  assert.equal(sent.parameters.billing_type, "one_time");
+  assert.equal(sent.parameters.initial_price, 49);
+});
+
+test("Whop approved course variant creation calls only the variants endpoint", async () => {
+  const seen = [];
+  globalThis.fetch = async (url, init) => {
+    const target = String(url); seen.push({ target, init });
+    if (target.endsWith("/gigo_consume_whop_action_approval")) return new Response(JSON.stringify({ consumed: true, execution: { id: executionId } }), { status: 200 });
+    if (target === "https://api.whop.com/api/v1/variants") return new Response(JSON.stringify({ id: "plan_course1234", purchase_url: "https://whop.com/checkout/plan_course1234" }), { status: 200 });
+    if (target.endsWith("/gigo_finish_whop_action_execution")) return new Response(JSON.stringify({ updated: true }), { status: 200 });
+    throw new Error("Unexpected outbound request");
+  };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/manage/execute", {
+    method: "POST", headers: { "content-type": "application/json", "idempotency-key": "course-price-execute-01" },
+    body: JSON.stringify({ approval_id: approvalId, resource: "plans", action: "create", resource_id: null, parameters: {
+      product_id: "prod_course1234", title: "Creator course access", billing_type: "one_time",
+      initial_price: 49, currency: "usd"
+    } })
+  });
+  const response = await handleWhopManagementRequest(request, integrationEnv, new URL(request.url), owner);
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.data.id, "plan_course1234");
+  assert.equal(seen[1].target, "https://api.whop.com/api/v1/variants");
+  assert.equal(JSON.parse(seen[1].init.body).visibility, "hidden");
+});
+
+test("Whop checkout creation is a separate approval-gated action bound to the exact variant", async () => {
+  let seen;
+  globalThis.fetch = async (url, init) => {
+    seen = { url: String(url), init };
+    return new Response(JSON.stringify({ id: approvalId, status: "pending" }), { status: 200 });
+  };
+  const request = new Request("https://gigo.test/api/v1/integrations/whop/manage/approvals", {
+    method: "POST", headers: { "content-type": "application/json", "idempotency-key": "course-checkout-approve-01" },
+    body: JSON.stringify({ resource: "plans", action: "create_checkout", resource_id: "plan_course1234", parameters: {
+      metadata: { gigo_course_id: "course-uuid", distribution_id: "distribution-uuid" }
+    } })
+  });
+  const response = await handleWhopManagementRequest(request, integrationEnv, new URL(request.url), owner);
+  const payload = await response.json();
+  const sent = JSON.parse(seen.init.body).p_payload.action_payload;
+  assert.equal(response.status, 201);
+  assert.equal(sent.action, "create_checkout");
+  assert.equal(sent.resource_id, "plan_course1234");
+  assert.equal(sent.parameters.account_id, env.WHOP_ACCOUNT_ID);
+  assert.equal(sent.parameters.variant_id, "plan_course1234");
+  assert.equal(sent.parameters.mode, "payment");
+});
