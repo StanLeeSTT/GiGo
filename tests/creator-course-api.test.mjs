@@ -81,3 +81,21 @@ test("partner-sourced commercial courses require verified partner rights and are
   assert.match(ui, /creator-course-authorization/);
   assert.match(script, /loadCreatorPartnerPermissions/);
 });
+
+
+test("Whop entitlement and learner portal migrations bind access to verified purchase identity", async () => {
+  const entitlements = await readFile(new URL("../supabase/migrations/0079_whop_course_entitlements.sql", import.meta.url), "utf8");
+  const learnerPortal = await readFile(new URL("../supabase/migrations/0080_creator_learner_portal_access.sql", import.meta.url), "utf8");
+  assert.match(entitlements, /gigo_apply_whop_course_entitlement/);
+  assert.match(entitlements, /whop_product_id=v_event\.product_id and whop_variant_id=v_event\.plan_id/);
+  assert.match(entitlements, /refund\.created/);
+  assert.match(entitlements, /dispute\.created/);
+  assert.match(entitlements, /buyer_email_sha256/);
+  assert.match(entitlements, /revoke all on public\.creator_course_entitlements from public,anon,authenticated/);
+  assert.match(learnerPortal, /creator_courses_entitled_learner_read/);
+  assert.match(learnerPortal, /creator_course_lessons_entitled_learner_read/);
+  assert.match(learnerPortal, /gigo_claim_creator_course_entitlements/);
+  assert.match(worker, /creator\/learner\/courses/);
+  assert.match(worker, /verifiedUserEmail/);
+  assert.match(worker, /email_confirmed_at/);
+});
