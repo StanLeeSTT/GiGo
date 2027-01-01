@@ -11,6 +11,8 @@ const distributionGrants = await readFile(new URL("../supabase/migrations/0078_r
 const ui = await readFile(new URL("../public/products.html", import.meta.url), "utf8");
 const partnerUi = await readFile(new URL("../public/partners.html", import.meta.url), "utf8");
 const partnerScript = await readFile(new URL("../public/partners.js", import.meta.url), "utf8");
+const learningUi = await readFile(new URL("../public/learning.html", import.meta.url), "utf8");
+const learningScript = await readFile(new URL("../public/learning.js", import.meta.url), "utf8");
 const script = await readFile(new URL("../public/products.js", import.meta.url), "utf8");
 
 test("creator video metadata is owner-scoped and requires evidence for licensed third-party sources", () => {
@@ -101,4 +103,9 @@ test("Whop entitlement and learner portal migrations bind access to verified pur
   assert.match(worker, /creator\/learner\/progress/);
   assert.match(worker, /COURSE_ENROLLMENT_NOT_FOUND/);
   assert.match(worker, /resolution=merge-duplicates,return=representation/);
+  assert.match(learningUi, /purchased-course-library/);
+  assert.match(learningUi, /purchased-course-list/);
+  assert.match(learningScript, /loadPurchasedCourses/);
+  assert.match(learningScript, /creator\/learner\/progress/);
+  assert.match(learningScript, /Mark complete/);
 });
