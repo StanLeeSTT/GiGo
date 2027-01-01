@@ -2717,3 +2717,13 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - The corrected migration was also executed inside an explicit BEGIN/ROLLBACK transaction against production to verify all DDL and function bodies parse. The transaction was rolled back; this did not apply migration 0060 or create persistent quota objects. Re-check production table existence and migration ledger before any application.
 - Outbound sending remains disabled. No email or other external message was sent, no provider adapter was activated, no API key or Reply-To setting was changed, and financial execution remains permanently denied. The quota primitive is not a sender.
 - Next: verify the first scheduled AI Brain cycle after its due time; confirm current Worker deployment and authenticated production smoke tests; then plan production application of migration 0060 in correct migration order with a fresh readback. Do not activate a sender as part of migration rollout.
+
+
+## Shared outbound quota production schema application — 2027-01-01 20:09 UTC
+
+- After PR #144 merged and its full checks passed, applied migration `0060_shared_outbound_quota.sql` to production Supabase using the migration tool. The migration ledger now contains the applied `shared_outbound_quota` entry.
+- Read-only production verification: all three quota tables exist and have RLS enabled; both recipient-count and backward-compatible single-recipient reservation RPC overloads exist; the result-finalization RPC exists.
+- Production ACL verification passed: anon cannot execute owner-policy, reserve or finalize functions; authenticated can change only the owner policy; service_role alone can reserve/finalize attempts. Authenticated can read only the owner policy table and cannot read the shared usage ledger.
+- The production owner-policy table currently has zero rows, and the outbound attempt ledger has zero rows. No quota was initialized/unpaused, no provider attempt was reserved, and no email or other message was sent.
+- This applies only the shared quota primitive. Gmail OAuth migration 0061 remains separate/unapplied; Brevo marketing delivery, suppression/consent checks, signed webhooks and provider adapters remain unimplemented or inactive. Do not enable any sender or configure the proposed Reply-To as part of this work.
+- Next: verify the first scheduled AI Brain cycle due at 2027-01-01 20:19:35 UTC, then continue post-deployment authenticated smoke tests and provider readiness verification without consuming Apify/Decodo quota.
