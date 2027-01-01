@@ -107,6 +107,35 @@ const modules=[
 ];
 function countCard(label,value,detail){return '<article class="stat-card"><span>'+api.esc(label)+'</span><strong>'+api.esc(value)+'</strong><small>'+api.esc(detail)+'</small></article>';}
 function moduleCard(label,value,detail,href){return '<a class="module-card" href="'+href+'"><h3>'+api.esc(label)+'</h3><strong>'+api.esc(value)+'</strong><p>'+api.esc(detail)+'</p><b>Open module →</b></a>';}
+
+const kpis=document.querySelector("#analytics-kpis");
+const activityChart=document.querySelector("#analytics-activity-chart");
+const taskChart=document.querySelector("#analytics-task-chart");
+const taskLegend=document.querySelector("#analytics-task-legend");
+const pipelineChart=document.querySelector("#analytics-pipeline-chart");
+const inventory=document.querySelector("#analytics-inventory");
+const numberFormat=value=>Number(value||0).toLocaleString();
+const barColors=["#34c6d8","#7b8cff","#b17bea","#37b99a","#e7b85d","#4f9ed8","#d27cba","#66c5a2","#8c9aa8","#e08c65"];
+function renderAnalyticsVisuals(data){
+ const projects=data.projects||[],tasks=data.tasks||[],research=data.research||[],partners=data.partners||[],leads=data.leads||[],offers=data.offers||[],campaigns=data.campaigns||[],marketing=data.marketing||[],creative=data.creative||[],support=data.support||[];
+ const active=projects.filter(x=>x.status==="active").length;
+ const open=tasks.filter(x=>!["done","completed","cancelled"].includes(String(x.status||"").toLowerCase())).length;
+ const approved=campaigns.filter(x=>x.approval_status==="approved"&&x.status==="active").length;
+ const cards=[["Active projects",active,"Projects currently marked active","◈"],["Open tasks",open,"Work not completed or cancelled","✓"],["Leads in CRM",leads.length,"Saved prospect records","◎"],["Partner candidates",partners.length,"Saved partner profiles","♧"]];
+ kpis.innerHTML=cards.map((x,i)=>'<article class="analytics-kpi" style="--kpi-accent:'+barColors[i]+'"><div class="analytics-kpi-top"><span>'+api.esc(x[0])+'</span><b>'+x[3]+'</b></div><strong>'+numberFormat(x[1])+'</strong><small>'+api.esc(x[2])+'</small></article>').join("");
+ const rows=[["Projects",projects.length,"Initiatives and delivery status","/projects"],["Tasks",tasks.length,"All saved tasks, including completed","/tasks"],["Research",research.length,"Research runs and briefs","/research"],["Leads & CRM",leads.length,"Prospect and pipeline records","/leads"],["Partners",partners.length,"Creator and distribution candidates","/partners"],["Offers",offers.length,"Offer drafts and saved offers","/offers"],["Outreach",campaigns.length,"Campaign records","/outreach"],["Marketing",marketing.length,"Marketing assets and drafts","/marketing"],["Creative",creative.length,"Creative production briefs","/creative"],["Customer Success",support.length,"Internal support cases","/customers"]];
+ const max=Math.max(1,...rows.map(r=>r[1]));
+ activityChart.innerHTML=rows.map((r,i)=>'<div class="analytics-bar-row"><span>'+api.esc(r[0])+'</span><div class="analytics-bar-track"><i style="width:'+Math.max(r[1]?3:0,r[1]/max*100)+'%;background:'+barColors[i]+'"></i></div><b>'+numberFormat(r[1])+'</b></div>').join("");
+ const statuses=[["To do",tasks.filter(x=>["todo","to_do","pending"].includes(String(x.status||"").toLowerCase())).length,"#36bfd1"],["In progress",tasks.filter(x=>["in_progress","in progress","doing"].includes(String(x.status||"").toLowerCase())).length,"#7b8cff"],["Blocked",tasks.filter(x=>String(x.status||"").toLowerCase()==="blocked").length,"#e5ad5b"],["Completed",tasks.filter(x=>["done","completed"].includes(String(x.status||"").toLowerCase())).length,"#35b995"],["Cancelled",tasks.filter(x=>String(x.status||"").toLowerCase()==="cancelled").length,"#748493"]];
+ const total=statuses.reduce((n,s)=>n+s[1],0);
+ taskChart.innerHTML=total?'<div class="analytics-stack">'+statuses.filter(s=>s[1]>0).map(s=>'<i title="'+api.esc(s[0]+": "+s[1])+'" style="width:'+(s[1]/total*100)+'%;background:'+s[2]+'"></i>').join("")+'</div><div class="analytics-task-total"><strong>'+numberFormat(total)+'</strong><span>tasks classified by status</span></div>':'<div class="analytics-empty">No task records available yet.</div>';
+ taskLegend.innerHTML=statuses.map(s=>'<span><i style="background:'+s[2]+'"></i>'+api.esc(s[0])+' <b>'+numberFormat(s[1])+'</b></span>').join("");
+ const pipelineRows=[["Leads",leads.length],["Partners",partners.length],["Offers",offers.length],["Campaigns",campaigns.length]];
+ const pmax=Math.max(1,...pipelineRows.map(r=>r[1]));
+ pipelineChart.innerHTML=pipelineRows.map((r,i)=>'<div class="pipeline-stage"><div><span>'+r[0]+'</span><b>'+numberFormat(r[1])+'</b></div><div class="analytics-bar-track"><i style="width:'+Math.max(r[1]?3:0,r[1]/pmax*100)+'%;background:'+barColors[i]+'"></i></div></div>').join("");
+ inventory.innerHTML=rows.map(r=>'<tr><td><strong>'+api.esc(r[0])+'</strong></td><td class="table-number">'+numberFormat(r[1])+'</td><td>'+api.esc(r[2])+'</td><td><a href="'+r[3]+'">Open ↗</a></td></tr>').join("");
+}
+
 async function loadAnalytics(){
   status.textContent="Loading saved workspace data…";
   const results=await Promise.allSettled(modules.map(async([name,path])=>[name,await api.request(path)]));
@@ -120,19 +149,8 @@ async function loadAnalytics(){
   const activeProjects=projects.filter(x=>x.status==="active").length;
   const openTasks=tasks.filter(x=>!["done","completed","cancelled"].includes(String(x.status||"").toLowerCase())).length;
   const approvedCampaigns=campaigns.filter(x=>x.approval_status==="approved"&&x.status==="active").length;
-  stats.innerHTML=[
-    countCard("Active projects",activeProjects,"Saved projects marked active"),
-    countCard("Open tasks",openTasks,"Tasks not completed or cancelled"),
-    countCard("Research briefs",research.length,"Saved research runs"),
-    countCard("Leads",leads.length,"Owner CRM records"),
-    countCard("Partner candidates",partners.length,"Saved partner profiles"),
-    countCard("Offer drafts",offers.length,"Saved offer records"),
-    countCard("Outreach campaigns",campaigns.length,"Campaign records"),
-    countCard("Approved campaigns",approvedCampaigns,"Approved active campaign policies"),
-    countCard("Marketing drafts",marketing.length,"Saved content awaiting review or publishing"),
-    countCard("Creative briefs",creative.length,"Saved creative production briefs"),
-    countCard("Support cases",support.length,"Internal customer support records")
-  ].join("");
+  stats.innerHTML=[countCard("Research briefs",research.length,"Saved research runs"),countCard("Offers",offers.length,"Saved offer records"),countCard("Outreach campaigns",campaigns.length,"Campaign records"),countCard("Approved campaigns",approvedCampaigns,"Approved active campaign policies"),countCard("Marketing drafts",marketing.length,"Saved content awaiting review or publishing"),countCard("Creative briefs",creative.length,"Saved creative production briefs"),countCard("Support cases",support.length,"Internal customer support records")].join("");
+  renderAnalyticsVisuals(data);
   pipeline.innerHTML=[
     moduleCard("Projects",projects.length,"Initiatives and delivery status","/projects"),
     moduleCard("Tasks",openTasks,"Open work items","/tasks"),
