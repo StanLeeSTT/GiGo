@@ -1168,7 +1168,7 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   }
 
   if (path === "/api/v1/creator/courses" && request.method === "GET") {
-    const result = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,product_id,title,subtitle,target_audience,promised_outcome,prerequisites,status,version,quality_report,created_at,updated_at"+userFilter+"&order=updated_at.desc&limit=100");
+    const result = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,product_id,partner_candidate_id,partner_authorization_id,title,subtitle,target_audience,promised_outcome,prerequisites,status,version,quality_report,created_at,updated_at"+userFilter+"&order=updated_at.desc&limit=100");
     return result.ok ? json({ data: result.payload ?? [] },200,headers) : apiError(result,"Could not load creator courses. Confirm migration 0069 and 0074 are applied.");
   }
 
@@ -1180,11 +1180,32 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     const ids = Array.from(new Set(input.video_ids.map(String)));
     if (ids.length !== input.video_ids.length || ids.some(id => !/^[0-9a-f-]{36}$/i.test(id))) return json({ error: { code: "INVALID_VIDEO_IDS", message: "Video IDs must be unique valid UUIDs." } }, 400, headers);
     if (input.product_id !== undefined && input.product_id !== null && !/^[0-9a-f-]{36}$/i.test(String(input.product_id))) return json({ error: { code: "INVALID_PRODUCT_ID", message: "A valid Product Studio product ID is required." } }, 400, headers);
+    const partnerId = input.partner_candidate_id == null || input.partner_candidate_id === "" ? null : String(input.partner_candidate_id);
+    const authorizationId = input.partner_authorization_id == null || input.partner_authorization_id === "" ? null : String(input.partner_authorization_id);
+    if ((partnerId === null) !== (authorizationId === null) || (partnerId !== null && (!/^[0-9a-f-]{36}$/i.test(partnerId) || !/^[0-9a-f-]{36}$/i.test(authorizationId!)))) {
+      return json({error:{code:"PARTNER_AUTHORIZATION_REQUIRED",message:"Select both a partner and their verified authorization, or create a private non-partner course."}},400,headers);
+    }
     const inFilter = "in.(" + ids.join(",") + ")";
     const videoResult = await creatorApi(env,token,"/rest/v1/creator_library_videos?select=id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url&id="+encodeURIComponent(inFilter)+userFilter+"&limit=25");
     if (!videoResult.ok) return apiError(videoResult,"Could not load creator videos. Confirm migration 0069 is applied.");
     const videoRows = Array.isArray(videoResult.payload) ? videoResult.payload as JsonRecord[] : [];
     if (videoRows.length !== ids.length) return json({ error: { code: "VIDEO_OWNERSHIP_MISMATCH", message: "Every selected video must exist in your private creator library." } }, 403, headers);
+    if (partnerId && authorizationId) {
+      const authorizationResult = await creatorApi(env,token,"/rest/v1/creator_partner_authorizations?select=id,partner_candidate_id,status,partner_identity_confirmed,authorized_uses,effective_at,expires_at,revoked_at&id=eq."+encodeURIComponent(authorizationId)+"&partner_candidate_id=eq."+encodeURIComponent(partnerId)+userFilter+"&limit=1");
+      if (!authorizationResult.ok) return apiError(authorizationResult,"Could not verify the partner's commercial authorization.");
+      const authorizations = Array.isArray(authorizationResult.payload) ? authorizationResult.payload as JsonRecord[] : [];
+      const authorization = authorizations[0];
+      const uses = Array.isArray(authorization?.authorized_uses) ? authorization.authorized_uses as string[] : [];
+      const active = authorization?.status === "granted" && authorization?.partner_identity_confirmed === true
+        && authorization?.revoked_at == null
+        && (!authorization?.effective_at || Date.parse(String(authorization.effective_at)) <= Date.now())
+        && (!authorization?.expires_at || Date.parse(String(authorization.expires_at)) > Date.now())
+        && ["derive_course","commercial_distribution","promote_course_link"].every(use=>uses.includes(use));
+      if (!active) return json({error:{code:"PARTNER_PERMISSION_NOT_ACTIVE",message:"This partner has not granted verified, current permission for course derivation, commercial distribution and promotion of the purchase link."}},409,headers);
+      if (videoRows.some(row=>row.partner_candidate_id!==partnerId || row.partner_authorization_id!==authorizationId || !["permission_granted","licensed"].includes(String(row.rights_status)))) {
+        return json({error:{code:"PARTNER_VIDEO_RIGHTS_MISMATCH",message:"Every partner video must be explicitly linked to this partner authorization and have licensed or permission_granted rights."}},409,headers);
+      }
+    }
     const cueResults = await Promise.all(ids.map(videoId => creatorApi(env,token,"/rest/v1/creator_video_caption_cues?select=video_id,start_seconds,end_seconds,cue_text"+userFilter+"&video_id=eq."+encodeURIComponent(videoId)+"&order=start_seconds.asc&limit=50")));
     const failedCueResult = cueResults.find(result => !result.ok);
     if (failedCueResult) return apiError(failedCueResult,"Could not load caption cues. Import captions before generating the course.");
@@ -1226,6 +1247,8 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     const createResult = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,title,status,quality_report,course_content,created_at,updated_at","POST",{
       user_id: ownerId,
       product_id: input.product_id ?? null,
+      partner_candidate_id: partnerId,
+      partner_authorization_id: authorizationId,
       title: course.title,
       subtitle: course.subtitle,
       target_audience: course.targetAudience,
