@@ -43,7 +43,7 @@ test("assistant client consumes streamed events instead of waiting for a final t
   assert.match(client, /tool_started/);
   assert.match(client, /tool_finished/);
   assert.match(client, /addWorkflowStep/);
-  assert.match(client, /event.status==="completed"?"completed":"failed"/);
+  assert.ok(client.includes('event.status==="completed"?"completed":"failed"'));
   assert.match(styles, /backdrop-filter:blur(22px)/);
   assert.match(styles, /.workflow-step.is-failed/);
 });
