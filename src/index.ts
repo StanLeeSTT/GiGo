@@ -1179,7 +1179,8 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     try { course = normalizeGuidedCourse(parseCourseJson(aiContent)); }
     catch { course = null; }
     if (!course) return json({ error: { code: "AI_COURSE_INVALID", message: "The AI response did not contain a valid structured course. No course was saved." } }, 502, headers);
-    const quality = evaluateGuidedCourse(course,videos);
+    const captionMap = new Map(sources.map(source => [source.video.id,source.captions]));
+    const quality = evaluateGuidedCourse(course,videos,captionMap);
     const status = quality.readyForEditorialReview ? "editorial_review" : "draft";
     const createResult = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,title,status,quality_report,course_content,created_at,updated_at","POST",{
       user_id: ownerId,
@@ -1230,7 +1231,17 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
       rightsEvidenceUrl:typeof row.rights_evidence_url==="string"?row.rights_evidence_url:null
     }));
     if (videos.length !== referencedIds.length) return json({ error: { code: "COURSE_SOURCE_OWNERSHIP_MISMATCH", message: "Every lesson video must exist in your private library." } },403,headers);
-    const quality = evaluateGuidedCourse(editedCourse,videos);
+    const captionResult = referencedIds.length ? await creatorApi(env,token,"/rest/v1/creator_video_caption_cues?select=video_id,start_seconds,end_seconds,cue_text&user_id=eq."+encodeURIComponent(ownerId)+"&video_id="+encodeURIComponent(inFilter)+"&order=start_seconds.asc&limit=5000") : {ok:true,status:200,payload:[]};
+    if (!captionResult.ok) return apiError(captionResult,"Could not verify imported captions for the edited lessons.");
+    const captionRows = Array.isArray(captionResult.payload) ? captionResult.payload as JsonRecord[] : [];
+    const captionMap = new Map<string,{startSeconds:number;endSeconds:number;text:string}[]>();
+    for (const row of captionRows) {
+      const id = String(row.video_id);
+      const cues = captionMap.get(id) ?? [];
+      cues.push({startSeconds:Number(row.start_seconds),endSeconds:Number(row.end_seconds),text:String(row.cue_text)});
+      captionMap.set(id,cues);
+    }
+    const quality = evaluateGuidedCourse(editedCourse,videos,captionMap);
     const patch: JsonRecord = {
       course_content: editedCourse,
       title: editedCourse.title,
@@ -1299,7 +1310,8 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
       const result = await creatorApi(env,token,"/rest/v1/creator_course_progress?on_conflict=enrollment_id,lesson_key&select=id,course_id,enrollment_id,lesson_key,status,percent_complete,checkpoint_response,completed_at,updated_at","POST",{
         user_id:ownerId,course_id:courseId,enrollment_id:input.enrollment_id,lesson_key:input.lesson_key.trim(),status:input.status,percent_complete:percent,
         checkpoint_response:typeof input.checkpoint_response==="string"?input.checkpoint_response.slice(0,10000):null,
-        completed_at:input.status==="completed"?new Date().toISOString():null
+        completed_at:input.status==="completed"?new Date().toISOString():null,
+        updated_at:new Date().toISOString()
       },"resolution=merge-duplicates,return=representation");
       return result.ok ? json({ data: result.payload },201,headers) : apiError(result,"Could not save learner progress. Confirm migration 0074 is applied.");
     }
