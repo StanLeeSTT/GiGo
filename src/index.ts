@@ -1749,13 +1749,18 @@ async function executeDurableJob(env: Env, job: DurableJob): Promise<void> {
     }
     await serviceRest(env,"/rest/v1/research_runs?id=eq."+encodeURIComponent(researchRunId),"PATCH",{status:"completed",summary:report,findings:[{summary:report,source_count:seenUrls.size}],methodology:{discovery_sources:["Crossref","OpenAlex","GDELT DOC 2.0"],full_text_verified:false,claim_level_verification:false,news_results_may_be_rate_limited:true},completed_at:now});
   }
-  const progress = { stage:"completed", result:report, provider:result.provider, model:result.model, key_id:result.keyId, completed_at:now, evidence_count:evidence.length, research_run_id:researchRunId };
+  const provider = result?.provider ?? "saved-agent-plan";
+  const model = result?.model ?? "workflow-recovery";
+  const keyId = result?.keyId ?? "none";
+  const progress = { stage:"completed", result:report, provider, model, key_id:keyId, completed_at:now, evidence_count:evidence.length, research_run_id:researchRunId, agent_workflow_id:agentWorkflowId };
   const update = await serviceRest(env, "/rest/v1/jobs?id=eq." + encodeURIComponent(job.id) + "&status=eq.processing", "PATCH", { status:"completed", progress, checkpoint:{ stage:"completed", completed_at:now, research_run_id:researchRunId }, finished_at:now, last_error:null }) as JsonRecord[];
   if (!Array.isArray(update) || !update.length) return;
-  const usage = result.usage && typeof result.usage === "object" ? result.usage as JsonRecord : {};
-  await serviceRest(env,"/rest/v1/ai_usage_events","POST",{user_id:job.user_id,provider:result.provider,model:result.model,key_id:result.keyId,prompt_tokens:Number(usage.prompt_tokens??0),completion_tokens:Number(usage.completion_tokens??0),total_tokens:Number(usage.total_tokens??0)});
+  if (result) {
+    const usage = result.usage && typeof result.usage === "object" ? result.usage as JsonRecord : {};
+    await serviceRest(env,"/rest/v1/ai_usage_events","POST",{user_id:job.user_id,provider:result.provider,model:result.model,key_id:result.keyId,prompt_tokens:Number(usage.prompt_tokens??0),completion_tokens:Number(usage.completion_tokens??0),total_tokens:Number(usage.total_tokens??0)});
+  }
   const title = "GiGo finished: " + job.job_type.replace(/_/g," ");
-  await serviceRest(env,"/rest/v1/operation_events","POST",{user_id:job.user_id,event_type:"job.completed",severity:"success",title,detail:"An internal job completed. Open the Operations Centre to review its report.",data:{job_id:job.id,provider:result.provider,model:result.model,evidence_count:evidence.length,research_run_id:researchRunId}});
+  await serviceRest(env,"/rest/v1/operation_events","POST",{user_id:job.user_id,event_type:"job.completed",severity:"success",title,detail:"An internal job completed. Open the Operations Centre to review its report.",data:{job_id:job.id,provider,model,evidence_count:evidence.length,research_run_id:researchRunId,agent_workflow_id:agentWorkflowId}});
   await serviceRest(env,"/rest/v1/notification_events","POST",{user_id:job.user_id,job_id:job.id,channel:"in_app",event_type:"job.completed",title,body:report.slice(0,4900),status:"queued",metadata:{job_id:job.id}});
   if (job.job_type === "daily_briefing" && env.TELEGRAM_BOT_TOKEN) {
     const connections = await serviceRest(env, "/rest/v1/telegram_connections?select=user_id&user_id=eq." + encodeURIComponent(job.user_id) + "&is_enabled=eq.true&notifications_enabled=eq.true&limit=1") as JsonRecord[];
