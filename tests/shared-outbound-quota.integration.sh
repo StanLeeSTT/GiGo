@@ -110,7 +110,7 @@ do $$
 begin
   if (select attempted_count from public.outbound_daily_usage
       where user_id = '70000000-0000-4000-8000-000000000007'
-        and local_send_date = (now() at time zone 'Africa/Lagos')::date) <> 29 then
+        and local_send_date = (now() at time zone 'Africa/Lagos')::date) <> 30 then
     raise exception 'OUTBOUND_TEST_ATTEMPT_WAS_REFUNDED';
   end if;
   if (select count(*) from public.outbound_send_attempts
