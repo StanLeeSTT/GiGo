@@ -1105,6 +1105,43 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   const userFilter = "&user_id=eq." + encodeURIComponent(ownerId);
   const apiError = (result: CreatorApiResult, fallback: string) => json({ error: { code: "CREATOR_STORAGE_FAILED", message: result.status >= 500 ? fallback : (isJsonRecord(result.payload) && typeof result.payload.message === "string" ? result.payload.message : fallback) } }, result.status >= 500 ? 502 : result.status, headers);
 
+  if(path === "/api/v1/creator/course-distributions") {
+    if(request.method==="GET") {
+      const rows=await creatorApi(env,token,"/rest/v1/creator_course_distributions?select=id,course_id,partner_candidate_id,partner_authorization_id,status,whop_account_id,whop_product_id,whop_variant_id,checkout_url,price_amount,price_currency,approval_request_id,idempotency_key,last_error_code,last_error_summary,published_at,created_at,updated_at"+userFilter+"&order=created_at.desc&limit=100");
+      return rows.ok?json({data:rows.payload??[]},200,headers):apiError(rows,"Could not load course distribution drafts. Confirm migrations 0077 and 0078 are applied.");
+    }
+    if(request.method!=="POST")return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use GET or POST for course distributions."}},405,headers);
+    const input=await readJson(request);
+    if(!input||typeof input.course_id!=="string"||!/^[0-9a-f-]{36}$/i.test(input.course_id)
+      ||typeof input.price_amount!=="number"||!Number.isFinite(input.price_amount)||input.price_amount<=0||input.price_amount>1000000
+      ||typeof input.price_currency!=="string"||!/^[A-Za-z]{3}$/.test(input.price_currency)
+      ||typeof input.idempotency_key!=="string"||input.idempotency_key.length<8||input.idempotency_key.length>200) {
+      return json({error:{code:"INVALID_COURSE_DISTRIBUTION",message:"Provide a ready partner course, positive price, three-letter currency and an idempotency key."}},400,headers);
+    }
+    if(!/^biz_[A-Za-z0-9_-]{4,120}$/.test(env.WHOP_ACCOUNT_ID??""))return json({error:{code:"WHOP_ACCOUNT_NOT_CONFIGURED",message:"Configure the GiGo Whop seller account before preparing a distribution."}},503,headers);
+    const courseResult=await creatorApi(env,token,"/rest/v1/creator_courses?select=id,partner_candidate_id,partner_authorization_id,status,title&id=eq."+encodeURIComponent(input.course_id)+userFilter+"&limit=1");
+    if(!courseResult.ok)return apiError(courseResult,"Could not verify the selected course.");
+    const course=Array.isArray(courseResult.payload)?courseResult.payload[0] as JsonRecord|undefined:undefined;
+    if(!course||!course.partner_candidate_id||!course.partner_authorization_id||!["ready","commercial_review"].includes(String(course.status)))return json({error:{code:"COURSE_NOT_DISTRIBUTABLE",message:"Only a ready partner course linked to an active accepted agreement can be distributed."}},409,headers);
+    const existing=await serviceRest(env,"/rest/v1/creator_course_distributions?select=id,status,course_id,price_amount,price_currency&idempotency_key=eq."+encodeURIComponent(input.idempotency_key)+"&user_id=eq."+encodeURIComponent(ownerId)+"&limit=1") as JsonRecord[];
+    if(Array.isArray(existing)&&existing.length)return json({data:existing[0],idempotent_replay:true},200,headers);
+    const authorization=await serviceRest(env,"/rest/v1/creator_partner_authorizations?select=id,status,authorized_uses,expires_at,revoked_at,partner_identity_confirmed,verified_at&user_id=eq."+encodeURIComponent(ownerId)+"&id=eq."+encodeURIComponent(String(course.partner_authorization_id))+"&partner_candidate_id=eq."+encodeURIComponent(String(course.partner_candidate_id))+"&limit=1") as JsonRecord[];
+    const grant=Array.isArray(authorization)?authorization[0] as JsonRecord|undefined:undefined;
+    const uses=Array.isArray(grant?.authorized_uses)?grant!.authorized_uses as unknown[]:[];
+    if(!grant||grant.status!=="granted"||grant.partner_identity_confirmed!==true||!grant.verified_at||grant.revoked_at||(typeof grant.expires_at==="string"&&Date.parse(grant.expires_at)<=Date.now())||!["derive_course","commercial_distribution","promote_course_link"].every(use=>uses.includes(use)))return json({error:{code:"PARTNER_AUTHORIZATION_INACTIVE",message:"The partner's explicit course, commercial-sale and link-promotion agreement must be active."}},409,headers);
+    try {
+      const created=await serviceRest(env,"/rest/v1/creator_course_distributions?on_conflict=user_id%2Cidempotency_key","POST",{
+        user_id:ownerId,course_id:course.id,partner_candidate_id:course.partner_candidate_id,
+        partner_authorization_id:course.partner_authorization_id,provider:"whop",status:"draft",
+        whop_account_id:env.WHOP_ACCOUNT_ID,price_amount:input.price_amount,
+        price_currency:input.price_currency.toUpperCase(),idempotency_key:input.idempotency_key
+      },"resolution=ignore-duplicates,return=representation") as JsonRecord[];
+      const row=Array.isArray(created)?created[0]:undefined;
+      if(!row)return json({error:{code:"DISTRIBUTION_CREATE_FAILED",message:"Distribution draft could not be created; check for an idempotency conflict."}},409,headers);
+      return json({data:row},201,headers);
+    }catch{return json({error:{code:"DISTRIBUTION_CREATE_FAILED",message:"Could not securely create the Whop distribution draft."}},502,headers);}
+  }
+
   if(path === "/api/v1/creator/learner/progress") {
     if(request.method!=="POST")return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use POST to save learner progress."}},405,headers);
     const input=await readJson(request);
@@ -3636,7 +3673,7 @@ export default {
     if (url.pathname === "/api/v1/creative/generate") return handleCreativeGeneration(request, env, headers);
     if (url.pathname === "/api/v1/creative/assets") return handleCreativeAssets(request, env, headers);
 
-    if (url.pathname === "/api/v1/creator/learner/courses" || url.pathname === "/api/v1/creator/learner/progress" || url.pathname === "/api/v1/creator/partner-authorizations" || /^\/api\/v1\/creator\/partner-authorizations\/[0-9a-f-]{36}$/i.test(url.pathname) || url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
+    if (url.pathname === "/api/v1/creator/learner/courses" || url.pathname === "/api/v1/creator/learner/progress" || url.pathname === "/api/v1/creator/course-distributions" || url.pathname === "/api/v1/creator/partner-authorizations" || /^\/api\/v1\/creator\/partner-authorizations\/[0-9a-f-]{36}$/i.test(url.pathname) || url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
 
     const businessRoutes: Record<string, BusinessResource> = { "/api/v1/products": "products", "/api/v1/partners": "partner_candidates", "/api/v1/leads": "leads", "/api/v1/offers": "offers", "/api/v1/marketing/assets": "marketing_assets", "/api/v1/customers/cases": "customer_support_cases", "/api/v1/creative/briefs": "creative_briefs", "/api/v1/creator/videos": "creator_library_videos" };
     const businessResource = businessRoutes[url.pathname];
