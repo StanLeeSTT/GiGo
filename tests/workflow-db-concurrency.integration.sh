@@ -412,8 +412,6 @@ if [[ "$PROGRESS_COUNT" != "1" ]]; then
   exit 1
 fi
 
-echo "Workflow database integration passed: concurrent claim exclusion, lease fencing, retry exhaustion, policy gates, pause/claim serialization, resume and cancel lifecycle transitions."
-
 # Verify the new secret-key-compatible agent workflow RPC after concurrency tests.
 # The new Supabase secret API key maps to the service_role Postgres role but is
 # not a JWT, so authorization must come from function EXECUTE grants rather
@@ -445,3 +443,5 @@ begin
   end if;
 end $$;
 SQL
+
+echo "Workflow database integration passed: concurrency, lifecycle, creator-course permissions and secret-key-compatible agent workflow creation."
