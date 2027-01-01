@@ -34,6 +34,24 @@ insert into public.autonomy_control_state(user_id,is_paused)
 values ('30000000-0000-4000-8000-000000000003',false);
 insert into public.autonomy_policies(user_id,scope,enabled,require_approval)
 values ('30000000-0000-4000-8000-000000000003','observe',true,false);
+insert into public.workflows(id,user_id,name,status,plan, idempotency_key)
+values (
+  '20000000-0000-4000-8000-000000000002',
+  '30000000-0000-4000-8000-000000000003',
+  'lease concurrency integration',
+  'queued',
+  '{"version":1,"steps":[{"id":"snapshot","action":"workspace_snapshot"}]}'::jsonb,
+  'integration-workflow-1'
+);
+insert into public.workflow_steps(
+  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key
+) values (
+  '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000002',
+  '30000000-0000-4000-8000-000000000003',
+  'snapshot','workspace_snapshot','observe','integration-step-1'
+);
+SQL
 
 # The new Supabase secret API key maps to the service_role Postgres role but is
 # not a JWT, so authorization must come from function EXECUTE grants rather
@@ -65,25 +83,6 @@ begin
   end if;
 end $;
 SQL
-insert into public.workflows(id,user_id,name,status,plan, idempotency_key)
-values (
-  '20000000-0000-4000-8000-000000000002',
-  '30000000-0000-4000-8000-000000000003',
-  'lease concurrency integration',
-  'queued',
-  '{"version":1,"steps":[{"id":"snapshot","action":"workspace_snapshot"}]}'::jsonb,
-  'integration-workflow-1'
-);
-insert into public.workflow_steps(
-  id,workflow_id,user_id,step_key,action_name,action_class,idempotency_key
-) values (
-  '10000000-0000-4000-8000-000000000001',
-  '20000000-0000-4000-8000-000000000002',
-  '30000000-0000-4000-8000-000000000003',
-  'snapshot','workspace_snapshot','observe','integration-step-1'
-);
-SQL
-
 # Session A acquires the only eligible row and deliberately holds its row lock.
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
   "begin; select id::text || '|' || lease_token::text from public.gigo_claim_workflow_step(120); select pg_sleep(2); commit;" \
