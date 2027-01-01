@@ -1265,7 +1265,8 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
       rightsEvidenceUrl:typeof row.rights_evidence_url==="string"?row.rights_evidence_url:null
     }));
     const markdown = buildGuidedCourseMarkdown(courseContent,videos);
-    return new Response(markdown,{status:200,headers:{...Object.fromEntries(headers.entries()),"content-type":"text/markdown; charset=utf-8","content-disposition":'attachment; filename="'+courseContent.title.replace(/[^a-z0-9_-]+/gi,"-").slice(0,80)+'.md"',"cache-control":"no-store"}});
+    const filename = courseContent.title.replace(/[^a-z0-9_-]+/gi,"-").slice(0,80) || "GiGo-guided-course";
+    return json({ data: { filename: filename + ".md", markdown } },200,headers);
   }
 
   if (subresource === "enrollments") {
