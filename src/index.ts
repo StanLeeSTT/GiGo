@@ -1567,6 +1567,8 @@ async function executeDurableJob(env: Env, job: DurableJob): Promise<void> {
   const input = job.input ?? {};
   const taskPrompt = typeof input.task_prompt === "string" ? input.task_prompt.slice(0,5000) : "";
   const isAgentCycle = job.job_type === "custom" && input.agent_cycle === true;
+  let agentCycleAllowed = false;
+  let agentCycleBlockReason = "AUTONOMY_PAUSED_OR_UNINITIALIZED";
   const context: JsonRecord = {};
   let evidence: JsonRecord[] = [];
   if (job.job_type === "research_scan" && taskPrompt) {
@@ -1614,6 +1616,18 @@ async function executeDurableJob(env: Env, job: DurableJob): Promise<void> {
       ownerRows(env,"operation_events","id,event_type,severity,title,detail,created_at",job.user_id,30)
     ]);
     Object.assign(context,{projects,tasks,research,opportunities,products,offers,partners,leads,approvals,recent_jobs:recentJobs,events});
+    const [pauseRows,observeRows,internalRows] = await Promise.all([
+      serviceRest(env,"/rest/v1/autonomy_control_state?select=is_paused&user_id=eq."+encodeURIComponent(job.user_id)+"&limit=1") as Promise<JsonRecord[]>,
+      serviceRest(env,"/rest/v1/autonomy_policies?select=enabled,require_approval&user_id=eq."+encodeURIComponent(job.user_id)+"&scope=eq.observe&limit=1") as Promise<JsonRecord[]>,
+      serviceRest(env,"/rest/v1/autonomy_policies?select=enabled,require_approval&user_id=eq."+encodeURIComponent(job.user_id)+"&scope=eq.internal_execute&limit=1") as Promise<JsonRecord[]>
+    ]);
+    const pause = Array.isArray(pauseRows) && pauseRows.length === 1 ? pauseRows[0] : null;
+    const observe = Array.isArray(observeRows) && observeRows.length === 1 ? observeRows[0] : null;
+    const internal = Array.isArray(internalRows) && internalRows.length === 1 ? internalRows[0] : null;
+    agentCycleAllowed = Boolean(pause?.is_paused === false && observe?.enabled === true && observe?.require_approval === false && internal?.enabled === true && internal?.require_approval === false);
+    if (!pause || pause.is_paused !== false) agentCycleBlockReason = "AUTONOMY_PAUSED_OR_UNINITIALIZED";
+    else if (!observe || observe.enabled !== true || observe.require_approval !== false) agentCycleBlockReason = "OBSERVE_POLICY_DISABLED_OR_REQUIRES_APPROVAL";
+    else if (!internal || internal.enabled !== true || internal.require_approval !== false) agentCycleBlockReason = "INTERNAL_EXECUTE_POLICY_DISABLED_OR_REQUIRES_APPROVAL";
   }
 
   const system = isAgentCycle
@@ -1631,7 +1645,9 @@ async function executeDurableJob(env: Env, job: DurableJob): Promise<void> {
   let result: Awaited<ReturnType<typeof callAIModel>> | null = null;
   let agentWorkflowId: string | null = null;
   let report = "";
-  if (isAgentCycle) {
+  if (isAgentCycle && !agentCycleAllowed) {
+    report = "The AI Brain cycle did not run because its current owner autonomy gate is not open: " + agentCycleBlockReason + ". No workflow or external action was created.";
+  } else if (isAgentCycle) {
     let agentRequest: unknown = job.checkpoint && isJsonRecord(job.checkpoint.agent_workflow_request) ? job.checkpoint.agent_workflow_request : null;
     if (!agentRequest) {
       result = await callAIModel(env, [{ role:"system", content:system },{ role:"user", content:userContent }], [AGENT_CYCLE_TOOL], true);
