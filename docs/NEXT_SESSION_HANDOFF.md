@@ -1,3 +1,11 @@
+## External integration and repository backlog audit — 2027-01-01
+
+- Production Telegram DB records show one linked, enabled private connection with notifications enabled; 17 historical Telegram delivery receipts are marked sent. The linked account's last_seen_at is 2026-12-17, and update receipts include 23 completed, one failed and one processing. Treat Telegram as historically connected, not currently health-verified; verify webhook info and perform a harmless owner-only status/briefing delivery before relying on it.
+- Whop payment event table has zero recorded events and no action execution records. Combined with the prior account mismatch blocker, Whop is not production-verified for management or webhook use. Keep it paused until account binding and a signed harmless test event are verified.
+- Notification events currently contain 21 queued in-app notifications and no delivered status in that table. Investigate whether the in-app inbox is expected to retain queued state or whether a delivery/acknowledgement transition is missing. Do not mark them delivered without a user-visible read/acknowledgement path.
+- Open GitHub PR backlog at this audit: #125 creator-video library UI (draft; checks partial; migration 0069 absent in production), #79 Cloudflare Pages custom-domain preparation (draft; DNS and live Pages rollout deliberately not performed), and #67 SearXNG workflow YAML repair (old branch, not yet reconciled against current main). Review whether #67 is superseded by current workflow files before closing or reviving; do not perform DNS cutover for #79 without the owner-controlled domain and explicit final approval.
+- The latest documentation-only main commit is `027f00edc8d7c0f01d054b3b4f97fa2acc9c10d8`. GiGo checks passed; PostgreSQL workflow concurrency was still in progress when last inspected. No source code changed in this audit.
+
 ## Creator-video library follow-up discovered during Jan 1 audit
 
 - Open draft PR #125: https://github.com/StanLeeSTT/GiGo/pull/125, head `2848faeff8b10c45e5946c59586fed86ae54810a`, adds Product Studio creator-video metadata UI and owner-authenticated API route.
