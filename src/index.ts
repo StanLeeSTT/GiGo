@@ -1129,7 +1129,7 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   }
 
   if (path === "/api/v1/creator/courses" && request.method === "GET") {
-    const result = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,product_id,title,subtitle,target_audience,promised_outcome,prerequisites,status,version,quality_report,course_content,created_at,updated_at"+userFilter+"&order=updated_at.desc&limit=100");
+    const result = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,product_id,title,subtitle,target_audience,promised_outcome,prerequisites,status,version,quality_report,created_at,updated_at"+userFilter+"&order=updated_at.desc&limit=100");
     return result.ok ? json({ data: result.payload ?? [] },200,headers) : apiError(result,"Could not load creator courses. Confirm migration 0069 and 0074 are applied.");
   }
 
