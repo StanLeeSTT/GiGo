@@ -53,8 +53,11 @@ test("proactive agent rejects external, unsupported and oversized workflow plans
 });
 
 test("scheduled AI Brain cycles use the private owner context and service-only durable workflow RPC", async () => {
-  const source = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
-  const migration = await readFile(new URL("../supabase/migrations/0073_service_role_agent_workflow_creation.sql", import.meta.url), "utf8");
+  const [source,migration,validator] = await Promise.all([
+    readFile(new URL("../src/index.ts", import.meta.url), "utf8"),
+    readFile(new URL("../supabase/migrations/0073_service_role_agent_workflow_creation.sql", import.meta.url), "utf8"),
+    readFile(new URL("../src/operations/proactive-agent.ts", import.meta.url), "utf8")
+  ]);
   assert.match(source, /input\.agent_cycle === true/);
   assert.match(source, /callAIModel\(env,[\s\S]*?\[AGENT_CYCLE_TOOL\], true\)/);
   assert.match(source, /gigo_create_agent_workflow/);
