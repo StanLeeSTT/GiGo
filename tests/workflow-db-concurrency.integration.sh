@@ -57,14 +57,14 @@ SQL
 # not a JWT, so authorization must come from function EXECUTE grants rather
 # than a request.jwt.claim.role check. Prove the wrapper works as service_role.
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
-do $
+do $$
 begin
   if has_function_privilege('anon','public.gigo_create_agent_workflow(uuid,text,text,text,jsonb)','execute')
     or has_function_privilege('authenticated','public.gigo_create_agent_workflow(uuid,text,text,text,jsonb)','execute')
     or not has_function_privilege('service_role','public.gigo_create_agent_workflow(uuid,text,text,text,jsonb)','execute') then
     raise exception 'agent workflow wrapper execute grants are not service-role-only';
   end if;
-end $;
+end $$;
 begin;
 set local role service_role;
 select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',true);
@@ -76,12 +76,12 @@ select public.gigo_create_agent_workflow(
   '{"version":1,"steps":[{"id":"read-tasks","action":"tasks_list","input":{},"depends_on":[],"idempotency_key":"agent-cycle-secret-key-step"}]}'::jsonb
 );
 commit;
-do $
+do $$
 begin
   if not exists(select 1 from public.workflows where user_id='30000000-0000-4000-8000-000000000003' and idempotency_key='agent-cycle-secret-key-integration') then
     raise exception 'service-role agent workflow wrapper did not persist the owner workflow';
   end if;
-end $;
+end $$;
 SQL
 # Session A acquires the only eligible row and deliberately holds its row lock.
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
