@@ -107,3 +107,12 @@ test("licensed or permission-granted video references require documentary eviden
   const cleared = evaluateGuidedCourse(course, [{ ...licensed, rightsEvidenceUrl: "https://creator.example/licence" }]);
   assert.equal(cleared.eligibleForCommercialRelease, true);
 });
+
+test("course quality gate rejects lesson timecodes that do not overlap imported caption cues", () => {
+  const aligned = new Map([["video-1",[{startSeconds:60,endSeconds:90,text:"Relevant lesson content."}]]]);
+  assert.equal(evaluateGuidedCourse(course,videos,aligned).readyForEditorialReview,true);
+  const missing = new Map([["video-1",[{startSeconds:300,endSeconds:330,text:"Unrelated later content."}]]]);
+  const blocked = evaluateGuidedCourse(course,videos,missing);
+  assert.equal(blocked.readyForEditorialReview,false);
+  assert.ok(blocked.errors.some(error=>error.includes("does not overlap any imported caption cue")));
+});
