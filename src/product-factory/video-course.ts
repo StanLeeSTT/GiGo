@@ -141,10 +141,10 @@ export function buildCourseDraftingPrompt(
     },
     permittedForDerivativeTeaching: ["owner_created", "licensed", "permission_granted"].includes(video.rightsStatus),
     captionCues: ["owner_created", "licensed", "permission_granted"].includes(video.rightsStatus)
-      ? captions.slice(0, 200).map((cue) => ({
+      ? captions.slice(0, 50).map((cue) => ({
           startSeconds: cue.startSeconds,
           endSeconds: cue.endSeconds,
-          text: cue.text.slice(0, 2000)
+          text: cue.text.slice(0, 800)
         }))
       : []
   }));
