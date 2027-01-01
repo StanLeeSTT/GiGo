@@ -109,8 +109,10 @@ begin
   if owner_id is null then
     raise exception 'authenticated owner session required' using errcode = '28000';
   end if;
-  if p_video_id is null or jsonb_typeof(p_cues) is distinct from 'array'
-    or jsonb_array_length(p_cues) < 1 or jsonb_array_length(p_cues) > 2000 then
+  if p_video_id is null or jsonb_typeof(p_cues) is distinct from 'array' then
+    raise exception 'caption cues must be an array containing 1 to 2000 cues' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_cues) < 1 or jsonb_array_length(p_cues) > 2000 then
     raise exception 'caption cues must be an array containing 1 to 2000 cues' using errcode = '22023';
   end if;
   select duration_seconds into video_duration
@@ -123,8 +125,10 @@ begin
 
   for cue_value in select value from jsonb_array_elements(p_cues) as item(value)
   loop
-    if jsonb_typeof(cue_value) is distinct from 'object'
-      or (select count(*) from jsonb_object_keys(cue_value)) <> 3
+    if jsonb_typeof(cue_value) is distinct from 'object' then
+      raise exception 'caption cue has an invalid shape' using errcode = '22023';
+    end if;
+    if (select count(*) from jsonb_object_keys(cue_value)) <> 3
       or not (cue_value ? 'start_seconds')
       or not (cue_value ? 'end_seconds')
       or not (cue_value ? 'text')
