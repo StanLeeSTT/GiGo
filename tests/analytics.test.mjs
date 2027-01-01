@@ -10,6 +10,9 @@ test("Analytics dashboard derives its snapshot from owner-scoped workspace APIs"
   for (const endpoint of ["/api/v1/projects","/api/v1/tasks","/api/v1/research/runs","/api/v1/partners","/api/v1/leads","/api/v1/offers","/api/v1/outreach/campaigns","/api/v1/marketing/assets","/api/v1/creative/briefs","/api/v1/customers/cases","/api/v1/operations/events"]) assert.ok(client.includes(endpoint));
   assert.ok(client.includes("Promise.allSettled"));
   assert.ok(client.includes("Some modules were unavailable"));
+  assert.ok(html.includes('id="analytics-operations-chart"'));
+  assert.ok(html.includes('id="analytics-recent-events"'));
+  assert.ok(client.includes("renderOperationsActivity"));
 });
 
 test("Analytics never invents financial metrics without transaction data", () => {
