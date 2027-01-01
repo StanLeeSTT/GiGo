@@ -1058,11 +1058,13 @@ function normalizeGuidedCourse(value: unknown): GuidedCourse | null {
           timeMinutes: Number(step.timeMinutes)
         };
       }).filter((step): step is NonNullable<typeof step> => step !== null) : [];
+      const estimatedMinutes = Number(lesson.estimatedMinutes ?? 10);
+      if (!Number.isFinite(estimatedMinutes) || estimatedMinutes < 1 || estimatedMinutes > 1440 || steps.some(step => !Number.isFinite(step.timeMinutes) || step.timeMinutes < 1 || step.timeMinutes > 1440)) return null;
       return {
         id: typeof lesson.id === "string" ? lesson.id : "lesson-" + (moduleIndex + 1) + "-" + (lessonIndex + 1),
         title: lesson.title,
         objective: lesson.objective,
-        estimatedMinutes: Number(lesson.estimatedMinutes ?? 10),
+        estimatedMinutes,
         videoCues,
         steps,
         checkpoint: lesson.checkpoint,
