@@ -143,3 +143,10 @@ A forward-only migration draft `supabase/migrations/0069_creator_video_course_fa
 
 
 Commercial rights verification is stricter than a rights-status dropdown: third-party sources marked licensed or permission-granted require an HTTPS licence/permission evidence link before the course release gate passes. Creator-owned sources can be marked owner-created, while reference-only/unknown sources cannot be used to derive commercial teaching content.
+
+
+## Production implementation checkpoint — 2027-01-01
+
+The implementation branch now includes the private creator video metadata API, WebVTT/SRT caption import, timestamp-preserving cue storage, rights-aware AI course generation, structured lesson editing, Markdown export, print-to-PDF, and owner-managed learner enrollment/progress tracking. The AI generation path requires imported captions from at least one owner-created or rights-cleared video, and the quality gate rejects lesson timecodes that do not overlap the stored caption evidence.
+
+Migration 0069 creates the owner-private source/course foundation. Migration 0074 adds structured course JSON, learner enrollment/progress records and the atomic caption replacement RPC. These migrations remain pending production application until isolated PostgreSQL integration and full CI pass. DOCX export and a learner-facing course portal are not yet implemented.
