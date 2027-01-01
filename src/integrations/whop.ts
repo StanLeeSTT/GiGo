@@ -168,7 +168,7 @@ export function normalizeWhopSalesEvent(eventId: string, payload: unknown): Whop
   const data = record(root.data);
   const affiliate = record(data.affiliate);
   const buyer = record(data.user ?? data.member ?? data.customer);
-  const buyerEmail = typeof buyer.email === "string" && buyer.email.length <= 320 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(buyer.email) ? buyer.email.trim().toLowerCase() : null;
+  const buyerEmail = typeof buyer.email === "string" && buyer.email.length <= 320 && buyer.email.includes("@") && !buyer.email.includes(" ") ? buyer.email.trim().toLowerCase() : null;
   const buyerWhopUserId = scalarId(data.user) ?? nestedId(data.user) ?? scalarId(data.member) ?? nestedId(data.member) ?? scalarId(data.customer) ?? nestedId(data.customer) ?? scalarId(data.user_id) ?? null;
   const occurredRaw = root.timestamp ?? data.created_at ?? data.updated_at;
   const occurredAt = typeof occurredRaw === "string" && Number.isFinite(Date.parse(occurredRaw)) ? new Date(occurredRaw).toISOString() : null;
