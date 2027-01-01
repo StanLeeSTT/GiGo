@@ -1105,6 +1105,44 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   const userFilter = "&user_id=eq." + encodeURIComponent(ownerId);
   const apiError = (result: CreatorApiResult, fallback: string) => json({ error: { code: "CREATOR_STORAGE_FAILED", message: result.status >= 500 ? fallback : (isJsonRecord(result.payload) && typeof result.payload.message === "string" ? result.payload.message : fallback) } }, result.status >= 500 ? 502 : result.status, headers);
 
+  const authorizationMatch = path.match(/^\/api\/v1\/creator\/partner-authorizations(?:\/([0-9a-f-]{36}))?$/i);
+  if (authorizationMatch) {
+    const authorizationId = authorizationMatch[1];
+    if (request.method === "GET" && !authorizationId) {
+      const result = await creatorApi(env,token,"/rest/v1/creator_partner_authorizations?select=id,partner_candidate_id,status,confirmation_method,evidence_url,authorized_platforms,authorized_uses,restrictions,effective_at,expires_at,verified_at,revoked_at,created_at,updated_at"+userFilter+"&order=created_at.desc&limit=100");
+      return result.ok ? json({data:result.payload??[]},200,headers) : apiError(result,"Could not load partner authorizations. Confirm migration 0077 is applied.");
+    }
+    if (request.method === "POST" && !authorizationId) {
+      const input = await readJson(request);
+      const uses = ["derive_course","commercial_distribution","promote_course_link","embed_source_links","use_name_branding","reproduce_media"];
+      if (!input || typeof input.partner_candidate_id !== "string" || !/^[0-9a-f-]{36}$/i.test(input.partner_candidate_id)
+        || !["signed_agreement","email_confirmation","platform_message","contract","other"].includes(String(input.confirmation_method))
+        || typeof input.evidence_url !== "string" || !/^https:\/\//i.test(input.evidence_url)
+        || input.partner_identity_confirmed !== true
+        || !Array.isArray(input.authorized_platforms) || input.authorized_platforms.length < 1 || input.authorized_platforms.length > 8
+        || input.authorized_platforms.some((v:unknown)=>typeof v!=="string"||v.length>40)
+        || !Array.isArray(input.authorized_uses) || !["derive_course","commercial_distribution","promote_course_link"].every(v=>input.authorized_uses.includes(v))
+        || input.authorized_uses.some((v:unknown)=>typeof v!=="string"||!uses.includes(v))) {
+        return json({error:{code:"PARTNER_AUTHORIZATION_INVALID",message:"Record the partner's verified written permission, HTTPS evidence, covered social platforms, and all three required commercial uses before saving."}},400,headers);
+      }
+      const partner = await creatorApi(env,token,"/rest/v1/partner_candidates?select=id,status&id=eq."+encodeURIComponent(input.partner_candidate_id)+userFilter+"&limit=1");
+      if(!partner.ok)return apiError(partner,"Could not verify the selected partner.");
+      if(!Array.isArray(partner.payload)||partner.payload.length!==1)return json({error:{code:"PARTNER_NOT_FOUND",message:"The selected partner is not in your private Partner Studio."}},404,headers);
+      const body = {user_id:ownerId,partner_candidate_id:input.partner_candidate_id,status:"granted",partner_identity_confirmed:true,confirmation_method:input.confirmation_method,evidence_url:input.evidence_url,authorized_platforms:input.authorized_platforms,authorized_uses:input.authorized_uses,restrictions:typeof input.restrictions==="string"?input.restrictions.slice(0,4000):null,effective_at:typeof input.effective_at==="string"?input.effective_at:null,expires_at:typeof input.expires_at==="string"?input.expires_at:null,verified_at:new Date().toISOString(),verified_by:ownerId};
+      const result=await creatorApi(env,token,"/rest/v1/creator_partner_authorizations?select=id,partner_candidate_id,status,authorized_platforms,authorized_uses,evidence_url,verified_at","POST",body);
+      if(!result.ok)return apiError(result,"Could not save verified partner authorization.");
+      return json({data:Array.isArray(result.payload)?result.payload[0]??null:result.payload},201,headers);
+    }
+    if (request.method === "PATCH" && authorizationId) {
+      const input=await readJson(request);
+      if(!input||!["revoked","denied"].includes(String(input.status)))return json({error:{code:"INVALID_AUTHORIZATION_CHANGE",message:"Only revocation or denial can be recorded through this route. Create a new authorization record to grant new rights."}},400,headers);
+      const result=await creatorApi(env,token,"/rest/v1/creator_partner_authorizations?id=eq."+encodeURIComponent(authorizationId)+userFilter,"PATCH",{status:input.status,revoked_at:input.status==="revoked"?new Date().toISOString():null});
+      if(!result.ok)return apiError(result,"Could not update partner authorization.");
+      return json({data:{updated:true}},200,headers);
+    }
+    return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use GET, POST or PATCH for partner authorizations."}},405,headers);
+  }
+
   const captionMatch = path.match(/^\/api\/v1\/creator\/videos\/([0-9a-f-]{36})\/captions$/i);
   if (captionMatch) {
     if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use POST to import a caption track." } }, 405, headers);
@@ -3527,7 +3565,7 @@ export default {
     if (url.pathname === "/api/v1/creative/generate") return handleCreativeGeneration(request, env, headers);
     if (url.pathname === "/api/v1/creative/assets") return handleCreativeAssets(request, env, headers);
 
-    if (url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
+    if (url.pathname === "/api/v1/creator/partner-authorizations" || /^\/api\/v1\/creator\/partner-authorizations\/[0-9a-f-]{36}$/i.test(url.pathname) || url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
 
     const businessRoutes: Record<string, BusinessResource> = { "/api/v1/products": "products", "/api/v1/partners": "partner_candidates", "/api/v1/leads": "leads", "/api/v1/offers": "offers", "/api/v1/marketing/assets": "marketing_assets", "/api/v1/customers/cases": "customer_support_cases", "/api/v1/creative/briefs": "creative_briefs", "/api/v1/creator/videos": "creator_library_videos" };
     const businessResource = businessRoutes[url.pathname];
