@@ -103,7 +103,8 @@ const modules=[
   ["campaigns","/api/v1/outreach/campaigns"],
   ["marketing","/api/v1/marketing/assets"],
   ["creative","/api/v1/creative/briefs"],
-  ["support","/api/v1/customers/cases"]
+  ["support","/api/v1/customers/cases"],
+  ["operations","/api/v1/operations/events"]
 ];
 function countCard(label,value,detail){return '<article class="stat-card"><span>'+api.esc(label)+'</span><strong>'+api.esc(value)+'</strong><small>'+api.esc(detail)+'</small></article>';}
 function moduleCard(label,value,detail,href){return '<a class="module-card" href="'+href+'"><h3>'+api.esc(label)+'</h3><strong>'+api.esc(value)+'</strong><p>'+api.esc(detail)+'</p><b>Open module →</b></a>';}
@@ -114,10 +115,23 @@ const taskChart=document.querySelector("#analytics-task-chart");
 const taskLegend=document.querySelector("#analytics-task-legend");
 const pipelineChart=document.querySelector("#analytics-pipeline-chart");
 const inventory=document.querySelector("#analytics-inventory");
+const operationsChart=document.querySelector("#analytics-operations-chart");
+const recentEvents=document.querySelector("#analytics-recent-events");
 const numberFormat=value=>Number(value||0).toLocaleString();
 const barColors=["#34c6d8","#7b8cff","#b17bea","#37b99a","#e7b85d","#4f9ed8","#d27cba","#66c5a2","#8c9aa8","#e08c65"];
+function renderOperationsActivity(events){
+ if(!operationsChart||!recentEvents)return;
+ const dayKey=date=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+ const today=new Date();const days=Array.from({length:7},(_,index)=>{const date=new Date(today.getFullYear(),today.getMonth(),today.getDate()-6+index);return {date,key:dayKey(date),label:date.toLocaleDateString(undefined,{weekday:"short"})};});
+ const counts=days.map(day=>events.filter(event=>{const date=new Date(event.created_at);return Number.isFinite(date.getTime())&&dayKey(date)===day.key;}).length);
+ const max=Math.max(1,...counts);
+ operationsChart.innerHTML='<div class="analytics-event-bars">'+days.map((day,index)=>'<div class="analytics-event-day"><strong>'+numberFormat(counts[index])+'</strong><div class="analytics-event-track"><i style="height:'+Math.max(counts[index]?4:0,counts[index]/max*100)+'%"></i></div><span>'+api.esc(day.label)+'</span></div>').join("")+'</div><p class="analytics-chart-note">'+numberFormat(events.length)+' audit events in the latest 100 records returned by the owner-scoped event feed. Empty days represent zero recorded events, not missing business activity.</p>';
+ const severityLabel=value=>String(value||"info").replace(/_/g," ");
+ recentEvents.innerHTML=events.slice(0,6).map(event=>'<article class="analytics-event-item"><i class="analytics-severity analytics-severity-'+api.esc(event.severity||"info")+'"></i><div><strong>'+api.esc(event.title||event.event_type||"Operation event")+'</strong><p>'+api.esc(event.detail||event.event_type||"Saved operational event")+'</p><small>'+api.esc(severityLabel(event.severity))+' · '+api.esc(event.created_at?new Date(event.created_at).toLocaleString():"Time unavailable")+'</small></div></article>').join("")||'<div class="analytics-empty">No operational audit events have been recorded yet.</div>';
+}
+
 function renderAnalyticsVisuals(data){
- const projects=data.projects||[],tasks=data.tasks||[],research=data.research||[],partners=data.partners||[],leads=data.leads||[],offers=data.offers||[],campaigns=data.campaigns||[],marketing=data.marketing||[],creative=data.creative||[],support=data.support||[];
+ const projects=data.projects||[],tasks=data.tasks||[],research=data.research||[],partners=data.partners||[],leads=data.leads||[],offers=data.offers||[],campaigns=data.campaigns||[],marketing=data.marketing||[],creative=data.creative||[],support=data.support||[],operations=data.operations||[];
  const active=projects.filter(x=>x.status==="active").length;
  const open=tasks.filter(x=>!["done","completed","cancelled"].includes(String(x.status||"").toLowerCase())).length;
  const approved=campaigns.filter(x=>x.approval_status==="approved"&&x.status==="active").length;
@@ -151,6 +165,7 @@ async function loadAnalytics(){
   const approvedCampaigns=campaigns.filter(x=>x.approval_status==="approved"&&x.status==="active").length;
   stats.innerHTML=[countCard("Research briefs",research.length,"Saved research runs"),countCard("Offers",offers.length,"Saved offer records"),countCard("Outreach campaigns",campaigns.length,"Campaign records"),countCard("Approved campaigns",approvedCampaigns,"Approved active campaign policies"),countCard("Marketing drafts",marketing.length,"Saved content awaiting review or publishing"),countCard("Creative briefs",creative.length,"Saved creative production briefs"),countCard("Support cases",support.length,"Internal customer support records")].join("");
   renderAnalyticsVisuals(data);
+  renderOperationsActivity(data.operations||[]);
   pipeline.innerHTML=[
     moduleCard("Projects",projects.length,"Initiatives and delivery status","/projects"),
     moduleCard("Tasks",openTasks,"Open work items","/tasks"),
