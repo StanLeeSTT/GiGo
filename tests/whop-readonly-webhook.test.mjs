@@ -45,6 +45,8 @@ test("Whop event normalizer stores only allowlisted sales facts", () => {
   assert.equal(event.paymentId, "pay_1");
   assert.equal(event.partnerId, "aff_1");
   assert.equal(event.amount, 20);
+  assert.equal(event.buyerEmail, "private@example.com");
+  assert.equal(event.buyerWhopUserId, null);
   assert.deepEqual(event.safeMetadata, { campaign_id: "campaign_1" });
   assert.equal("customer" in event, false);
   assert.equal(normalizeWhopSalesEvent("msg_2", { type: "payment.succeeded", data: { id: "pay_2", amount: "99999999999999999999", currency: "usd" } }).amount, null);
@@ -293,7 +295,7 @@ test("Whop route stores a matched sales event with idempotent upsert and allowli
     assert.equal(stored.event_type, "payment.succeeded");
     assert.equal(stored.amount, 25);
     assert.equal(stored.currency, "USD");
-    assert.equal(stored.buyer_email_sha256, "a5e9b2b1e0f6d1f6c7f8f2b2f5e5e6b0f8f8a6f4e6b2c8c5e4e7f8b2a1d0c3e4");
+    assert.equal(stored.buyer_email_sha256, "8172a023f8733c1c6377deccd97aefc669393f2a8f077b5bee2d1682d9bc307e");
     assert.equal(stored.buyer_whop_user_id, "user_buyer123");
     assert.deepEqual(stored.safe_metadata, { campaign_id: "campaign_safe" });
     assert.equal(JSON.stringify(stored).includes("private@example.com"), false);
