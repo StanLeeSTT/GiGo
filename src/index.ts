@@ -2362,6 +2362,37 @@ export default {
 
 
 
+    if (url.pathname === "/api/v1/integrations/telegram/health") {
+      if (request.method !== "GET") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use GET for read-only Telegram verification." } },405,headers);
+      const token = bearerToken(request);
+      if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to verify the Telegram connection." } },401,headers);
+      const userId = await verifiedUserId(token,env);
+      if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } },401,headers);
+      if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return json({ data: { status: "not_configured", bot_verified: false, webhook_verified: false } },200,headers);
+      try {
+        const webhookOrigin = (env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).find(value => {
+          try { const candidate = new URL(value); return candidate.protocol === "https:" && !candidate.username && !candidate.password; } catch { return false; }
+        });
+        const expectedUrl = webhookOrigin ? new URL("/api/v1/integrations/telegram/webhook",webhookOrigin).href : null;
+        const [username,webhookInfo] = await Promise.all([
+          getTelegramBotUsername(env.TELEGRAM_BOT_TOKEN),
+          getTelegramWebhookInfo(env.TELEGRAM_BOT_TOKEN)
+        ]);
+        const webhookVerified = Boolean(expectedUrl && webhookInfo.url === expectedUrl);
+        return json({ data: {
+          status: webhookVerified && username ? "verified" : expectedUrl ? "webhook_mismatch" : "trusted_origin_missing",
+          bot_verified: Boolean(username),
+          bot_username: username,
+          webhook_verified: webhookVerified,
+          webhook_url: webhookInfo.url,
+          pending_update_count: webhookInfo.pending_update_count,
+          max_connections: webhookInfo.max_connections
+        } },200,headers);
+      } catch {
+        return json({ data: { status: "unhealthy", bot_verified: false, webhook_verified: false, error_code: "TELEGRAM_HEALTH_CHECK_FAILED" } },200,headers);
+      }
+    }
+
     if (url.pathname === "/api/v1/integrations/telegram/webhook/setup") {
       if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is supported." } }, 405, headers);
       const token = bearerToken(request);
