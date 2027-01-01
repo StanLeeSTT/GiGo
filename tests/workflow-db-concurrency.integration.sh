@@ -14,6 +14,7 @@ psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migr
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0067_resume_completed_workflows.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0068_serialize_workflow_claims_with_lifecycle.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0072_allow_idempotent_internal_task_workflows.sql"
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0073_service_role_agent_workflow_creation.sql"
 
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 insert into auth.users(id) values ('30000000-0000-4000-8000-000000000003');
@@ -332,6 +333,30 @@ INTERNAL_ACTION_CLASS="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_
   "select action_class from public.workflow_steps where action_name='tasks_update_status' and user_id='30000000-0000-4000-8000-000000000003' limit 1;")"
 if [[ "$INTERNAL_ACTION_CLASS" != "internal_execute" ]]; then
   echo "Internal task workflow was not persisted with internal_execute action class: $INTERNAL_ACTION_CLASS" >&2
+  exit 1
+fi
+
+# Verify the scheduled agent wrapper is service-role-only and still delegates
+# to the same owner-bound, idempotent workflow validator.
+AGENT_RPC_GRANTS="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
+  "select has_function_privilege('authenticated','public.gigo_create_agent_workflow(uuid,text,text,text,jsonb)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.gigo_create_agent_workflow(uuid,text,text,text,jsonb)','EXECUTE')::text;")"
+if [[ "$AGENT_RPC_GRANTS" != "false|true" ]]; then
+  echo "Agent workflow RPC grants are not service-role-only: $AGENT_RPC_GRANTS" >&2
+  exit 1
+fi
+AGENT_WORKFLOW_RESULT="$(psql "$WORKFLOW_TEST_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 <<'SQL'
+select set_config('request.jwt.claim.role','service_role',false);
+select public.gigo_create_agent_workflow(
+  '30000000-0000-4000-8000-000000000003',
+  'scheduled agent integration',
+  null,
+  'agent-cycle-integration-1',
+  '{"version":1,"steps":[{"id":"snapshot","action":"workspace_snapshot","input":{},"idempotency_key":"agent-cycle-integration-step-1"}]}'::jsonb
+)->>'status';
+SQL
+)"
+if [[ "$AGENT_WORKFLOW_RESULT" != *"queued" ]]; then
+  echo "Service-role agent workflow wrapper did not create an owner-bound workflow: $AGENT_WORKFLOW_RESULT" >&2
   exit 1
 fi
 
