@@ -2705,3 +2705,15 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Production authenticated-role DB smoke test for course content, learner enrollment and lesson progress succeeded: one progress row read back at 40%; temporary course, enrollment and progress rows were removed.
 - Production table ACLs and caption RPC permissions were verified after migration 0075. Anonymous table SELECT and RPC EXECUTE are false; authenticated table access and RPC execute are true; caption RPC is SECURITY INVOKER.
 - Remaining end-to-end gate: verify the active Worker version and exercise authenticated HTTP routes in the signed-in app; then inspect the first scheduled AI Brain cycle's job/workflow/readback evidence.
+
+
+## Shared outbound quota migration repair — 2027-01-01 20:08 UTC
+
+- PR #144 merged to `main` as `71a8077c73829e6fbb2bfc51ed591d88457f9b01`.
+- Reproduced migration 0060's SQLSTATE 42601 in a rollback-only production SQL transaction. The root cause was the staged-ramp `CASE` expression in the PL/pgSQL IF condition; parenthesizing the CASE expression resolves the parser error.
+- Migration 0060 now stores `recipient_count` on every attempt and exposes an atomic three-argument reservation RPC that reserves an exact frozen recipient count. The existing two-argument Gmail test-send call remains supported as a one-recipient wrapper. Shared quota is provider-neutral across Gmail, Brevo and Resend, Africa/Lagos-day based, staged 10 → 15 → 20 → 30, and hard-capped at 30.
+- Added a real isolated PostgreSQL integration test covering the initial paused policy, staged increase enforcement, global unpause, mixed-provider shared counting, exact 30-recipient ceiling, atomic over-limit rejection, and no refund for rejected/unknown outcomes.
+- PR checks passed: GiGo checks run 2990 (typecheck, build, DB bundle check, full Node tests and high-severity dependency audit) and Workflow database concurrency run 319 (durable workflow lease concurrency, task idempotency/owner isolation, and shared outbound quota PostgreSQL integration).
+- The corrected migration was also executed inside an explicit BEGIN/ROLLBACK transaction against production to verify all DDL and function bodies parse. The transaction was rolled back; this did not apply migration 0060 or create persistent quota objects. Re-check production table existence and migration ledger before any application.
+- Outbound sending remains disabled. No email or other external message was sent, no provider adapter was activated, no API key or Reply-To setting was changed, and financial execution remains permanently denied. The quota primitive is not a sender.
+- Next: verify the first scheduled AI Brain cycle after its due time; confirm current Worker deployment and authenticated production smoke tests; then plan production application of migration 0060 in correct migration order with a fresh readback. Do not activate a sender as part of migration rollout.
