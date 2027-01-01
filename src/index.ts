@@ -3482,6 +3482,8 @@ export default {
     if (url.pathname === "/api/v1/creative/generate") return handleCreativeGeneration(request, env, headers);
     if (url.pathname === "/api/v1/creative/assets") return handleCreativeAssets(request, env, headers);
 
+    if (url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
+
     const businessRoutes: Record<string, BusinessResource> = { "/api/v1/products": "products", "/api/v1/partners": "partner_candidates", "/api/v1/leads": "leads", "/api/v1/offers": "offers", "/api/v1/marketing/assets": "marketing_assets", "/api/v1/customers/cases": "customer_support_cases", "/api/v1/creative/briefs": "creative_briefs", "/api/v1/creator/videos": "creator_library_videos" };
     const businessResource = businessRoutes[url.pathname];
     if (businessResource) return handleBusinessResource(request, env, headers, businessResource);
