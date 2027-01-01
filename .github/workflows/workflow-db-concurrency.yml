@@ -38,4 +38,4 @@ jobs:
       - name: Exercise real PostgreSQL task-create idempotency and owner isolation
         run: |
           PGPASSWORD=postgres createdb --host=localhost --username=postgres gigo_task_test
-          bash tests/task-create-idempotency.integration.sh
+          bash tests/task-create-idempotency.integration.sh\n      - name: Exercise real PostgreSQL shared outbound recipient quota\n        run: |\n          PGPASSWORD=postgres createdb --host=localhost --username=postgres gigo_outbound_test\n          bash tests/shared-outbound-quota.integration.sh
