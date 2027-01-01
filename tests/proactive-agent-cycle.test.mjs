@@ -20,7 +20,7 @@ function validRequest(status = "in_progress") {
 }
 
 test("proactive agent accepts only a small owner-read-dependent task status workflow", () => {
-  const result = validateAgentCyclePlan(validRequest(), jobId);
+  const result = validateAgentCyclePlan(validRequest(), jobId, new Set([taskId]));
   assert.equal(result.valid, true);
   assert.equal(result.plan.steps[0].action, "workspace_snapshot");
   assert.equal(result.plan.steps[1].action, "tasks_update_status");
@@ -28,23 +28,27 @@ test("proactive agent accepts only a small owner-read-dependent task status work
 });
 
 test("proactive agent never autonomously marks tasks done or cancelled", () => {
-  assert.equal(validateAgentCyclePlan(validRequest("done"), jobId).valid, false);
-  assert.equal(validateAgentCyclePlan(validRequest("cancelled"), jobId).valid, false);
+  assert.equal(validateAgentCyclePlan(validRequest("done"), jobId, new Set([taskId])).valid, false);
+  assert.equal(validateAgentCyclePlan(validRequest("cancelled"), jobId, new Set([taskId])).valid, false);
+});
+
+test("proactive agent cannot update a task absent from the supplied owner context", () => {
+  assert.equal(validateAgentCyclePlan(validRequest(), jobId, new Set()).valid, false);
 });
 
 test("proactive task updates must depend on a prior owner-scoped read", () => {
   const request = validRequest();
   request.plan.steps[1].depends_on = [];
-  assert.equal(validateAgentCyclePlan(request, jobId).valid, false);
+  assert.equal(validateAgentCyclePlan(request, jobId, new Set([taskId])).valid, false);
 });
 
 test("proactive agent rejects external, unsupported and oversized workflow plans", () => {
   const external = validRequest();
   external.plan.steps[1].action = "outreach_send";
-  assert.equal(validateAgentCyclePlan(external, jobId).valid, false);
+  assert.equal(validateAgentCyclePlan(external, jobId, new Set([taskId])).valid, false);
   const oversized = validRequest();
   oversized.plan.steps.push({ id: "extra", action: "tasks_list", input: {} }, { id: "extra2", action: "tasks_list", input: {} });
-  assert.equal(validateAgentCyclePlan(oversized, jobId).valid, false);
+  assert.equal(validateAgentCyclePlan(oversized, jobId, new Set([taskId])).valid, false);
 });
 
 test("scheduled AI Brain cycles use the private owner context and service-only durable workflow RPC", async () => {
