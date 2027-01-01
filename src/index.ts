@@ -1105,6 +1105,26 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   const userFilter = "&user_id=eq." + encodeURIComponent(ownerId);
   const apiError = (result: CreatorApiResult, fallback: string) => json({ error: { code: "CREATOR_STORAGE_FAILED", message: result.status >= 500 ? fallback : (isJsonRecord(result.payload) && typeof result.payload.message === "string" ? result.payload.message : fallback) } }, result.status >= 500 ? 502 : result.status, headers);
 
+  if(path === "/api/v1/creator/learner/progress") {
+    if(request.method!=="POST")return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use POST to save learner progress."}},405,headers);
+    const input=await readJson(request);
+    if(!input||typeof input.enrollment_id!=="string"||!/^[0-9a-f-]{36}$/i.test(input.enrollment_id)
+      ||typeof input.lesson_key!=="string"||!/^[A-Za-z0-9_-]{1,120}$/.test(input.lesson_key)
+      ||!["not_started","in_progress","completed","blocked"].includes(String(input.status))
+      ||!Number.isInteger(input.percent_complete)||Number(input.percent_complete)<0||Number(input.percent_complete)>100
+      ||(input.checkpoint_response!==undefined&&input.checkpoint_response!==null&&(typeof input.checkpoint_response!=="string"||input.checkpoint_response.length>5000))) {
+      return json({error:{code:"INVALID_LEARNER_PROGRESS",message:"Provide a valid enrollment, lesson key, status and completion percentage."}},400,headers);
+    }
+    const enrollment=await creatorApi(env,token,"/rest/v1/creator_course_enrollments?select=id,user_id,course_id&id=eq."+encodeURIComponent(input.enrollment_id)+"&learner_user_id=eq."+encodeURIComponent(ownerId)+"&status=eq.active&limit=1");
+    if(!enrollment.ok)return apiError(enrollment,"Could not verify your active course enrollment.");
+    const row=Array.isArray(enrollment.payload)?enrollment.payload[0] as JsonRecord|undefined:undefined;
+    if(!row)return json({error:{code:"COURSE_ENROLLMENT_NOT_FOUND",message:"No active enrollment was found for this account."}},404,headers);
+    const body={user_id:row.user_id,course_id:row.course_id,enrollment_id:row.id,lesson_key:input.lesson_key,status:input.status,percent_complete:input.percent_complete,checkpoint_response:typeof input.checkpoint_response==="string"?input.checkpoint_response:null,completed_at:input.status==="completed"?new Date().toISOString():null,updated_at:new Date().toISOString()};
+    const saved=await creatorApi(env,token,"/rest/v1/creator_course_progress?on_conflict=enrollment_id,lesson_key","POST",body,"resolution=merge-duplicates,return=representation");
+    if(!saved.ok)return apiError(saved,"Could not save learner progress.");
+    return json({data:Array.isArray(saved.payload)?saved.payload[0]??null:saved.payload},200,headers);
+  }
+
   if(path === "/api/v1/creator/learner/courses") {
     if(request.method!=="GET")return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use GET to view purchased courses."}},405,headers);
     let email:string|null=null;
@@ -3616,7 +3636,7 @@ export default {
     if (url.pathname === "/api/v1/creative/generate") return handleCreativeGeneration(request, env, headers);
     if (url.pathname === "/api/v1/creative/assets") return handleCreativeAssets(request, env, headers);
 
-    if (url.pathname === "/api/v1/creator/learner/courses" || url.pathname === "/api/v1/creator/partner-authorizations" || /^\/api\/v1\/creator\/partner-authorizations\/[0-9a-f-]{36}$/i.test(url.pathname) || url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
+    if (url.pathname === "/api/v1/creator/learner/courses" || url.pathname === "/api/v1/creator/learner/progress" || url.pathname === "/api/v1/creator/partner-authorizations" || /^\/api\/v1\/creator\/partner-authorizations\/[0-9a-f-]{36}$/i.test(url.pathname) || url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
 
     const businessRoutes: Record<string, BusinessResource> = { "/api/v1/products": "products", "/api/v1/partners": "partner_candidates", "/api/v1/leads": "leads", "/api/v1/offers": "offers", "/api/v1/marketing/assets": "marketing_assets", "/api/v1/customers/cases": "customer_support_cases", "/api/v1/creative/briefs": "creative_briefs", "/api/v1/creator/videos": "creator_library_videos" };
     const businessResource = businessRoutes[url.pathname];
