@@ -2754,3 +2754,14 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 ### Verification boundaries
 - The Cloudflare Worker HTTP endpoint could not be independently fetched through the available web retrieval route; this is not a confirmed outage. Cloudflare dashboard screenshot / signed-in browser smoke test is still needed to prove the active Worker version and authenticated API behaviour.
 - No provider quota was consumed, no outbound message was sent, and no financial action occurred during this checkpoint.
+
+
+## External provider readiness and safe verification — 2027-01-01
+
+- Added read-only Brevo account, sender and sender-domain verification using only GET calls. No email-sending endpoint is added; outbound delivery remains disabled.
+- Added a read-only Telegram bot-profile/webhook health check and Settings controls for Telegram, Whop, Maxun and Brevo verification.
+- Settings and the Assistant `integrations_readiness` tool now expose owner-scoped collection provider status, quota state and last health-check timestamps without returning credential values.
+- The scheduled AI Brain context now includes provider statuses and is instructed to treat configured/unverified/quota-required providers as unavailable.
+- Added `BREVO_API_KEY` (secret) and `BREVO_SENDER_EMAIL` (variable) bindings; their production presence is not yet verified. Add these in Cloudflare Worker settings if absent; never paste API keys into chat.
+- Apify, Decodo and GiGo Safe HTTP Batch remain configured but not health-verified. The GitHub Actions provider-health workflow is manual; Decodo probe consumes one request. Gmail OAuth remains unconnected, Maxun is not deployed, and Whop remains paused pending verification.
+- See `docs/EXTERNAL_PROVIDER_READINESS.md` for the provider matrix and owner steps. This branch is pending CI/merge and Worker deployment.
