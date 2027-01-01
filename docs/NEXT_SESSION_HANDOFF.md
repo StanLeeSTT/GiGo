@@ -2684,3 +2684,14 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Production ACL inspection found anon SELECT privileges on the creator tables despite owner-only RLS policies. Follow-up migration 0075 revokes anon table access, explicitly grants authenticated/service_role access, and converts `gigo_replace_creator_caption_cues` to SECURITY INVOKER so it operates within the caller's RLS context.
 - Migration 0075 is pending CI and production application. Do not declare creator-course production ready until anonymous table grants are false, the caption RPC is SECURITY INVOKER, and authenticated caption import/readback passes.
 - Existing baseline Supabase advisor warnings remain; the new caption RPC warning should disappear after migration 0075.
+
+
+## Creator-course security hardening complete — 2027-01-01
+
+- PR #142 merged as `2b2c663c02cc358a0a8b36b72a701a3c9da57ae3`; isolated PostgreSQL integration passed, including authenticated-role caption replacement and anonymous table privilege assertions.
+- Production migration 0075 `harden_creator_course_permissions` applied successfully.
+- Production ACL verification: all ten creator library/course/caption/enrollment/progress tables have RLS enabled; anon SELECT is false; authenticated SELECT and INSERT are true; service_role SELECT is true.
+- Production caption RPC verification: `gigo_replace_creator_caption_cues` is SECURITY INVOKER; anon EXECUTE false; authenticated EXECUTE true; service_role EXECUTE false.
+- Authenticated production DB smoke test successfully inserted two timestamped caption cues, read back cue_count=2, and removed the temporary test video; readback confirmed zero temporary rows remain.
+- Supabase security advisor count returned to the prior baseline: 11 authenticated SECURITY DEFINER function warnings, six RLS-enabled tables without policies, and leaked-password protection disabled. No creator caption RPC warning remains.
+- Remaining creator-course production gate: deploy the latest Worker code, then test the authenticated HTTP video metadata, caption import, AI course generation, Markdown export, and learner progress endpoints end-to-end.
