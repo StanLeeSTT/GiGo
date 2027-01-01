@@ -90,6 +90,7 @@ function handleExecutionEvent(event){
 async function streamAssistantChat(text){
  let token=sessionStorage.getItem("gigo_access_token");
  if(!token){location.replace("/login");throw new Error("Sign in required.");}
+ const requestId=crypto.randomUUID();
  const controller=typeof AbortController!=="undefined"?new AbortController():null;
  const requestSignal=typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):controller?.signal;
  const fallbackTimer=controller&&!(typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function")?setTimeout(()=>controller.abort(),180000):null;
