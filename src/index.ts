@@ -8,6 +8,7 @@ import { handleAssistantChat } from "./assistant/runtime";
 import { buildIntegrationReadiness } from "./assistant/readiness";
 import { providerPoolStatus } from "./assistant/providers";
 import { handleMaxunRequest } from "./integrations/maxun";
+import { verifyBrevoAccount } from "./integrations/brevo";
 import { listCollectionProviders, getCollectionProviderVerificationSummary } from "./collection/registry";
 import { assessYouTubeCollectionItem } from "./collection/creator-scoring";
 import { listCollectionActors, getCollectionActor } from "./collection/actors";
@@ -2310,6 +2311,16 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("origin");
     const headers = corsHeaders(origin, env);
+
+    if (url.pathname === "/api/v1/integrations/brevo/verify") {
+      if (request.method !== "GET") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use GET for read-only Brevo verification." } },405,headers);
+      const token = bearerToken(request);
+      if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to verify the Brevo connection." } },401,headers);
+      const userId = await verifiedUserId(token,env);
+      if (!userId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } },401,headers);
+      const health = await verifyBrevoAccount(env);
+      return json({ data: { ...health, sending_enabled: false, sends_performed: 0 } },200,headers);
+    }
 
     const isGmailOAuthCallback = url.pathname === "/api/v1/integrations/gmail/callback";
     if (request.method === "OPTIONS") {
