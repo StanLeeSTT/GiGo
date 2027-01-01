@@ -155,10 +155,20 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
     if (!isObject(args.plan)) return { error: "A version-1 workflow plan is required." };
     const validation = validateWorkflowPlan(args.plan, classifyToolAction);
     if (!validation.valid) return { error: "Workflow plan validation failed.", validation_errors: validation.errors };
-    const supportedActions = new Set(["projects_list","tasks_list","research_list","products_list","partners_list","leads_list","offers_list","workspace_snapshot"]);
+    const supportedReadActions = new Set(["projects_list","tasks_list","research_list","products_list","partners_list","leads_list","offers_list","workspace_snapshot"]);
+    const supportedInternalActions = new Set(["tasks_update_status"]);
     const steps = Array.isArray(args.plan.steps) ? args.plan.steps as Row[] : [];
-    if (steps.some(step => !supportedActions.has(String(step.action)) || (isObject(step.input) && Object.keys(step.input).length > 0))) {
-      return { error: "Only the supported read-only workspace actions with empty input objects can currently be saved in a workflow." };
+    for (const step of steps) {
+      const action = String(step.action);
+      if (supportedReadActions.has(action)) {
+        if (!isObject(step.input) || Object.keys(step.input).length !== 0) return { error: "Read-only workflow steps require an empty input object." };
+      } else if (supportedInternalActions.has(action)) {
+        if (!isObject(step.input) || Object.keys(step.input).sort().join(",") !== "status,task_id" || !validUuid(step.input.task_id) || !["todo","in_progress","blocked","done","cancelled"].includes(String(step.input.status))) {
+          return { error: "tasks_update_status requires exactly task_id (a valid task UUID) and a supported status." };
+        }
+      } else {
+        return { error: "This workflow action is not enabled for durable execution." };
+      }
     }
     const suppliedKey = args.idempotency_key;
     const idempotencyKey = suppliedKey === undefined
