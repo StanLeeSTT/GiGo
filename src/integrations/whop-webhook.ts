@@ -64,25 +64,20 @@ export async function handleWhopWebhookRoute(
   }
 
   try {
-    await persist(
-      "/rest/v1/whop_payment_events?on_conflict=user_id%2Cwhop_event_id",
-      "POST",
-      {
-        user_id: ownerId,
-        whop_event_id: event.eventId,
-        event_type: event.eventType,
-        payment_id: event.paymentId,
-        product_id: event.productId,
-        plan_id: event.planId,
-        partner_id: event.partnerId,
-        amount: event.amount,
-        currency: event.currency,
-        payment_status: event.paymentStatus,
-        occurred_at: event.occurredAt,
-        safe_metadata: event.safeMetadata
-      },
-      "resolution=ignore-duplicates,return=minimal"
-    );
+    const emailHash = event.buyerEmail
+      ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(event.buyerEmail)))].map(byte => byte.toString(16).padStart(2,"0")).join("")
+      : null;
+    await persist("/rest/v1/whop_payment_events?on_conflict=user_id%2Cwhop_event_id","POST",{
+      user_id: ownerId, whop_event_id: event.eventId, event_type: event.eventType,
+      payment_id: event.paymentId, product_id: event.productId, plan_id: event.planId,
+      partner_id: event.partnerId, amount: event.amount, currency: event.currency,
+      payment_status: event.paymentStatus, buyer_whop_user_id: event.buyerWhopUserId,
+      buyer_email_sha256: emailHash, occurred_at: event.occurredAt, safe_metadata: event.safeMetadata
+    },"resolution=ignore-duplicates,return=minimal");
+    // A separate idempotent RPC creates/revokes access. Return 503 on transient
+    // failure so Whop retries; unique owner/payment keys prevent duplicate access.
+    await persist("/rest/v1/rpc/gigo_apply_whop_course_entitlement","POST",
+      { p_user_id: ownerId, p_whop_event_id: event.eventId },"return=representation");
     return new Response(null, { status: 204, headers });
   } catch {
     return json({ error: { code: "WHOP_EVENT_STORE_FAILED", message: "Verified Whop event could not be saved; the provider may retry delivery." } }, 503, headers);
