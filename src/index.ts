@@ -1288,7 +1288,9 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     responseHeaders.set("content-disposition",'attachment; filename="'+filename+'"');
     responseHeaders.set("content-length",String(bytes.length));
     responseHeaders.set("cache-control","private, no-store");
-    return new Response(bytes,{status:200,headers:responseHeaders});
+    const responseBody = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(responseBody).set(bytes);
+    return new Response(responseBody,{status:200,headers:responseHeaders});
   }
 
   if (subresource === "export" && request.method === "GET") {
