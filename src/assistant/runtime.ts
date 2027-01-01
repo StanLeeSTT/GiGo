@@ -127,15 +127,15 @@ function validUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-async function taskCreateIdempotencyKey(ownerId: string, messageId: string | undefined, toolCallIdentity: string | undefined): Promise<string | null> {
-  if (!messageId || !validUuid(messageId) || !toolCallIdentity) return null;
-  const material = new TextEncoder().encode(`gigo-task-create:v1:${ownerId}:${messageId}:${toolCallIdentity}`);
+async function taskCreateIdempotencyKey(ownerId: string, requestIdentity: string | undefined, toolCallIdentity: string | undefined): Promise<string | null> {
+  if (!requestIdentity || !validUuid(requestIdentity) || !toolCallIdentity) return null;
+  const material = new TextEncoder().encode(`gigo-task-create:v1:${ownerId}:${requestIdentity}:${toolCallIdentity}`);
   const digest = await crypto.subtle.digest("SHA-256", material);
   const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   return "assistant-task:" + hex;
 }
 
-async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, token: string, ownerId: string, excludedMessageId?: string, toolCallIdentity?: string): Promise<Row> {
+async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, token: string, ownerId: string, excludedMessageId?: string, toolCallIdentity?: string, requestIdentity?: string): Promise<Row> {
   if (name === "workflows_list") {
     const workflows = await db(env, token, "/rest/v1/workflows?select=id,name,description,status,plan_version,started_at,finished_at,created_at,updated_at&order=created_at.desc&limit=50") as Row[];
     return { workflows: Array.isArray(workflows) ? workflows : [], execution_state: env.WORKFLOW_EXECUTOR_ENABLED === "true" ? "workflow_executor_enabled; inspect persisted step statuses" : "workflow_executor_disabled; queued plans are not executing" };
@@ -744,7 +744,7 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
     if (!["low", "normal", "high", "urgent"].includes(String(priority))) return { error: "Invalid task priority." };
     const dueAt = args.due_at ?? null;
     if (dueAt !== null && (typeof dueAt !== "string" || !Number.isFinite(Date.parse(dueAt)))) return { error: "due_at must be a valid date or null." };
-    const idempotencyKey = await taskCreateIdempotencyKey(ownerId, excludedMessageId, toolCallIdentity);
+    const idempotencyKey = await taskCreateIdempotencyKey(ownerId, requestIdentity, toolCallIdentity);
     if (!idempotencyKey) return { error: "A stable persisted message/tool-call identity is unavailable. Task creation was denied rather than risk a duplicate." };
     const result = await db(env, token, "/rest/v1/rpc/gigo_create_task", "POST", {
       p_idempotency_key: idempotencyKey,
@@ -1002,6 +1002,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
   } catch { return response({ error: { code: "INVALID_BODY", message: "Send a valid JSON body." } }, 400); }
   const userMessage = typeof input.message === "string" ? input.message.trim() : "";
   const suppliedId = typeof input.conversation_id === "string" ? input.conversation_id : null;
+  const requestIdentity = typeof input.request_id === "string" && validUuid(input.request_id) ? input.request_id : undefined;
   if (!userMessage || userMessage.length > 12000) return response({ error: { code: "INVALID_MESSAGE", message: "Message must contain 1–12,000 characters." } }, 400);
   if (suppliedId && !validUuid(suppliedId)) return response({ error: { code: "INVALID_CONVERSATION", message: "Conversation ID is invalid." } }, 400);
 
@@ -1023,8 +1024,20 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
       conversationId = created[0].id as string;
     }
 
-    const insertedUserRows = await db(env, token, "/rest/v1/assistant_messages?select=id", "POST", { user_id: ownerId, conversation_id: conversationId, role: "user", content: userMessage, metadata: {} }) as Row[];
-    const currentMessageId = typeof insertedUserRows?.[0]?.id === "string" ? insertedUserRows[0].id : undefined;
+    let currentMessageId: string | undefined;
+    if (requestIdentity) {
+      const savedRequest = await db(env, token, "/rest/v1/rpc/gigo_get_or_create_assistant_message", "POST", {
+        p_request_id: requestIdentity,
+        p_conversation_id: conversationId,
+        p_content: userMessage
+      }) as Row;
+      const savedMessage = isObject(savedRequest) && isObject(savedRequest.message) ? savedRequest.message : null;
+      currentMessageId = savedMessage && typeof savedMessage.id === "string" ? savedMessage.id : undefined;
+      if (!currentMessageId) throw new Error("Could not recover the persisted chat request.");
+    } else {
+      const insertedUserRows = await db(env, token, "/rest/v1/assistant_messages?select=id", "POST", { user_id: ownerId, conversation_id: conversationId, role: "user", content: userMessage, metadata: {} }) as Row[];
+      currentMessageId = typeof insertedUserRows?.[0]?.id === "string" ? insertedUserRows[0].id : undefined;
+    }
     const [history, memory] = await Promise.all([
       db(env, token, `/rest/v1/assistant_messages?select=id,role,content&conversation_id=eq.${encodeURIComponent(conversationId!)}&order=created_at.desc&limit=24`),
       db(env, token, "/rest/v1/memory_items?select=id,category,content,source,confidence,updated_at,is_active&is_active=eq.true&order=updated_at.desc&limit=100")
@@ -1162,7 +1175,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
             result = { error: "The required autonomy audit could not be written. The tool action was not executed.", autonomy_action: gate.action };
           } else {
             try {
-              result = await executeTool(name, args, env, token, ownerId, currentMessageId, `round-${round}-call-${callIndex}`);
+              result = await executeTool(name, args, env, token, ownerId, currentMessageId, `round-${round}-call-${callIndex}`, requestIdentity);
             } catch {
               result = { error: "The requested workspace operation failed. No success is being reported." };
             }
