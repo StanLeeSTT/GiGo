@@ -224,7 +224,7 @@ async function callWhopRoute(payload, options = {}) {
   };
   const persist = async (path, method, storedBody, prefer) => {
     writes.push({ url: path, method, headers: { prefer }, body: JSON.stringify(storedBody) });
-    if (options.databaseFailure) throw new Error("database unavailable");
+    if (options.databaseFailure || (options.entitlementFailure && path.includes("gigo_apply_whop_course_entitlement"))) throw new Error("database unavailable");
   };
   const response = await handleWhopWebhookRoute(request, ROUTE_ENV, new Headers(), persist, jsonResponse);
   const responseText = await response.text();
@@ -313,4 +313,17 @@ test("Whop route returns retryable 503 when the verified event cannot be persist
   assert.equal(result.status, 503);
   assert.equal(result.body.error.code, "WHOP_EVENT_STORE_FAILED");
   assert.equal(result.writes.length, 1);
+});
+
+
+test("Whop route asks the provider to retry when entitlement processing fails after event storage", async () => {
+  const result = await callWhopRoute({
+    type: "payment.succeeded", account_id: ROUTE_ACCOUNT_ID,
+    data: { id: "pay_entitlement_retry", customer: { email: "buyer@example.com" }, product_id: "prod_course", plan_id: "plan_course" }
+  }, { entitlementFailure: true });
+  assert.equal(result.status, 503);
+  assert.equal(result.body.error.code, "WHOP_EVENT_PROCESSING_FAILED");
+  assert.equal(result.writes.length, 2);
+  assert.match(result.writes[0].url, /whop_payment_events/);
+  assert.match(result.writes[1].url, /gigo_apply_whop_course_entitlement/);
 });
