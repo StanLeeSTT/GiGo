@@ -194,3 +194,10 @@ The intended partner-led flow is:
 ### UX correction — partner acceptance belongs in outreach
 
 The separate authorization form has been removed from Product Studio. Partners & Outreach now contains the acceptance record, explaining that the partner's agreed video references and permitted captions will be used to create an original course, sold through Whop, with the partner sharing the purchase link. The record captures written acceptance evidence, covered platforms, explicit course-derivation/commercial-sale/link-promotion agreement and negotiated restrictions (including revenue share, costs, source/video scope and duties). Product Studio selects the partner and automatically binds the active agreement; the user does not re-enter the same authorization there. A general partnership response without those explicit terms must not be treated as course-commercial permission.
+
+
+## Verified Whop purchase fulfilment and learner access — implementation in progress
+
+Migration 0079 adds a server-only course entitlement ledger. The signed Whop webhook now hashes a valid buyer email before persistence (raw email is not stored), stores the provider buyer ID when present, persists the verified event idempotently, and invokes an idempotent service-role RPC. Only a published GiGo distribution matching both the exact Whop product ID and variant/plan ID can create access. Refund and dispute events revoke active entitlements. A missing buyer identity leaves the sale recorded but does not silently grant access.
+
+Migration 0080 adds learner read policies for course content, tied to an active entitlement. The learner library endpoint requires a confirmed Supabase email, hashes that verified email, claims matching active purchases, creates the learner enrollment and returns only entitled course content. The portal endpoint is `GET /api/v1/creator/learner/courses`. Learner-facing UI and progress-write endpoints remain outstanding. These migrations are branch-only until CI and database review pass; no production schema changes or real Whop events have been applied/tested for this milestone.
