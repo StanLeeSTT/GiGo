@@ -13,6 +13,9 @@ test("Analytics dashboard includes the full saved-workflow snapshot", () => {
   ]) assert.ok(script.includes(path), "missing analytics source: " + path);
   for (const label of ["Marketing drafts","Creative briefs","Support cases","Approved campaigns"]) assert.ok(script.includes(label));
   assert.ok(script.includes("Promise.allSettled"));
+  assert.ok(page.includes('id="analytics-operations-chart"'));
+  assert.ok(page.includes('id="analytics-recent-events"'));
+  assert.ok(script.includes("renderOperationsActivity"));
 });
 
 test("Analytics page does not promise unsupported financial reporting", () => {
