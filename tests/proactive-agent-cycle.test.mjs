@@ -59,7 +59,7 @@ test("scheduled AI Brain cycles use the private owner context and service-only d
   assert.match(source, /callAIModel\(env,[\s\S]*?\[AGENT_CYCLE_TOOL\], true\)/);
   assert.match(source, /gigo_create_agent_workflow/);
   assert.match(source, /agent_workflow_request/);
-  assert.match(source, /status !== "in_progress" && input\.status !== "blocked"/);
+  assert.match(validator, /input\.status !== "in_progress" && input\.status !== "blocked"/);
   assert.match(migration, /request\.jwt\.claim\.role/);
   assert.match(migration, /grant execute on function public\.gigo_create_agent_workflow[\s\S]*to service_role/);
   assert.match(migration, /from public, anon, authenticated, service_role/);
