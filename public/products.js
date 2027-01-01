@@ -82,6 +82,8 @@ async function loadCreatorCourses(){
   creatorCourses=await api.request("/api/v1/creator/courses")||[];
   courseList.innerHTML=creatorCourses.map(course=>'<article class="module-workbench"><div class="workbench-state"><span class="state-dot"></span><strong>'+esc(course.status)+'</strong></div><h3>'+esc(course.title)+'</h3><p>'+esc(course.promised_outcome||"Outcome not set")+'</p><p>'+esc(course.target_audience||"Audience not set")+'</p><small>'+(course.quality_report?.eligibleForCommercialRelease?"Commercial review gate passed":"Editorial review required")+'</small><div class="form-row"><button class="secondary-button" type="button" data-course-edit="'+esc(course.id)+'">Edit lessons</button><button class="secondary-button" type="button" data-course-export="'+esc(course.id)+'">Export Markdown</button><button class="secondary-button" type="button" data-course-docx="'+esc(course.id)+'">Word DOCX</button></div></article>').join("")||'<p class="welcome-copy">No guided courses yet. Import captions and generate your first course.</p>';
   const options=creatorCourses.map(course=>'<option value="'+esc(course.id)+'">'+esc(course.title)+'</option>').join("");
+  document.querySelector("#creator-distribution-course").innerHTML=creatorCourses.filter(course=>course.partner_candidate_id&&["ready","commercial_review"].includes(course.status)).map(course=>'<option value="'+esc(course.id)+'">'+esc(course.title)+'</option>').join("")||'<option value="">No ready partner courses</option>';
+  await loadCourseDistributions();
   document.querySelector("#creator-enrollment-course").innerHTML=options;
   if(creatorCourses.length) await loadEnrollments(creatorCourses[0].id);
  }catch(error){courseStatus.textContent=error.message||"Could not load creator courses.";}
@@ -178,3 +180,25 @@ progressForm.addEventListener("submit",async event=>{
  }catch(error){progressStatus.textContent=error.message||"Could not save learner progress.";}
 });
 loadCreatorCourses();
+
+const distributionForm=document.querySelector("#creator-distribution-form");
+const distributionStatus=document.querySelector("#creator-distribution-status");
+const distributionList=document.querySelector("#creator-distribution-list");
+async function loadCourseDistributions(){
+ try{
+  const rows=await api.request("/api/v1/creator/course-distributions")||[];
+  distributionList.innerHTML=rows.map(row=>'<article class="data-card"><div><strong>'+esc(row.status)+'</strong><p>Price: '+esc(String(row.price_amount))+' '+esc(row.price_currency)+'</p><small>Course '+esc(row.course_id)+' · Whop product '+esc(row.whop_product_id||"not created")+'</small><p>'+esc(row.checkout_url||"No checkout link yet. Publishing approvals are still required.")+'</p></div></article>').join("")||'<div class="empty-card">No Whop distribution drafts yet.</div>';
+ }catch(error){distributionStatus.textContent=error.message||"Could not load distribution drafts.";}
+}
+distributionForm.addEventListener("submit",async event=>{
+ event.preventDefault();const data=Object.fromEntries(new FormData(distributionForm).entries()),button=distributionForm.querySelector("button");
+ button.disabled=true;distributionStatus.textContent="Saving private distribution draft…";
+ try{
+  await api.request("/api/v1/creator/course-distributions",{method:"POST",body:JSON.stringify({
+   course_id:data.course_id,price_amount:Number(data.price_amount),price_currency:data.price_currency,idempotency_key:"course-dist-"+crypto.randomUUID()
+  })});
+  distributionStatus.textContent="Distribution draft saved. No Whop listing or checkout has been created.";
+  await loadCourseDistributions();
+ }catch(error){distributionStatus.textContent=error.message||"Could not prepare the distribution draft.";}
+ finally{button.disabled=false;}
+});
