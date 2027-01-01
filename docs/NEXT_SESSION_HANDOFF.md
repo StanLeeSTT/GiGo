@@ -2549,3 +2549,12 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - Next: run exact-head CI; inspect the SQL and add real PostgreSQL integration tests for duplicate concurrent RPC calls, replay, conflicting payload, request-id collision, cross-owner isolation, RLS and grants. Do not merge until these pass.
 - Migration 0070 has NOT been applied to production; no production Supabase mutation or Cloudflare deployment. Keep workflow-step execution read-only/gated, do not apply migration 0069, and keep external messaging/publishing gated and financial execution hard-denied.
 - Temporary live smoke-test task `47bf899f-c987-4619-ad4d-ca5686132646` remains `in_progress` pending owner's explicit done/cancel choice.
+
+
+## 2027-01-01 — task idempotency integration coverage added
+
+- PR #134 includes a new real-PostgreSQL integration script `tests/task-create-idempotency.integration.sh`, run in a separate fresh DB by `.github/workflows/workflow-db-concurrency.yml`. Coverage: owner-scoped same-key replay, payload mismatch rejection, cross-owner isolation, chat request UUID replay/conflict, function grants, and concurrent two-session create convergence.
+- First attempt failed at CI database creation because `createdb` tried a Unix socket. Fixed workflow command to use explicit TCP host, user and password. Latest workflow run must be checked for task migration/integration pass; do not infer success from prior workflow-lease concurrency tests.
+- Exact-head GiGo checks and separate typecheck workflow passed at commit `4ca7a71503eb76c36c3247091af2bfb7877d1be1` (typecheck/build/DB bundle/full npm tests/dependency audit). That head preceded the TCP fix, and the task-specific PostgreSQL test had not yet completed successfully at that point.
+- Latest code/workflow head at checkpoint: `d186217b5c6d5b1016532b7af90af75beb6f2055`; PR #134 remains open/unmerged. Refresh latest PR head and all required checks before proceeding. No production migration applied and no Worker deployment.
+- Next: resolve any task-specific PostgreSQL integration failures; run all required checks on exact final head; inspect migration/RPC and verify function grants, RLS, concurrent behavior. Only after passing review should PR #134 be considered for merge. Migration 0070 still requires explicit owner approval before production application.
