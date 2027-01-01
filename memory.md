@@ -4342,3 +4342,13 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Authenticated production DB smoke test successfully inserted two timestamped caption cues, read back cue_count=2, and removed the temporary test video; readback confirmed zero temporary rows remain.
 - Supabase security advisor count returned to the prior baseline: 11 authenticated SECURITY DEFINER function warnings, six RLS-enabled tables without policies, and leaked-password protection disabled. No creator caption RPC warning remains.
 - Remaining creator-course production gate: deploy the latest Worker code, then test the authenticated HTTP video metadata, caption import, AI course generation, Markdown export, and learner progress endpoints end-to-end.
+
+
+## Continuous AI Brain schedule and creator-course production smoke tests — 2027-01-01
+
+- Cloudflare Workers production build for creator-course + proactive AI Brain merge commit `aa955875eac03e7c16d70b6a192713c3340f172f` completed successfully. This confirms the main Worker build/deploy pipeline accepted the merged code; exact active Worker version ID still needs dashboard confirmation.
+- A single enabled owner schedule named `GiGo Continuous AI Brain Cycle` exists in `operation_schedules`, type `interval`, interval 30 minutes, job type `custom`, input `{"agent_cycle":true}`. It was created at 19:49:35 UTC; first scheduled run was due at 20:19:35 UTC. Do not insert a duplicate. Verify `last_run_at`, matching jobs and any created workflow after the due time.
+- Production authenticated-role DB smoke test for caption import succeeded: two timestamped cues stored and read back; temporary source row and cues cleaned up.
+- Production authenticated-role DB smoke test for course content, learner enrollment and lesson progress succeeded: one progress row read back at 40%; temporary course, enrollment and progress rows were removed.
+- Production table ACLs and caption RPC permissions were verified after migration 0075. Anonymous table SELECT and RPC EXECUTE are false; authenticated table access and RPC execute are true; caption RPC is SECURITY INVOKER.
+- Remaining end-to-end gate: verify the active Worker version and exercise authenticated HTTP routes in the signed-in app; then inspect the first scheduled AI Brain cycle's job/workflow/readback evidence.
