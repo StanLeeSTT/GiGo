@@ -16,9 +16,14 @@ const api=window.GIGO_API,form=document.querySelector("#assistant-form"),input=d
 }
 let executionSequence=0;
 const pendingTraceRows=new Map();
+const workflowRows=new Map();
+const activeWorkflowRows=new Map();
 function resetExecutionView(){
- executionSequence=0;pendingTraceRows.clear();
+ executionSequence=0;pendingTraceRows.clear();workflowRows.clear();activeWorkflowRows.clear();
  const trace=document.querySelector("#tool-activity");
+ const timeline=document.querySelector("#workflow-timeline");
+ if(timeline)timeline.innerHTML=`<div class="workflow-empty"><span class="workflow-empty-orbit"></span><span>GiGo workflow steps will appear here as they run.</span></div>`;
+ const summary=document.querySelector("#workflow-summary");if(summary)summary.textContent="Planning next action";
  if(trace)trace.innerHTML='<div class="trace-empty">Live tool activity will appear here.</div>';
  document.querySelector("#tool-count").textContent="0 steps";
  document.querySelector("#execution-progress-fill").style.width="0%";
@@ -41,6 +46,27 @@ function addExecutionTrace(event,statusLabel){
  while(trace.children.length>8)trace.lastElementChild.remove();
  return row;
 }
+
+function addWorkflowStep(event,status){
+ const timeline=document.querySelector("#workflow-timeline");if(!timeline)return null;
+ timeline.querySelector(".workflow-empty")?.remove();
+ const row=document.createElement("article");row.className="workflow-step is-"+status;
+ const marker=document.createElement("span");marker.className="workflow-step-marker";marker.textContent=status==="running"?"↻":status==="completed"?"✓":status==="failed"?"!":"—";
+ const body=document.createElement("div");body.className="workflow-step-body";
+ const title=document.createElement("strong");title.textContent=String(event.name||"Workspace action").replace(/_/g," ");
+ const detail=document.createElement("small");detail.textContent=String(event.module||"Workspace")+" · "+status.toUpperCase();
+ const stamp=document.createElement("time");stamp.textContent=new Date().toLocaleTimeString();
+ body.append(title,detail);row.append(marker,body,stamp);timeline.appendChild(row);
+ const summary=document.querySelector("#workflow-summary");if(summary)summary.textContent=timeline.querySelectorAll(".workflow-step").length+" recorded step(s)";
+ return row;
+}
+function setWorkflowStepStatus(row,status,event){
+ if(!row)return;
+ row.classList.remove("is-running","is-completed","is-failed","is-skipped","is-unknown");row.classList.add("is-"+status);
+ const marker=row.querySelector(".workflow-step-marker");if(marker)marker.textContent=status==="completed"?"✓":status==="failed"?"!":status==="skipped"?"—":"?";
+ const detail=row.querySelector("small");if(detail)detail.textContent=(String(event?.module||"Workspace")+" · "+status.replace(/_/g," ").toUpperCase()+(status==="failed"&&event?.reason?" — "+String(event.reason).slice(0,140):""));
+ const stamp=row.querySelector("time");if(stamp)stamp.textContent=status==="unknown"?"Outcome not confirmed":new Date().toLocaleTimeString();
+}
 function handleExecutionEvent(event){
  if(!event||typeof event!=="object")return;
  const state=document.querySelector("#console-state");
@@ -50,6 +76,9 @@ function handleExecutionEvent(event){
  const fill=document.querySelector("#execution-progress-fill");
  if(event.type==="tool_started"){
   executionSequence++;
+  const workflowRow=addWorkflowStep(event,"running");
+  workflowRows.set(executionSequence,workflowRow);
+  activeWorkflowRows.set(String(event.name||"workspace_tool"),workflowRow);
   const module=String(event.module||"Workspace");
   const moduleNode=Array.from(document.querySelectorAll("[data-workspace-module]")).find(node=>node.dataset.workspaceModule===module);
   if(moduleNode){
@@ -75,12 +104,18 @@ function handleExecutionEvent(event){
   const row=pendingTraceRows.get(String(event.name||"workspace_tool"));
   if(row){const meta=row.querySelector("small"),dot=row.querySelector(".trace-dot");if(meta)meta.textContent=module+" · "+(event.status==="completed"?"COMPLETE":"FAILED");if(dot)dot.className="trace-dot "+(event.status==="completed"?"done":"failed");}
   pendingTraceRows.delete(String(event.name||"workspace_tool"));
+  const activeRow=activeWorkflowRows.get(String(event.name||"workspace_tool"));
+  setWorkflowStepStatus(activeRow,event.status==="completed"?"completed":"failed",event);
+  activeWorkflowRows.delete(String(event.name||"workspace_tool"));
   caption.textContent=event.status==="completed"?"Tool completed":"Tool failed";
   document.querySelector("#module-map-state").textContent=module+" · "+(event.status==="completed"?"Complete":"Needs attention");
  }else if(event.type==="tool_skipped"){
   addExecutionTrace(event,"SKIPPED");
+  const skipped=addWorkflowStep(event,"skipped");
+  setWorkflowStepStatus(skipped,"skipped",event);
  }else if(event.type==="assistant_completed"){
   state.textContent="RESPONSE READY";
+  const summary=document.querySelector("#workflow-summary");if(summary)summary.textContent=Number(event.tool_count||executionSequence)+" step(s) reported · complete";
   current.textContent="Execution complete";
   caption.textContent=Number(event.tool_count||0)+" tool operation(s) reported";
   document.querySelector("#module-map-state").textContent="Workspace idle";
@@ -170,6 +205,8 @@ async function send(text){
   document.querySelector("#execution-current").textContent="Outcome not confirmed";
   document.querySelector("#reactor-caption").textContent="Review saved activity before retrying";
   document.querySelector("#module-map-state").textContent="Stream interrupted";
+  document.querySelector("#workflow-summary").textContent="Interrupted · verify saved state";
+  workflowRows.forEach(row=>setWorkflowStepStatus(row,"unknown",{module:"Stream"}));
  }finally{
   sendButton.disabled=false;input.disabled=false;
   document.querySelector(".assistant-hero")?.classList.remove("is-processing");

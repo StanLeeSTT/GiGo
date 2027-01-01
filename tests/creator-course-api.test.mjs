@@ -38,6 +38,8 @@ test("course generation uses supplied captions and enforces the rights and lesso
 test("course editor, Markdown export and learner progress endpoints are present", () => {
   assert.match(worker, /courseMatch = path\.match/);
   assert.match(worker, /buildGuidedCourseMarkdown/);
+  assert.match(worker, /buildGuidedCourseDocx/);
+  assert.ok(worker.includes("export/docx"));
   assert.match(worker, /creator_course_enrollments/);
   assert.match(worker, /creator_course_progress/);
   assert.match(extension, /creator_course_progress_owner_all/);
@@ -49,4 +51,6 @@ test("course editor, Markdown export and learner progress endpoints are present"
   assert.match(ui, /creator-learner-progress/);
   assert.match(script, /save-creator-course/);
   assert.match(script, /downloadCourseMarkdown/);
+  assert.match(script, /downloadCourseDocx/);
+  assert.match(ui, /export-creator-course-docx/);
 });

@@ -101,6 +101,11 @@
             <a class="module-node" data-workspace-module="Settings" href="/settings"><span>⚙</span>Settings</a>
           </div>
           <div class="execution-progress"><div class="execution-progress-top"><span>TOOL SEQUENCE</span><strong id="tool-count">0 steps</strong></div><div class="execution-progress-track"><span id="execution-progress-fill"></span></div></div>
+          <section class="workflow-glass" aria-label="Live workflow sequence">
+            <div class="workflow-glass-head"><div><span class="workflow-eyebrow">LIVE WORKFLOW TRACE</span><strong>Execution sequence</strong></div><span id="workflow-summary" class="workflow-summary">Awaiting request</span></div>
+            <div id="workflow-timeline" class="workflow-timeline" aria-live="polite"><div class="workflow-empty"><span class="workflow-empty-orbit"></span><span>GiGo's real workflow steps will appear here as they run.</span></div></div>
+            <div class="workflow-glass-foot"><span><i class="workflow-legend running"></i> Running</span><span><i class="workflow-legend done"></i> Completed</span><span><i class="workflow-legend failed"></i> Failed</span><span><i class="workflow-legend skipped"></i> Skipped</span></div>
+          </section>
           <div class="trace-heading"><strong>Activity stream</strong><small id="trace-provider">AI provider · —</small></div>
           <div id="tool-activity" class="tool-activity"><div class="trace-empty">Live tool activity will appear here.</div></div>
           <details class="execution-inspector"><summary>Execution details</summary><p>Only real events from GiGo's execution runtime are shown here. A visual state never implies a tool succeeded.</p></details>

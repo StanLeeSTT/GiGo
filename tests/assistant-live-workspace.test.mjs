@@ -32,6 +32,8 @@ test("assistant UI presents the module map and live execution panel", () => {
   assert.match(page, /data-workspace-module="Operations"/);
   assert.match(page, /id="execution-current"/);
   assert.match(page, /id="tool-activity"/);
+  assert.match(page, /id="workflow-timeline"/);
+  assert.match(page, /LIVE WORKFLOW TRACE/);
 });
 
 test("assistant client consumes streamed events instead of waiting for a final tool summary", () => {
@@ -40,6 +42,10 @@ test("assistant client consumes streamed events instead of waiting for a final t
   assert.match(client, /handleExecutionEvent\(event\)/);
   assert.match(client, /tool_started/);
   assert.match(client, /tool_finished/);
+  assert.match(client, /addWorkflowStep/);
+  assert.ok(client.includes('event.status==="completed"?"completed":"failed"'));
+  assert.ok(styles.includes("backdrop-filter:blur(22px)"));
+  assert.ok(styles.includes(".workflow-step.is-failed"));
 });
 
 test("live workspace layout is compact and responsive", () => {

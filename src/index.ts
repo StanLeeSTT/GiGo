@@ -26,6 +26,7 @@ import { runTelegramAssistantTurn } from "./integrations/telegram-assistant";
 import { handleGmailIntegrationRequest } from "./integrations/gmail";
 import { runOneReadOnlyWorkflowStep } from "./operations/workflow-worker";
 import { buildCourseDraftingPrompt, buildGuidedCourseMarkdown, evaluateGuidedCourse, parseCaptionTrack, type CreatorLibraryVideo, type GuidedCourse } from "./product-factory/video-course";
+import { buildGuidedCourseDocx } from "./product-factory/course-docx";
 export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -1202,7 +1203,7 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     return json({ data: { ...createdRows[0], markdown: buildGuidedCourseMarkdown(course,videos), quality_report: quality } },201,headers);
   }
 
-  const courseMatch = path.match(/^\/api\/v1\/creator\/courses\/([0-9a-f-]{36})(?:\/(export|enrollments|progress))?$/i);
+  const courseMatch = path.match(/^\/api\/v1\/creator\/courses\/([0-9a-f-]{36})(?:\/(export(?:\/docx)?|enrollments|progress))?$/i);
   if (!courseMatch) return json({ error: { code: "NOT_FOUND", message: "Creator course route not found." } }, 404, headers);
   const courseId = courseMatch[1];
   const subresource = courseMatch[2] ?? "";
@@ -1263,6 +1264,33 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     const rows = Array.isArray(updated.payload) ? updated.payload as JsonRecord[] : [];
     if (rows.length !== 1) return json({ error: { code: "COURSE_UPDATE_NOT_CONFIRMED", message: "Course edits were not confirmed by readback." } },502,headers);
     return json({ data: { ...rows[0], quality_report: quality } },200,headers);
+  }
+
+  if (subresource === "export/docx" && request.method === "GET") {
+    if (!courseContent) return json({ error: { code: "COURSE_CONTENT_INVALID", message: "This course has no valid structured content to export." } },409,headers);
+    const ids = Array.from(new Set(courseContent.modules.flatMap(module => module.lessons.flatMap(lesson => lesson.videoCues.map(cue => cue.videoId)))));
+    const inFilter = ids.length ? "in.(" + ids.join(",") + ")" : "in.(00000000-0000-4000-8000-000000000000)";
+    const videoResult = await creatorApi(env,token,"/rest/v1/creator_library_videos?select=id,title,source_url,platform,duration_seconds,rights_status,rights_notes,rights_evidence_url&id="+encodeURIComponent(inFilter)+userFilter+"&limit=100");
+    if (!videoResult.ok) return apiError(videoResult,"Could not load source videos for DOCX export.");
+    const videoRows = Array.isArray(videoResult.payload) ? videoResult.payload as JsonRecord[] : [];
+    const videos: CreatorLibraryVideo[] = videoRows.map(row => ({
+      id:String(row.id),title:String(row.title),url:String(row.source_url),platform:String(row.platform),
+      durationSeconds:typeof row.duration_seconds==="number"?row.duration_seconds:null,
+      rightsStatus:String(row.rights_status) as CreatorLibraryVideo["rightsStatus"],
+      rightsNotes:typeof row.rights_notes==="string"?row.rights_notes:null,
+      rightsEvidenceUrl:typeof row.rights_evidence_url==="string"?row.rights_evidence_url:null
+    }));
+    const bytes = buildGuidedCourseDocx(courseContent,videos);
+    const baseName = courseContent.title.replace(/[^a-z0-9_-]+/gi,"-").slice(0,80) || "GiGo-guided-course";
+    const filename = baseName + ".docx";
+    const responseHeaders = new Headers(headers);
+    responseHeaders.set("content-type","application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    responseHeaders.set("content-disposition",'attachment; filename="'+filename+'"');
+    responseHeaders.set("content-length",String(bytes.length));
+    responseHeaders.set("cache-control","private, no-store");
+    const responseBody = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(responseBody).set(bytes);
+    return new Response(responseBody,{status:200,headers:responseHeaders});
   }
 
   if (subresource === "export" && request.method === "GET") {

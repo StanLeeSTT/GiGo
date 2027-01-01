@@ -62,7 +62,7 @@ const editorStatus=document.querySelector("#creator-course-editor-status");
 async function loadCreatorCourses(){
  try{
   creatorCourses=await api.request("/api/v1/creator/courses")||[];
-  courseList.innerHTML=creatorCourses.map(course=>'<article class="module-workbench"><div class="workbench-state"><span class="state-dot"></span><strong>'+esc(course.status)+'</strong></div><h3>'+esc(course.title)+'</h3><p>'+esc(course.promised_outcome||"Outcome not set")+'</p><p>'+esc(course.target_audience||"Audience not set")+'</p><small>'+(course.quality_report?.eligibleForCommercialRelease?"Commercial review gate passed":"Editorial review required")+'</small><div class="form-row"><button class="secondary-button" type="button" data-course-edit="'+esc(course.id)+'">Edit lessons</button><button class="secondary-button" type="button" data-course-export="'+esc(course.id)+'">Export Markdown</button></div></article>').join("")||'<p class="welcome-copy">No guided courses yet. Import captions and generate your first course.</p>';
+  courseList.innerHTML=creatorCourses.map(course=>'<article class="module-workbench"><div class="workbench-state"><span class="state-dot"></span><strong>'+esc(course.status)+'</strong></div><h3>'+esc(course.title)+'</h3><p>'+esc(course.promised_outcome||"Outcome not set")+'</p><p>'+esc(course.target_audience||"Audience not set")+'</p><small>'+(course.quality_report?.eligibleForCommercialRelease?"Commercial review gate passed":"Editorial review required")+'</small><div class="form-row"><button class="secondary-button" type="button" data-course-edit="'+esc(course.id)+'">Edit lessons</button><button class="secondary-button" type="button" data-course-export="'+esc(course.id)+'">Export Markdown</button><button class="secondary-button" type="button" data-course-docx="'+esc(course.id)+'">Word DOCX</button></div></article>').join("")||'<p class="welcome-copy">No guided courses yet. Import captions and generate your first course.</p>';
   const options=creatorCourses.map(course=>'<option value="'+esc(course.id)+'">'+esc(course.title)+'</option>').join("");
   document.querySelector("#creator-enrollment-course").innerHTML=options;
   if(creatorCourses.length) await loadEnrollments(creatorCourses[0].id);
@@ -98,6 +98,10 @@ async function downloadCourseMarkdown(courseId){
   const href=URL.createObjectURL(blob);const link=document.createElement("a");link.href=href;link.download=result.filename||"GiGo-guided-course.md";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(href);
  }catch(error){courseStatus.textContent=error.message||"Could not export course.";}
 }
+async function downloadCourseDocx(courseId){
+ try{await api.download("/api/v1/creator/courses/"+encodeURIComponent(courseId)+"/export/docx");courseStatus.textContent="Editable Word document downloaded.";}
+ catch(error){courseStatus.textContent=error.message||"Could not export the Word document.";}
+}
 document.querySelector("#save-creator-course").addEventListener("click",async()=>{
  if(!activeCourseId)return;
  try{const edited=JSON.parse(courseContent.value);editorStatus.textContent="Saving lesson edits…";
@@ -107,6 +111,7 @@ document.querySelector("#save-creator-course").addEventListener("click",async()=
  }catch(error){editorStatus.textContent=error.message||"Course JSON is invalid or could not be saved.";}
 });
 document.querySelector("#export-creator-course").addEventListener("click",()=>{if(activeCourseId)downloadCourseMarkdown(activeCourseId);});
+document.querySelector("#export-creator-course-docx").addEventListener("click",()=>{if(activeCourseId)downloadCourseDocx(activeCourseId);});
 document.querySelector("#print-creator-course").addEventListener("click",async()=>{
  if(!activeCourseId)return;
  try{
