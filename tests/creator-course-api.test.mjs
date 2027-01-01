@@ -7,6 +7,7 @@ const schema = await readFile(new URL("../supabase/migrations/0069_creator_video
 const extension = await readFile(new URL("../supabase/migrations/0074_creator_course_content_and_progress.sql", import.meta.url), "utf8");
 const hardening = await readFile(new URL("../supabase/migrations/0075_harden_creator_course_permissions.sql", import.meta.url), "utf8");
 const partnerDistribution = await readFile(new URL("../supabase/migrations/0077_partner_course_whop_distribution.sql", import.meta.url), "utf8");
+const distributionGrants = await readFile(new URL("../supabase/migrations/0078_restrict_course_distribution_writes.sql", import.meta.url), "utf8");
 const ui = await readFile(new URL("../public/products.html", import.meta.url), "utf8");
 const script = await readFile(new URL("../public/products.js", import.meta.url), "utf8");
 
@@ -68,6 +69,8 @@ test("partner-sourced commercial courses require verified partner rights and are
   assert.match(partnerDistribution, /gigo_guard_partner_course_distribution/);
   assert.match(partnerDistribution, /explicit owner Whop publishing approval is required/);
   assert.match(partnerDistribution, /enable row level security/);
+  assert.match(distributionGrants, /revoke all on table public\.creator_course_distributions from public, anon, authenticated, service_role/);
+  assert.match(distributionGrants, /grant select on table public\.creator_course_distributions to authenticated/);
   assert.match(ui, /creator-partner-authorization-form/);
   assert.match(ui, /creator-course-authorization/);
   assert.match(script, /loadCreatorPartnerPermissions/);
