@@ -127,7 +127,15 @@ function validUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, token: string, ownerId: string, excludedMessageId?: string): Promise<Row> {
+async function taskCreateIdempotencyKey(ownerId: string, messageId: string | undefined, toolCallIdentity: string | undefined): Promise<string | null> {
+  if (!messageId || !validUuid(messageId) || !toolCallIdentity) return null;
+  const material = new TextEncoder().encode(`gigo-task-create:v1:${ownerId}:${messageId}:${toolCallIdentity}`);
+  const digest = await crypto.subtle.digest("SHA-256", material);
+  const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  return "assistant-task:" + hex;
+}
+
+async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, token: string, ownerId: string, excludedMessageId?: string, toolCallIdentity?: string): Promise<Row> {
   if (name === "workflows_list") {
     const workflows = await db(env, token, "/rest/v1/workflows?select=id,name,description,status,plan_version,started_at,finished_at,created_at,updated_at&order=created_at.desc&limit=50") as Row[];
     return { workflows: Array.isArray(workflows) ? workflows : [], execution_state: env.WORKFLOW_EXECUTOR_ENABLED === "true" ? "workflow_executor_enabled; inspect persisted step statuses" : "workflow_executor_disabled; queued plans are not executing" };
@@ -736,13 +744,20 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
     if (!["low", "normal", "high", "urgent"].includes(String(priority))) return { error: "Invalid task priority." };
     const dueAt = args.due_at ?? null;
     if (dueAt !== null && (typeof dueAt !== "string" || !Number.isFinite(Date.parse(dueAt)))) return { error: "due_at must be a valid date or null." };
-    const rows = await db(env, token, "/rest/v1/tasks?select=id,project_id,title,description,status,priority,due_at,created_at", "POST", {
-      user_id: ownerId, project_id: args.project_id ?? null, title, description: args.description ?? null,
-      status: "todo", priority, due_at: dueAt, completed_at: null
-    }) as Row[];
-    const created = rows?.[0] ?? null;
+    const idempotencyKey = await taskCreateIdempotencyKey(ownerId, excludedMessageId, toolCallIdentity);
+    if (!idempotencyKey) return { error: "A stable persisted message/tool-call identity is unavailable. Task creation was denied rather than risk a duplicate." };
+    const result = await db(env, token, "/rest/v1/rpc/gigo_create_task", "POST", {
+      p_idempotency_key: idempotencyKey,
+      p_project_id: args.project_id ?? null,
+      p_title: title,
+      p_description: args.description ?? null,
+      p_priority: priority,
+      p_due_at: dueAt
+    }) as Row;
+    const created = isObject(result) && isObject(result.task) ? result.task : null;
+    const alreadyExists = isObject(result) && result.already_exists === true;
     if (!created || !validUuid(created.id)) {
-      return { created, verification: { verified: false, reason: "The insert did not return a task ID, so persisted task state could not be verified." } };
+      return { created, already_exists: alreadyExists, verification: { verified: false, reason: "The idempotent task operation returned no task ID, so persisted task state could not be verified. Inspect the idempotency operation before retrying." } };
     }
     try {
       const saved = await db(env, token, "/rest/v1/tasks?select=id,project_id,title,description,status,priority,due_at,completed_at,created_at,updated_at&id=eq." + encodeURIComponent(String(created.id)) + "&limit=1") as Row[];
@@ -755,12 +770,13 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
         task.priority === priority);
       return {
         created,
+        already_exists: alreadyExists,
         verification: verified
           ? { verified: true, task }
-          : { verified: false, task: task ?? null, reason: "The task was inserted, but its persisted fields did not match the requested values. Inspect the returned record before retrying." }
+          : { verified: false, task: task ?? null, reason: "The idempotent task operation returned a record whose persisted fields do not match the request. Inspect the returned ID before retrying." }
       };
     } catch {
-      return { created, verification: { verified: false, reason: "The task was inserted, but the immediate readback failed. Use tasks_get with the returned ID before retrying; do not create a duplicate." } };
+      return { created, already_exists: alreadyExists, verification: { verified: false, reason: "The idempotent task operation returned an ID, but immediate readback failed. Use tasks_get with this exact ID before retrying; reuse the same logical operation identity." } };
     }
   }
   if (name === "tasks_update_status") {
@@ -1108,7 +1124,8 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
       }
       const boundedToolCalls = toolCalls.slice(0, 5);
       messages.push({ role: "assistant", content: modelMessage.content ?? null, tool_calls: toolCalls });
-      for (const call of boundedToolCalls) {
+      for (let callIndex = 0; callIndex < boundedToolCalls.length; callIndex++) {
+        const call = boundedToolCalls[callIndex];
         const callId = typeof call.id === "string" ? call.id : `call_${round}_${messages.length}`;
         const name = call.function?.name ?? "";
         emitAssistantProgress(onProgress, { type: "tool_started", name: name || "unknown_tool", module: assistantToolModule(name), round: round + 1 });
@@ -1145,7 +1162,7 @@ export async function handleAssistantChat(request: Request, env: AssistantRuntim
             result = { error: "The required autonomy audit could not be written. The tool action was not executed.", autonomy_action: gate.action };
           } else {
             try {
-              result = await executeTool(name, args, env, token, ownerId, currentMessageId);
+              result = await executeTool(name, args, env, token, ownerId, currentMessageId, `round-${round}-call-${callIndex}`);
             } catch {
               result = { error: "The requested workspace operation failed. No success is being reported." };
             }
