@@ -186,10 +186,14 @@ async function executeTool(name: string, args: Row, env: AssistantRuntimeEnv, to
   if (name === "integrations_readiness") {
     let aiProviderPoolConfigured = false;
     try { aiProviderPoolConfigured = providerPoolStatus(env).configured; } catch { aiProviderPoolConfigured = false; }
-    const providerRows = await db(env,token,"/rest/v1/collection_providers?select=provider_key,display_name,status,access_mode,capabilities,quota_state,last_health_check_at,last_error_code&order=provider_key") as Row[];
+    let providerRows: Row[] = [];
+    try {
+      const rows = await db(env,token,"/rest/v1/collection_providers?select=provider_key,display_name,status,access_mode,capabilities,quota_state,last_health_check_at,last_error_code&order=provider_key") as Row[];
+      if (Array.isArray(rows)) providerRows = rows;
+    } catch { /* provider status must not suppress the rest of readiness */ }
     return {
       readiness: buildIntegrationReadiness(env, aiProviderPoolConfigured) as unknown as Row,
-      collection_provider_statuses: Array.isArray(providerRows) ? providerRows : [],
+      collection_provider_statuses: providerRows,
       note: "A collection provider is usable only when status is healthy, its last health check is recent, and any quota requirements are satisfied. Configuration alone is not verification."
     };
   }
