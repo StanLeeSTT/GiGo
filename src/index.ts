@@ -1615,7 +1615,7 @@ async function executeDurableJob(env: Env, job: DurableJob): Promise<void> {
       ownerRows(env,"jobs","id,job_type,status,run_after,last_error,created_at,updated_at",job.user_id,20),
       ownerRows(env,"operation_events","id,event_type,severity,title,detail,created_at",job.user_id,30)
     ]);
-    const actionableTasks = tasks.filter(task => !/\\b(test|smoke|verification|demo)\\b/i.test(String(task.title ?? "")));
+    const actionableTasks = tasks.filter(task => !/\b(test|smoke|verification|demo)\b/i.test(String(task.title ?? "")));
     Object.assign(context,{projects,tasks:actionableTasks,research,opportunities,products,offers,partners,leads,approvals,recent_jobs:recentJobs,events});
     const [pauseRows,observeRows,internalRows] = await Promise.all([
       serviceRest(env,"/rest/v1/autonomy_control_state?select=is_paused&user_id=eq."+encodeURIComponent(job.user_id)+"&limit=1") as Promise<JsonRecord[]>,
