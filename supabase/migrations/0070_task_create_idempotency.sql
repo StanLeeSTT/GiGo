@@ -13,6 +13,28 @@ create unique index if not exists tasks_user_idempotency_key_uidx
   on public.tasks(user_id, idempotency_key)
   where idempotency_key is not null;
 
+create or replace function public.prevent_task_idempotency_mutation()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+begin
+  if old.idempotency_key is distinct from new.idempotency_key
+    or old.idempotency_payload is distinct from new.idempotency_payload then
+    raise exception 'task idempotency identity is immutable' using errcode = '23000';
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.prevent_task_idempotency_mutation() from public;
+
+drop trigger if exists tasks_idempotency_immutable on public.tasks;
+create trigger tasks_idempotency_immutable
+before update on public.tasks
+for each row execute function public.prevent_task_idempotency_mutation();
+
 create or replace function public.gigo_create_task(
   p_idempotency_key text,
   p_project_id uuid,
