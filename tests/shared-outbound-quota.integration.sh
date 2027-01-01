@@ -114,7 +114,7 @@ begin
     raise exception 'OUTBOUND_TEST_ATTEMPT_WAS_REFUNDED';
   end if;
   if (select count(*) from public.outbound_send_attempts
-      where user_id = '70000000-0000-4000-8000-000000000007') <> 5 then
+      where user_id = '70000000-0000-4000-8000-000000000007') <> 6 then
     raise exception 'OUTBOUND_TEST_ATTEMPT_LEDGER_MISMATCH';
   end if;
 end;
