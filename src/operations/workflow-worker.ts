@@ -248,14 +248,14 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     await rest("/rest/v1/autonomy_audit_events", "POST", {
     user_id: userId,
     tool_name: "workflow:" + action,
-    action_class: "observe",
+    action_class: INTERNAL_ACTIONS.has(action) ? "internal_execute" : "observe",
     decision: permitted ? "allowed" : reason === "AUTONOMY_PAUSED_OR_UNINITIALIZED" ? "paused" : "denied",
     reason_code: reason,
-    policy_version: typeof policy?.policy_version === "number" ? policy.policy_version : null,
+    policy_version: typeof (INTERNAL_ACTIONS.has(action) ? internalPolicy?.policy_version : policy?.policy_version) === "number" ? (INTERNAL_ACTIONS.has(action) ? internalPolicy?.policy_version : policy?.policy_version) as number : null,
     target_ref: "workflow:" + String(step.workflow_id) + "/step:" + stepId,
     intent_sha256: intentHash,
     idempotency_key: idempotencyKey,
-    result_summary: permitted ? "Read-only workflow step authorized. Result SHA-256 and verification evidence are stored on the step only after lease-fenced completion." : "Workflow step blocked before data access."
+    result_summary: permitted ? (INTERNAL_ACTIONS.has(action) ? "Internal task status mutation authorized. Exact owner-scoped readback is required before lease-fenced completion." : "Read-only workflow step authorized. Result SHA-256 and verification evidence are stored on the step only after lease-fenced completion.") : "Workflow step blocked before data access."
 
     }, "return=minimal");
     audit = true;
@@ -290,7 +290,7 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
       verification: INTERNAL_ACTIONS.has(action) ? "write_applied_and_exact_owner_scoped_readback_matched" : "read_completed_and_result_serialized"
     };
     const finished = await finishStep(rest, step, "completed", data, evidence);
-    if (!finished) return { claimed: true, outcome: "stale_lease_after_read", step_id: stepId };
+    if (!finished) return { claimed: true, outcome: INTERNAL_ACTIONS.has(action) ? "stale_lease_after_write_readback" : "stale_lease_after_read", step_id: stepId };
     return { claimed: true, outcome: "completed", step_id: stepId };
   } catch (error) {
     const message = (error instanceof Error ? error.message : "WORKFLOW_STEP_EXECUTION_FAILED").slice(0, 900);
