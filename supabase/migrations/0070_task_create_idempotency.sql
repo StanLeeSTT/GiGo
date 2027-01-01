@@ -44,8 +44,13 @@ begin
   if p_description is not null and char_length(p_description) > 5000 then
     raise exception 'task description exceeds 5000 characters' using errcode = '22023';
   end if;
-  if p_priority not in ('low','normal','high','urgent') then
+  if p_priority is null or p_priority not in ('low','normal','high','urgent') then
     raise exception 'invalid task priority' using errcode = '22023';
+  end if;
+  if p_project_id is not null and not exists (
+    select 1 from public.projects where id = p_project_id and user_id = owner_id
+  ) then
+    raise exception 'project not found in the authenticated owner workspace' using errcode = '42501';
   end if;
 
   normalized_payload := jsonb_build_object(
