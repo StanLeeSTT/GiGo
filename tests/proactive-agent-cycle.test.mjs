@@ -66,6 +66,9 @@ test("scheduled AI Brain cycles use the private owner context and service-only d
   assert.match(source, /scope=eq\.internal_execute/);
   assert.match(source, /agentCycleAllowed/);
   assert.match(source, /actionableTasks = tasks\.filter/);
+  assert.match(source, /ownerRows\(env,"collection_providers"/);
+  assert.match(source, /collection_providers:collectionProviders/);
+  assert.match(source, /status is healthy and a recent health check is recorded/);
   assert.match(source, /test\|smoke\|verification\|demo/);
   assert.match(validator, /input\.status !== "in_progress" && input\.status !== "blocked"/);
   assert.match(migration, /request\.jwt\.claim\.role/);
