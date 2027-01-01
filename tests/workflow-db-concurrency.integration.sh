@@ -15,6 +15,7 @@ psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migr
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0068_serialize_workflow_claims_with_lifecycle.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0072_allow_idempotent_internal_task_workflows.sql"
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0073_service_role_agent_workflow_creation.sql"
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/0076_secret_key_compatible_agent_workflow.sql"
 # Creator-course schema is exercised in the same isolated Postgres instance.
 psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 create table if not exists public.products (
@@ -33,6 +34,37 @@ insert into public.autonomy_control_state(user_id,is_paused)
 values ('30000000-0000-4000-8000-000000000003',false);
 insert into public.autonomy_policies(user_id,scope,enabled,require_approval)
 values ('30000000-0000-4000-8000-000000000003','observe',true,false);
+
+# The new Supabase secret API key maps to the service_role Postgres role but is
+# not a JWT, so authorization must come from function EXECUTE grants rather
+# than a request.jwt.claim.role check. Prove the wrapper works as service_role.
+psql "$WORKFLOW_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+do $
+begin
+  if has_function_privilege('anon','public.gigo_create_agent_workflow(uuid,text,text,text,jsonb)','execute')
+    or has_function_privilege('authenticated','public.gigo_create_agent_workflow(uuid,text,text,text,jsonb)','execute')
+    or not has_function_privilege('service_role','public.gigo_create_agent_workflow(uuid,text,text,text,jsonb)','execute') then
+    raise exception 'agent workflow wrapper execute grants are not service-role-only';
+  end if;
+end $;
+begin;
+set local role service_role;
+select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',true);
+select public.gigo_create_agent_workflow(
+  '30000000-0000-4000-8000-000000000003',
+  'secret-key service role integration',
+  'Prove new non-JWT secret key role authorization through database grants.',
+  'agent-cycle-secret-key-integration',
+  '{"version":1,"steps":[{"id":"read-tasks","action":"tasks_list","input":{},"depends_on":[],"idempotency_key":"agent-cycle-secret-key-step"}]}'::jsonb
+);
+commit;
+do $
+begin
+  if not exists(select 1 from public.workflows where user_id='30000000-0000-4000-8000-000000000003' and idempotency_key='agent-cycle-secret-key-integration') then
+    raise exception 'service-role agent workflow wrapper did not persist the owner workflow';
+  end if;
+end $;
+SQL
 insert into public.workflows(id,user_id,name,status,plan, idempotency_key)
 values (
   '20000000-0000-4000-8000-000000000002',
