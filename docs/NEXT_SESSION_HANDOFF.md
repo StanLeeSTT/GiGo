@@ -2646,3 +2646,15 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 - CI on the merge commit passed: Cloudflare Workers build, typecheck and PostgreSQL workflow concurrency.
 - External collection providers currently recorded in production DB: Apify, Decodo and GiGo Safe HTTP Batch are marked configured, but all have null `last_health_check_at` and null `last_error_code`; they are not yet verified healthy. Gmail is a narrow owner-only OAuth send-test integration, not a production campaign sender. Telegram is private-chat capable. Whop management remains paused pending account identity reconciliation. Brevo is listed in the outbound provider catalogue, but the production sender/adapter is not activated. External outreach send, publishing and payment actions remain planned/disabled.
 - Creator-course schema and deterministic core exist (video library metadata, caption cues, course/modules/lessons/steps/video refs/assets, rights-aware draft validation and Markdown rendering). The complete user-facing ingestion, curriculum-generation orchestration, lesson editor, export package and learner progress experience are not yet production-complete; keep this marked as a remaining delivery stream rather than claiming completion.
+
+
+## Creator course production implementation — rebased 2027-01-01
+
+- Rebased the creator-course implementation onto current main so the merged proactive AI Brain and durable workflow changes are preserved; stale PR #138 is superseded by this branch.
+- Creator video metadata API is owner-scoped and validates HTTPS source URLs, rights status, and evidence links for licensed/permission-granted sources.
+- Caption import accepts WebVTT/SRT, validates duration and cue bounds, and stores cues via an authenticated atomic replacement RPC.
+- AI course generation uses rights-aware creator captions, verifies each lesson timecode overlaps imported caption evidence, and saves a structured course draft for editorial review.
+- Added structured lesson editing, Markdown download, print-to-PDF, owner-managed learner enrollments, and lesson progress/checkpoint tracking.
+- Migration 0074 adds structured course JSON, learner progress tables/RLS, and caption replacement RPC. It is not yet applied to production. Migration 0069 is also still pending production application.
+- The isolated PostgreSQL workflow test now applies 0069 and 0074 and exercises caption replacement and learner progress.
+- DOCX export and a separate learner-facing course portal remain future work. Do not merge or apply migrations until full CI and PostgreSQL integration pass.
