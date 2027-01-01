@@ -1,5 +1,5 @@
 const api=window.GIGO_API,box=document.querySelector("#provider-status");
-const readinessStatus=document.querySelector("#readiness-status"),readinessIntegrations=document.querySelector("#readiness-integrations"),readinessModules=document.querySelector("#readiness-modules");
+const readinessStatus=document.querySelector("#readiness-status"),readinessIntegrations=document.querySelector("#readiness-integrations"),readinessModules=document.querySelector("#readiness-modules"),collectionProviderStatuses=document.querySelector("#collection-provider-statuses");
 if(readinessStatus&&readinessIntegrations&&readinessModules){
  api.request("/api/v1/assistant/readiness").then(result=>{
   const data=result||{},summary=data.capability_summary||{},readiness=data.readiness||{};
@@ -8,6 +8,11 @@ if(readinessStatus&&readinessIntegrations&&readinessModules){
   readinessIntegrations.innerHTML=rows.map(item=>'<article class="data-card"><div><strong>'+api.esc(item.label)+'</strong><p>'+api.esc(item.detail)+'</p><small>Verification: '+api.esc(item.verification)+'</small></div><span class="status-pill">'+api.esc(item.status)+'</span></article>').join("")||'<div class="empty-card">No integration readiness data returned.</div>';
   const modules=Array.isArray(data.modules)?data.modules:[];
   readinessModules.innerHTML=modules.map(item=>'<article class="data-card"><div><strong>'+api.esc(item.name)+'</strong><p>'+api.esc(item.available_tools)+' available · '+api.esc(item.planned_tools)+' planned</p></div></article>').join("")||'<div class="empty-card">No assistant modules returned.</div>';
+  const providers=Array.isArray(data.collection?.provider_statuses)?data.collection.provider_statuses:[];
+  if(collectionProviderStatuses)collectionProviderStatuses.innerHTML=providers.map(item=>{
+   const quota=item.quota_state&&typeof item.quota_state==="object"?item.quota_state:{};
+   return '<article class="data-card"><div><strong>'+api.esc(item.display_name||item.provider_key)+'</strong><p>Credential reference: '+api.esc(item.credential_ref||"none")+' · Runner: '+api.esc(item.runner||"not specified")+'</p><small>Quota: '+api.esc(quota.state||"unknown")+' · Last health check: '+api.esc(item.last_health_check_at||"never")+(item.last_error_code?" · Error: "+api.esc(item.last_error_code):"")+'</small></div><span class="status-pill">'+api.esc(item.status||"unknown")+'</span></article>';
+  }).join("")||'<div class="empty-card">No collection providers are registered for this owner.</div>';
  }).catch(error=>{readinessStatus.textContent="Readiness snapshot unavailable: "+error.message;});
 }
 
@@ -182,6 +187,31 @@ for(const key of ["decodo","apify"]){
 loadCollectionQuotas();
 
 const telegramStatus=document.querySelector("#telegram-status"),telegramPair=document.querySelector("#telegram-pair"),telegramWebhookSetup=document.querySelector("#telegram-webhook-setup"),telegramDisconnect=document.querySelector("#telegram-disconnect"),telegramPairing=document.querySelector("#telegram-pairing"),telegramDeliveryLog=document.querySelector("#telegram-delivery-log");
+
+const brevoVerify=document.querySelector("#brevo-verify"),brevoStatus=document.querySelector("#brevo-status");
+if(brevoVerify&&brevoStatus)brevoVerify.addEventListener("click",async()=>{
+ brevoVerify.disabled=true;brevoStatus.textContent="Checking Brevo account and sender using read-only API calls…";
+ try{
+  const result=await api.request("/api/v1/integrations/brevo/verify");
+  brevoStatus.textContent=result.status==="verified"?"Brevo account verified and sender "+result.sender_email+" is active. No emails were sent.":result.status==="not_configured"?"BREVO_API_KEY is not configured. Add it as a Cloudflare Worker secret and BREVO_SENDER_EMAIL as a Worker variable, then retry.":result.status==="account_verified_sender_unchecked"?"Brevo account verified, but BREVO_SENDER_EMAIL is not configured. No emails were sent.":result.status==="sender_not_active"?"Brevo account verified, but sender "+(result.sender_email||"") +" is not active ("+result.sender_status+"). No emails were sent.":"Brevo verification failed: "+(result.error_code||result.status)+". No emails were sent.";
+ }catch(error){brevoStatus.textContent="Brevo verification unavailable: "+error.message;}
+ finally{brevoVerify.disabled=false;}
+});
+const whopVerify=document.querySelector("#whop-verify"),whopHealthStatus=document.querySelector("#whop-health-status");
+if(whopVerify&&whopHealthStatus)whopVerify.addEventListener("click",async()=>{
+ whopVerify.disabled=true;whopHealthStatus.textContent="Checking Whop account binding…";
+ try{const result=await api.request("/api/v1/integrations/whop/verify");whopHealthStatus.textContent=result.authenticated&&result.account_id_matches?"Whop API authentication and configured business account match verified. Mutations remain disabled.":"Whop verification did not confirm the expected account.";}
+ catch(error){whopHealthStatus.textContent="Whop verification failed: "+error.message;}
+ finally{whopVerify.disabled=false;}
+});
+const maxunVerify=document.querySelector("#maxun-verify"),maxunHealthStatus=document.querySelector("#maxun-health-status");
+if(maxunVerify&&maxunHealthStatus)maxunVerify.addEventListener("click",async()=>{
+ maxunVerify.disabled=true;maxunHealthStatus.textContent="Checking configured Maxun service…";
+ try{const result=await api.request("/api/v1/integrations/maxun/status");maxunHealthStatus.textContent=result.connected?"Maxun connection verified ("+result.robot_count+" robots).":(result.message||"Maxun is not connected. No run was started.");}
+ catch(error){maxunHealthStatus.textContent="Maxun verification failed: "+error.message;}
+ finally{maxunVerify.disabled=false;}
+});
+
 async function loadTelegramStatus(){
   if(!telegramStatus)return;
   try{
@@ -199,6 +229,15 @@ async function loadTelegramStatus(){
   }catch(error){telegramStatus.textContent="Telegram status unavailable: "+error.message;telegramDisconnect.disabled=true;}
 }
 
+const telegramHealthCheck=document.querySelector("#telegram-health-check"),telegramHealthStatus=document.querySelector("#telegram-health-status");
+if(telegramHealthCheck&&telegramHealthStatus)telegramHealthCheck.addEventListener("click",async()=>{
+ telegramHealthCheck.disabled=true;telegramHealthStatus.textContent="Checking Telegram bot profile and webhook without changing settings…";
+ try{
+  const result=await api.request("/api/v1/integrations/telegram/health");
+  telegramHealthStatus.textContent=result.status==="verified"?"Telegram bot @"+(result.bot_username||"bot")+" and webhook verified. Pending updates: "+result.pending_update_count+".": "Telegram health: "+result.status+". "+(result.error_code||"Check the bot token and trusted Worker webhook origin.");
+ }catch(error){telegramHealthStatus.textContent="Telegram health check failed: "+error.message;}
+ finally{telegramHealthCheck.disabled=false;}
+});
 if(telegramWebhookSetup)telegramWebhookSetup.addEventListener("click",async()=>{
   telegramWebhookSetup.disabled=true;telegramStatus.textContent="Registering GiGo's secure Telegram webhook…";
   try{
