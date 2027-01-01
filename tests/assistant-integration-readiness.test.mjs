@@ -19,17 +19,22 @@ test("readiness distinguishes configured credentials from live verification", ()
     WHOP_ACCOUNT_ID: "biz_test_1234",
     TELEGRAM_BOT_TOKEN: "telegram-test-value",
     TELEGRAM_WEBHOOK_SECRET: "telegram-secret",
+    BREVO_API_KEY: "brevo-test-value",
+    BREVO_SENDER_EMAIL: "partners@example.com",
     ALLOWED_ORIGINS: "https://gigo.example"
   }, true);
   const whop = result.integrations.find(item => item.id === "whop_management");
   const scheduler = result.integrations.find(item => item.id === "scheduler");
+  const brevo = result.integrations.find(item => item.id === "brevo_account");
   assert.equal(whop.status, "configured");
   assert.equal(whop.verification, "not_checked");
   assert.equal(scheduler.status, "credentials_present");
   assert.equal(scheduler.verification, "runtime_unverified");
+  assert.equal(brevo.status, "credentials_present");
+  assert.equal(brevo.verification, "not_checked");
   assert.equal(result.configuration_only, true);
   const serialized = JSON.stringify(result);
-  for (const secret of ["secret-test-value","whop-test-value","webhook-test-value","telegram-test-value","telegram-secret"]) {
+  for (const secret of ["secret-test-value","whop-test-value","webhook-test-value","telegram-test-value","telegram-secret","brevo-test-value"]) {
     assert.equal(serialized.includes(secret), false);
   }
 });
@@ -54,12 +59,21 @@ test("readiness API is owner-authenticated and exposes capability/module summari
   assert.match(worker, /verifiedUserId\(token, env\)/);
   assert.match(worker, /capability_summary: capabilities\.summary/);
   assert.match(worker, /registered_adapters: listRegisteredCollectionAdapters\(\)/);
+  assert.match(worker, /provider_statuses: collectionProviderRows/);
+  assert.match(worker, /\/api\/v1\/integrations\/brevo\/verify/);
+  assert.match(worker, /\/api\/v1\/integrations\/telegram\/health/);
 });
 
 test("Settings displays integration readiness and module capability counts", () => {
   assert.match(settings, /id="readiness-integrations"/);
   assert.match(settings, /id="readiness-modules"/);
+  assert.match(settings, /id="collection-provider-statuses"/);
+  assert.match(settings, /id="brevo-verify"/);
+  assert.match(settings, /id="telegram-health-check"/);
   assert.match(settingsClient, /\/api\/v1\/assistant\/readiness/);
   assert.match(settingsClient, /Configuration is not live verification/i);
+  assert.match(settingsClient, /\/api\/v1\/integrations\/brevo\/verify/);
+  assert.match(settingsClient, /\/api\/v1\/integrations\/telegram\/health/);
+  assert.match(settingsClient, /provider_statuses/);
   assert.ok(settingsClient.indexOf("const api=window.GIGO_API") < settingsClient.indexOf('api.request("/api/v1/assistant/readiness")'));
 });
