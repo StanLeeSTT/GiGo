@@ -1,4 +1,77 @@
--- Durable, owner-scoped idempotency for Assistant task creation.
+-- Durable, owner-scoped idempotency for Assistant task creation.\n\n-- Stable chat request identity lets a retried browser submission recover the
+-- original user message row rather than minting a new task-idempotency scope.
+create unique index if not exists assistant_messages_user_request_id_uidx
+  on public.assistant_messages(user_id, (metadata->>'request_id'))
+  where role = 'user' and metadata ? 'request_id';
+
+create or replace function public.gigo_get_or_create_assistant_message(
+  p_request_id uuid,
+  p_conversation_id uuid,
+  p_content text
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $
+declare
+  owner_id uuid := auth.uid();
+  saved_message public.assistant_messages%rowtype;
+  inserted boolean := false;
+begin
+  if owner_id is null then
+    raise exception 'authenticated owner session required' using errcode = '28000';
+  end if;
+  if p_request_id is null or p_conversation_id is null then
+    raise exception 'request and conversation IDs are required' using errcode = '22023';
+  end if;
+  if p_content is null or char_length(btrim(p_content)) not between 1 and 12000 then
+    raise exception 'message must contain 1 to 12000 characters' using errcode = '22023';
+  end if;
+  if not exists (
+    select 1 from public.assistant_conversations
+    where id = p_conversation_id and user_id = owner_id
+  ) then
+    raise exception 'conversation not found in the authenticated owner workspace' using errcode = '42501';
+  end if;
+
+  insert into public.assistant_messages(user_id, conversation_id, role, content, metadata)
+  values (owner_id, p_conversation_id, 'user', btrim(p_content), jsonb_build_object('request_id', p_request_id::text))
+  on conflict (user_id, (metadata->>'request_id'))
+    where role = 'user' and metadata ? 'request_id'
+  do nothing
+  returning * into saved_message;
+
+  if found then
+    inserted := true;
+  else
+    select * into saved_message
+    from public.assistant_messages
+    where user_id = owner_id and role = 'user'
+      and metadata->>'request_id' = p_request_id::text
+    limit 1;
+
+    if not found then
+      raise exception 'idempotent assistant message is not visible to the authenticated owner' using errcode = '42501';
+    end if;
+    if saved_message.conversation_id is distinct from p_conversation_id
+      or saved_message.content is distinct from btrim(p_content) then
+      raise exception 'chat request ID was already used for a different message' using errcode = '23505';
+    end if;
+  end if;
+
+  return jsonb_build_object('message', jsonb_build_object(
+    'id', saved_message.id,
+    'conversation_id', saved_message.conversation_id,
+    'content', saved_message.content,
+    'created_at', saved_message.created_at
+  ), 'already_exists', not inserted);
+end;
+$;
+
+revoke all on function public.gigo_get_or_create_assistant_message(uuid, uuid, text) from public;
+revoke all on function public.gigo_get_or_create_assistant_message(uuid, uuid, text) from anon;
+grant execute on function public.gigo_get_or_create_assistant_message(uuid, uuid, text) to authenticated;
 -- Additive only: legacy rows retain NULL keys and remain unchanged.
 
 alter table public.tasks
