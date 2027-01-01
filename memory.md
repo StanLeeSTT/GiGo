@@ -4364,3 +4364,15 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - The corrected migration was also executed inside an explicit BEGIN/ROLLBACK transaction against production to verify all DDL and function bodies parse. The transaction was rolled back; this did not apply migration 0060 or create persistent quota objects. Re-check production table existence and migration ledger before any application.
 - Outbound sending remains disabled. No email or other external message was sent, no provider adapter was activated, no API key or Reply-To setting was changed, and financial execution remains permanently denied. The quota primitive is not a sender.
 - Next: verify the first scheduled AI Brain cycle after its due time; confirm current Worker deployment and authenticated production smoke tests; then plan production application of migration 0060 in correct migration order with a fresh readback. Do not activate a sender as part of migration rollout.
+
+
+## External provider readiness and health checks — 2027-01-01
+
+- Added an owner-authenticated, read-only Brevo account/sender/domain verification path. It uses only GET calls to Brevo account, sender and sender-domain configuration endpoints; it never sends email. It reports account auth, sender active state, and domain verified/authenticated state.
+- Added a read-only Telegram bot-profile/webhook health endpoint and Settings controls for Telegram, Whop account binding, Maxun service, and Brevo verification.
+- Settings readiness now displays owner-scoped collection provider status, quota state, last health check and safe credential reference metadata. No API key values are returned.
+- The Assistant `integrations_readiness` tool and scheduled AI Brain context now include collection provider health/quota states. The AI is instructed to treat providers as unavailable unless their status is healthy, their health check is recent, and quota requirements are met.
+- Added `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` Worker bindings. These are not confirmed configured in Cloudflare. Do not send messages; outbound delivery remains disabled and the 30-attempt daily cap is not active.
+- Current DB provider registry still reports Apify, Decodo and GiGo Safe HTTP Batch as configured but not health-verified; Apify/Decodo require owner quota. Decodo's health probe consumes one request. The GitHub Actions health workflow must be run manually after confirming the correct repository secrets and quota.
+- Gmail OAuth remains unconnected; Maxun is not deployed; Whop remains paused pending account-binding verification; social platform official API scopes are not established. See `docs/EXTERNAL_PROVIDER_READINESS.md`.
+- This branch is pending CI/merge. After merge and Worker deployment, run Settings health checks, confirm the active Worker, then update the provider matrix with actual results. No external sends, publishing or paid runs were performed.
