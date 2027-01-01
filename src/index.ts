@@ -835,7 +835,7 @@ async function handleResearchResource(request: Request, env: Env, headers: Heade
 }
 
 
-type BusinessResource = "products" | "partner_candidates" | "leads" | "offers" | "marketing_assets" | "customer_support_cases" | "creative_briefs";
+type BusinessResource = "products" | "partner_candidates" | "leads" | "offers" | "marketing_assets" | "customer_support_cases" | "creative_briefs" | "creator_library_videos";
 const BUSINESS_FIELDS: Record<BusinessResource, string[]> = {
   products: ["research_run_id","name","summary","target_customer","customer_problem","proposed_solution","product_type","outline","price_amount","price_currency","status","validation_notes"],
   partner_candidates: ["name","platform","profile_url","niche","follower_count","average_views","business_email","has_competing_offer","score_components","total_score","recommendation","evidence","due_diligence","status"],
@@ -843,7 +843,8 @@ const BUSINESS_FIELDS: Record<BusinessResource, string[]> = {
   offers: ["product_id","name","target_customer","promised_outcome","deliverables","exclusions","price_amount","price_currency","delivery_cost","payment_fee_percent","partner_share_percent","status","assumptions"],
   marketing_assets: ["title","asset_type","platform","campaign_name","objective","audience","content","status","metadata"],
   customer_support_cases: ["customer_name","customer_email","subject","issue_description","priority","status","response_draft","internal_notes","source","resolved_at"],
-  creative_briefs: ["title","asset_type","brief","generation_prompt","target_platform","aspect_ratio","reference_urls","status","output_url","notes"]
+  creative_briefs: ["title","asset_type","brief","generation_prompt","target_platform","aspect_ratio","reference_urls","status","output_url","notes"],
+  creator_library_videos: ["title","platform","source_url","duration_seconds","rights_status","rights_notes","rights_evidence_url","transcript_status","source_metadata"]
 };
 const BUSINESS_COLUMNS: Record<BusinessResource, string> = {
   products: "id,research_run_id,name,summary,target_customer,customer_problem,proposed_solution,product_type,outline,price_amount,price_currency,status,validation_notes,created_at,updated_at",
@@ -852,7 +853,8 @@ const BUSINESS_COLUMNS: Record<BusinessResource, string> = {
   offers: "id,product_id,name,target_customer,promised_outcome,deliverables,exclusions,price_amount,price_currency,delivery_cost,payment_fee_percent,partner_share_percent,status,assumptions,created_at,updated_at",
   marketing_assets: "id,title,asset_type,platform,campaign_name,objective,audience,content,status,metadata,created_at,updated_at",
   customer_support_cases: "id,customer_name,customer_email,subject,issue_description,priority,status,response_draft,internal_notes,source,created_at,updated_at,resolved_at",
-  creative_briefs: "id,title,asset_type,brief,generation_prompt,target_platform,aspect_ratio,reference_urls,status,output_url,notes,created_at,updated_at"
+  creative_briefs: "id,title,asset_type,brief,generation_prompt,target_platform,aspect_ratio,reference_urls,status,output_url,notes,created_at,updated_at",
+  creator_library_videos: "id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url,transcript_status,source_metadata,created_at,updated_at"
 };
 async function handleBusinessResource(request: Request, env: Env, headers: Headers, resource: BusinessResource): Promise<Response> {
   if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
@@ -908,6 +910,18 @@ async function handleBusinessResource(request: Request, env: Env, headers: Heade
       for (const [key,max] of [["generation_prompt",10000],["target_platform",100],["aspect_ratio",40],["output_url",2048],["notes",5000]] as const) if (input[key] !== undefined && input[key] !== null && (typeof input[key] !== "string" || input[key].length > max)) return json({ error: { code: "INVALID_CREATIVE_FIELD", message: key + " must be text within its allowed length." } }, 400, headers);
       if (input.reference_urls !== undefined && (!Array.isArray(input.reference_urls) || input.reference_urls.length > 20 || input.reference_urls.some((v: unknown) => typeof v !== "string" || v.length > 2048 || !/^https:\/\/[^\s]+$/i.test(v)))) return json({ error: { code: "INVALID_REFERENCE_URLS", message: "Reference URLs must be an array of up to 20 HTTPS links." } }, 400, headers);
       if (input.output_url !== undefined && input.output_url !== null) { try { const parsed = new URL(String(input.output_url)); if (parsed.protocol !== "https:") throw new Error(); } catch { return json({ error: { code: "INVALID_OUTPUT_URL", message: "Output URL must use HTTPS." } }, 400, headers); } }
+    } else if (resource === "creator_library_videos") {
+      const rights = ["owner_created","licensed","permission_granted","reference_only","unknown"];
+      const transcript = ["not_provided","metadata_only","provided","parsed","reviewed","failed"];
+      if (method === "POST" && (!validText(input.title, 240) || !validText(input.platform, 80) || !validText(input.source_url, 2048))) return json({ error: { code: "INVALID_CREATOR_VIDEO", message: "Video title, platform and source URL are required." } }, 400, headers);
+      if (input.source_url !== undefined) { try { if (new URL(String(input.source_url)).protocol !== "https:") throw new Error(); } catch { return json({ error: { code: "INVALID_SOURCE_URL", message: "Video source URL must be a valid HTTPS link." } }, 400, headers); } }
+      if (input.rights_status !== undefined && !rights.includes(String(input.rights_status))) return json({ error: { code: "INVALID_RIGHTS_STATUS", message: "Select a supported source-rights status." } }, 400, headers);
+      if (input.transcript_status !== undefined && !transcript.includes(String(input.transcript_status))) return json({ error: { code: "INVALID_TRANSCRIPT_STATUS", message: "Select a supported transcript status." } }, 400, headers);
+      if (input.duration_seconds !== undefined && input.duration_seconds !== null && (!Number.isInteger(input.duration_seconds) || Number(input.duration_seconds) < 1 || Number(input.duration_seconds) > 864000)) return json({ error: { code: "INVALID_DURATION", message: "Duration must be between 1 second and 10 days." } }, 400, headers);
+      if (input.rights_notes !== undefined && input.rights_notes !== null && (typeof input.rights_notes !== "string" || input.rights_notes.length > 4000)) return json({ error: { code: "INVALID_RIGHTS_NOTES", message: "Rights notes must be text up to 4,000 characters." } }, 400, headers);
+      if (input.rights_evidence_url !== undefined && input.rights_evidence_url !== null) { try { if (new URL(String(input.rights_evidence_url)).protocol !== "https:") throw new Error(); } catch { return json({ error: { code: "INVALID_RIGHTS_EVIDENCE_URL", message: "Rights evidence must be a valid HTTPS link." } }, 400, headers); } }
+      if (["licensed","permission_granted"].includes(String(input.rights_status ?? "")) && !validText(input.rights_evidence_url, 2048)) return json({ error: { code: "RIGHTS_EVIDENCE_REQUIRED", message: "Third-party licensed or permission-granted videos require an HTTPS evidence URL." } }, 400, headers);
+      if (input.source_metadata !== undefined && (!input.source_metadata || typeof input.source_metadata !== "object" || Array.isArray(input.source_metadata) || JSON.stringify(input.source_metadata).length > 20000)) return json({ error: { code: "INVALID_SOURCE_METADATA", message: "Source metadata must be an object under 20 KB." } }, 400, headers);
     } else if (resource === "customer_support_cases") {
       if (method === "POST" && (!validText(input.customer_name, 200) || !validText(input.subject, 240) || !validText(input.issue_description, 10000))) return json({ error: { code: "INVALID_SUPPORT_CASE", message: "Customer name, subject and issue description are required." } }, 400, headers);
       if (input.customer_email !== undefined && input.customer_email !== null && (typeof input.customer_email !== "string" || input.customer_email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.customer_email))) return json({ error: { code: "INVALID_CUSTOMER_EMAIL", message: "Customer email must be a valid email address." } }, 400, headers);
@@ -968,6 +982,8 @@ async function handleBusinessResource(request: Request, env: Env, headers: Heade
       if (resource === "marketing_assets" && body.status === undefined) body.status = "draft";
       if (resource === "customer_support_cases" && body.status === undefined) body.status = "open";
       if (resource === "creative_briefs" && body.status === undefined) body.status = "draft";
+      if (resource === "creator_library_videos" && body.rights_status === undefined) body.rights_status = "unknown";
+      if (resource === "creator_library_videos" && body.transcript_status === undefined) body.transcript_status = "not_provided";
       if (resource === "customer_support_cases" && body.priority === undefined) body.priority = "normal";
     }
     if (method === "PATCH") endpoint += "&id=eq." + encodeURIComponent(id!);
@@ -3161,7 +3177,7 @@ export default {
     if (url.pathname === "/api/v1/creative/generate") return handleCreativeGeneration(request, env, headers);
     if (url.pathname === "/api/v1/creative/assets") return handleCreativeAssets(request, env, headers);
 
-    const businessRoutes: Record<string, BusinessResource> = { "/api/v1/products": "products", "/api/v1/partners": "partner_candidates", "/api/v1/leads": "leads", "/api/v1/offers": "offers", "/api/v1/marketing/assets": "marketing_assets", "/api/v1/customers/cases": "customer_support_cases", "/api/v1/creative/briefs": "creative_briefs" };
+    const businessRoutes: Record<string, BusinessResource> = { "/api/v1/products": "products", "/api/v1/partners": "partner_candidates", "/api/v1/leads": "leads", "/api/v1/offers": "offers", "/api/v1/marketing/assets": "marketing_assets", "/api/v1/customers/cases": "customer_support_cases", "/api/v1/creative/briefs": "creative_briefs", "/api/v1/creator/videos": "creator_library_videos" };
     const businessResource = businessRoutes[url.pathname];
     if (businessResource) return handleBusinessResource(request, env, headers, businessResource);
 
