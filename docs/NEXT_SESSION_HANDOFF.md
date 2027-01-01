@@ -2797,3 +2797,12 @@ An earlier full CI run passed typecheck, build and DB bundle check but failed tw
 ### Analytics deployment follow-up
 - Analytics redesign PR #147 is merged and its checks passed. It is implemented in `public/analytics.html`, `public/analytics.js` and `public/styles.css`.
 - Cloudflare Worker deployment and signed-in browser verification have not yet been independently confirmed in this session. Run `npx wrangler deploy` from the repo root, then verify the Analytics page and its owner-scoped API requests in the deployed Worker. Do not describe the redesign as live until that check passes.
+
+
+## Analytics operational activity expansion — 2027-01-01 20:38 UTC
+
+- PR #149 merged to main as `418a8f7662f83b8e561917148330fff3c3dc1202` after checks passed.
+- Extended the deployed Analytics dashboard with a seven-day operational activity chart and a recent operations feed using the authenticated owner-scoped, read-only `GET /api/v1/operations/events` audit endpoint. It reports the latest 100 records returned by that feed; empty days are explicitly described as zero recorded events, not proof of no business activity.
+- New view displays event severity, title, detail and timestamp. It uses only persisted audit events; no synthetic counts, financial metrics, schema migrations, provider calls or external actions were introduced.
+- Verification: PR-head `GiGo checks` passed (including typecheck, build, DB bundle check, full Node test suite and high-severity dependency audit); TypeScript typecheck passed; PostgreSQL workflow concurrency/lease, task idempotency/owner isolation and shared outbound quota integration passed.
+- This Analytics enhancement is merged but still requires confirmation in the next Cloudflare production deployment and signed-in browser session. The user's earlier Cloudflare screenshot showed active Worker version `f94eec77`, which predates this PR merge; do not claim this follow-up chart/feed is live until the subsequent deployment is verified.
