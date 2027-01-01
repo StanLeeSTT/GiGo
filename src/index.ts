@@ -1186,7 +1186,7 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
       return json({error:{code:"PARTNER_AUTHORIZATION_REQUIRED",message:"Select both a partner and their verified authorization, or create a private non-partner course."}},400,headers);
     }
     const inFilter = "in.(" + ids.join(",") + ")";
-    const videoResult = await creatorApi(env,token,"/rest/v1/creator_library_videos?select=id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url&id="+encodeURIComponent(inFilter)+userFilter+"&limit=25");
+    const videoResult = await creatorApi(env,token,"/rest/v1/creator_library_videos?select=id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url,partner_candidate_id,partner_authorization_id&id="+encodeURIComponent(inFilter)+userFilter+"&limit=25");
     if (!videoResult.ok) return apiError(videoResult,"Could not load creator videos. Confirm migration 0069 is applied.");
     const videoRows = Array.isArray(videoResult.payload) ? videoResult.payload as JsonRecord[] : [];
     if (videoRows.length !== ids.length) return json({ error: { code: "VIDEO_OWNERSHIP_MISMATCH", message: "Every selected video must exist in your private creator library." } }, 403, headers);
