@@ -22,6 +22,32 @@ const READ_ONLY_ACTIONS = new Set([
   "offers_list",
   "workspace_snapshot"
 ]);
+const INTERNAL_ACTIONS = new Set(["tasks_update_status"]);
+const TASK_STATUSES = new Set(["todo", "in_progress", "blocked", "done", "cancelled"]);
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function validateInternalInput(action: string, input: WorkflowWorkerRow | null): string | null {
+  if (!INTERNAL_ACTIONS.has(action)) return "WORKFLOW_ACTION_NOT_ALLOWLISTED";
+  if (!input || Object.keys(input).sort().join(",") !== "status,task_id") return "WORKFLOW_INPUT_NOT_SUPPORTED";
+  if (typeof input.task_id !== "string" || !UUID_PATTERN.test(input.task_id)) return "WORKFLOW_TASK_ID_INVALID";
+  if (typeof input.status !== "string" || !TASK_STATUSES.has(input.status)) return "WORKFLOW_TASK_STATUS_INVALID";
+  return null;
+}
+async function updateTaskStatusAndVerify(rest: WorkflowWorkerRest, userId: string, input: WorkflowWorkerRow, now: Date): Promise<WorkflowWorkerRow> {
+  const taskId = String(input.task_id), desiredStatus = String(input.status);
+  const query = new URLSearchParams({ select: "id,user_id,title,status,completed_at,updated_at", id: "eq." + taskId, user_id: "eq." + userId, limit: "1" });
+  const before = await rest("/rest/v1/tasks?" + query.toString()) as WorkflowWorkerRow[];
+  if (!Array.isArray(before) || before.length !== 1) throw new Error("WORKFLOW_TASK_NOT_FOUND_OR_NOT_OWNED");
+  const current = before[0];
+  const completedAt = desiredStatus === "done" ? (typeof current.completed_at === "string" ? current.completed_at : now.toISOString()) : null;
+  if (current.status !== desiredStatus || (current.completed_at ?? null) !== completedAt) {
+    const patch = await rest("/rest/v1/tasks?id=eq." + taskId + "&user_id=eq." + userId, "PATCH", { status: desiredStatus, completed_at: completedAt }, "return=representation") as WorkflowWorkerRow[];
+    if (!Array.isArray(patch) || patch.length !== 1) throw new Error("WORKFLOW_TASK_UPDATE_NOT_CONFIRMED");
+  }
+  const after = await rest("/rest/v1/tasks?" + query.toString()) as WorkflowWorkerRow[];
+  if (!Array.isArray(after) || after.length !== 1 || after[0].status !== desiredStatus || (after[0].completed_at ?? null) !== completedAt) throw new Error("WORKFLOW_TASK_READBACK_MISMATCH");
+  return { action: "tasks_update_status", task: after[0], verification: "exact_owner_scoped_readback_matched" };
+}
+
 
 const ACTION_TABLES: Record<string, { table: string; select: string }> = {
   projects_list: { table: "projects", select: "id,name,description,status,created_at,updated_at" },
@@ -151,10 +177,9 @@ async function finishStep(
 }
 
 /**
- * Executes exactly one leased, internal read-only step.
- * A workflow plan never grants permission: current pause and observe policy
- * are re-read for each claim, and an audit decision must persist before data
- * is read. The finish RPC fences stale leases.
+ * Executes one leased, allowlisted internal workflow step. Plans never grant
+ * permission: pause and policies are re-read; audit persists before access;
+ * writes use idempotent state assignments and exact owner-scoped readback.
  */
 export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Promise<{
   claimed: boolean;
@@ -183,10 +208,12 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
 
   let pauseRows: WorkflowWorkerRow[];
   let policies: WorkflowWorkerRow[];
+  let internalPolicies: WorkflowWorkerRow[];
   try {
-    [pauseRows, policies] = await Promise.all([
+    [pauseRows, policies, internalPolicies] = await Promise.all([
       rest("/rest/v1/autonomy_control_state?select=is_paused&user_id=eq." + encodeFilter(userId) + "&limit=1") as Promise<WorkflowWorkerRow[]>,
-      rest("/rest/v1/autonomy_policies?select=enabled,require_approval,policy_version&user_id=eq." + encodeFilter(userId) + "&scope=eq.observe&limit=1") as Promise<WorkflowWorkerRow[]>
+      rest("/rest/v1/autonomy_policies?select=enabled,require_approval,policy_version&user_id=eq." + encodeFilter(userId) + "&scope=eq.observe&limit=1") as Promise<WorkflowWorkerRow[]>,
+      rest("/rest/v1/autonomy_policies?select=enabled,require_approval,policy_version&user_id=eq." + encodeFilter(userId) + "&scope=eq.internal_execute&limit=1") as Promise<WorkflowWorkerRow[]>
     ]);
   } catch (error) {
     const message = (error instanceof Error ? error.message : "WORKFLOW_POLICY_PREFLIGHT_FAILED").slice(0, 900);
@@ -198,29 +225,22 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
   }
   const pause = Array.isArray(pauseRows) && pauseRows.length === 1 ? pauseRows[0] : null;
   const policy = Array.isArray(policies) && policies.length === 1 ? policies[0] : null;
+  const internalPolicy = Array.isArray(internalPolicies) && internalPolicies.length === 1 ? internalPolicies[0] : null;
   const input = step.input && typeof step.input === "object" && !Array.isArray(step.input) ? step.input as WorkflowWorkerRow : null;
-  const safeInput = Boolean(input && Object.keys(input).length === 0);
-  const permitted = Boolean(
-    READ_ONLY_ACTIONS.has(action) &&
-    step.action_class === "observe" &&
-    safeInput &&
-    pause?.is_paused === false &&
-    policy?.enabled === true &&
-    policy?.require_approval === false
-  );
-  const reason = !READ_ONLY_ACTIONS.has(action)
-    ? "WORKFLOW_ACTION_DENIED"
-    : step.action_class !== "observe"
-      ? "WORKFLOW_ACTION_CLASS_DENIED"
-      : !safeInput
-        ? "WORKFLOW_INPUT_NOT_SUPPORTED"
-        : !pause || pause.is_paused !== false
-      ? "AUTONOMY_PAUSED_OR_UNINITIALIZED"
-        : !policy || policy.enabled !== true
-          ? "OBSERVE_POLICY_DISABLED_OR_MISSING"
-          : policy.require_approval !== false
-            ? "OBSERVE_POLICY_REQUIRES_APPROVAL"
-            : "CURRENT_OBSERVE_POLICY_ALLOWED";
+  const isObserve = READ_ONLY_ACTIONS.has(action);
+  const isInternal = INTERNAL_ACTIONS.has(action);
+  const actionInputError = isObserve ? (input && Object.keys(input).length === 0 ? null : "WORKFLOW_INPUT_NOT_SUPPORTED") : validateInternalInput(action, input);
+  const actionClassMatches = isObserve ? step.action_class === "observe" : isInternal && step.action_class === "internal_execute";
+  const requiredPolicy = isInternal ? internalPolicy : policy;
+  const permitted = Boolean((isObserve || isInternal) && actionClassMatches && actionInputError === null && pause?.is_paused === false && policy?.enabled === true && policy?.require_approval === false && requiredPolicy?.enabled === true && requiredPolicy?.require_approval === false);
+  const reason = !(isObserve || isInternal) ? "WORKFLOW_ACTION_DENIED"
+    : !actionClassMatches ? "WORKFLOW_ACTION_CLASS_DENIED"
+    : actionInputError ? actionInputError
+    : !pause || pause.is_paused !== false ? "AUTONOMY_PAUSED_OR_UNINITIALIZED"
+    : !policy || policy.enabled !== true || policy.require_approval !== false ? "OBSERVE_POLICY_DISABLED_OR_REQUIRES_APPROVAL"
+    : !requiredPolicy || requiredPolicy.enabled !== true ? (isInternal ? "INTERNAL_EXECUTE_POLICY_DISABLED_OR_MISSING" : "OBSERVE_POLICY_DISABLED_OR_MISSING")
+    : requiredPolicy.require_approval !== false ? (isInternal ? "INTERNAL_EXECUTE_POLICY_REQUIRES_APPROVAL" : "OBSERVE_POLICY_REQUIRES_APPROVAL")
+    : isInternal ? "CURRENT_INTERNAL_EXECUTE_POLICY_ALLOWED" : "CURRENT_OBSERVE_POLICY_ALLOWED";
 
   let audit = false;
   let auditError = "";
@@ -256,18 +276,18 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
   }
 
   try {
-    const data = await collectActionResult(rest, action, userId);
+    const data = INTERNAL_ACTIONS.has(action) ? await updateTaskStatusAndVerify(rest, userId, input!, now) : await collectActionResult(rest, action, userId);
     const serialized = JSON.stringify(data);
     if (serialized.length > 18000) throw new Error("WORKFLOW_RESULT_EXCEEDS_SAFE_SIZE");
     const evidence: WorkflowWorkerRow = {
       action,
       owner_id: userId,
       observed_at: now.toISOString(),
-      policy_version: policy?.policy_version ?? null,
+      policy_version: (INTERNAL_ACTIONS.has(action) ? internalPolicy?.policy_version : policy?.policy_version) ?? null,
       audit_idempotency_key: idempotencyKey,
       record_count: action === "workspace_snapshot" ? undefined : (Array.isArray(data.records) ? data.records.length : 0),
       result_sha256: await sha256Hex(serialized),
-      verification: "read_completed_and_result_serialized"
+      verification: INTERNAL_ACTIONS.has(action) ? "write_applied_and_exact_owner_scoped_readback_matched" : "read_completed_and_result_serialized"
     };
     const finished = await finishStep(rest, step, "completed", data, evidence);
     if (!finished) return { claimed: true, outcome: "stale_lease_after_read", step_id: stepId };
