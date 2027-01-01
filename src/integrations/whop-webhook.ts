@@ -74,12 +74,16 @@ export async function handleWhopWebhookRoute(
       payment_status: event.paymentStatus, buyer_whop_user_id: event.buyerWhopUserId,
       buyer_email_sha256: emailHash, occurred_at: event.occurredAt, safe_metadata: event.safeMetadata
     },"resolution=ignore-duplicates,return=minimal");
+  } catch {
+    return json({ error: { code: "WHOP_EVENT_STORE_FAILED", message: "Verified Whop event could not be saved; the provider may retry delivery." } }, 503, headers);
+  }
+  try {
     // A separate idempotent RPC creates/revokes access. Return 503 on transient
     // failure so Whop retries; unique owner/payment keys prevent duplicate access.
     await persist("/rest/v1/rpc/gigo_apply_whop_course_entitlement","POST",
       { p_user_id: ownerId, p_whop_event_id: event.eventId },"return=representation");
     return new Response(null, { status: 204, headers });
   } catch {
-    return json({ error: { code: "WHOP_EVENT_STORE_FAILED", message: "Verified Whop event could not be saved; the provider may retry delivery." } }, 503, headers);
+    return json({ error: { code: "WHOP_EVENT_PROCESSING_FAILED", message: "Verified Whop event was saved but course entitlement processing failed; the provider may retry delivery." } }, 503, headers);
   }
 }
