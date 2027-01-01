@@ -26,7 +26,8 @@ jobs:
           --health-retries 20
     env:
       WORKFLOW_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gigo_test
-      TASK_IDEMPOTENCY_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gigo_task_test\n      OUTBOUND_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gigo_outbound_test
+      TASK_IDEMPOTENCY_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gigo_task_test
+      OUTBOUND_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gigo_outbound_test
     steps:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
@@ -38,4 +39,8 @@ jobs:
       - name: Exercise real PostgreSQL task-create idempotency and owner isolation
         run: |
           PGPASSWORD=postgres createdb --host=localhost --username=postgres gigo_task_test
-          bash tests/task-create-idempotency.integration.sh\n      - name: Exercise real PostgreSQL shared outbound recipient quota\n        run: |\n          PGPASSWORD=postgres createdb --host=localhost --username=postgres gigo_outbound_test\n          bash tests/shared-outbound-quota.integration.sh
+          bash tests/task-create-idempotency.integration.sh
+      - name: Exercise real PostgreSQL shared outbound recipient quota
+        run: |
+          PGPASSWORD=postgres createdb --host=localhost --username=postgres gigo_outbound_test
+          bash tests/shared-outbound-quota.integration.sh
