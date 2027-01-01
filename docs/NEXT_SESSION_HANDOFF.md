@@ -1,3 +1,11 @@
+## Creator-video library follow-up discovered during Jan 1 audit
+
+- Open draft PR #125: https://github.com/StanLeeSTT/GiGo/pull/125, head `2848faeff8b10c45e5946c59586fed86ae54810a`, adds Product Studio creator-video metadata UI and owner-authenticated API route.
+- PR #125 exact-head checks currently show Cloudflare Worker build success, TypeScript typecheck success and PostgreSQL workflow concurrency success. It is still draft, GitHub reports it is not mergeable against the latest main, and no full GiGo checks were present in the observed check-run set. Do not merge based on these checks alone.
+- Migration `0069_creator_video_course_factory` exists in the merged course-foundation source but is absent from the live production migration ledger. It creates owner-private video metadata, caption cues, course/module/lesson/step/asset tables and owner RLS policies. It is not applied to production.
+- PR #125 stores video metadata only. It does not yet download/import captions, run AI course generation, expose a guided curriculum editor, export finished course assets or deliver learner progress. Do not describe the creator course factory as complete.
+- Before release: reconcile PR #125 with latest main, run complete exact-head CI, review all migration 0069 SQL and policies, apply only after approved release checks, deploy, and verify an authenticated create/list/readback flow. Then implement caption import, AI curriculum generation, course editing, export and learner delivery as separate tested slices.
+
 ## Production and continuous-agentic readiness checkpoint — 2027-01-01 19:30 UTC
 
 - Owner supplied Cloudflare Workers & Pages evidence: production Worker `gigo-api` active version `3aa1975a`, status Ready, 100% traffic, 0 requests/sec and 0% error rate at the screenshot time. It was built from `main` after the task-idempotency merge and documentation commits. This confirms rollout, not every runtime capability.
