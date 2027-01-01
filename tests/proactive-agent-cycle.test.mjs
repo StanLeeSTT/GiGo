@@ -72,5 +72,4 @@ test("scheduled AI Brain cycles use the private owner context and service-only d
   assert.match(migration, /grant execute on function public\.gigo_create_agent_workflow[\s\S]*to service_role/);
   assert.match(migration, /from public, anon, authenticated, service_role/);
   assert.match(migration, /security definer/i);
-  assert.match(migration, /grant execute on function public\\.gigo_create_agent_workflow[\\s\\S]*to service_role/i);
 });
