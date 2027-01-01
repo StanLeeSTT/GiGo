@@ -90,13 +90,14 @@ function handleExecutionEvent(event){
 async function streamAssistantChat(text){
  let token=sessionStorage.getItem("gigo_access_token");
  if(!token){location.replace("/login");throw new Error("Sign in required.");}
+ const requestId=crypto.randomUUID();
  const controller=typeof AbortController!=="undefined"?new AbortController():null;
  const requestSignal=typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):controller?.signal;
  const fallbackTimer=controller&&!(typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function")?setTimeout(()=>controller.abort(),180000):null;
  const sendRequest=()=>fetch("/api/v1/assistant/chat/stream",{
   method:"POST",signal:requestSignal,
   headers:{"content-type":"application/json",authorization:"Bearer "+token},
-  body:JSON.stringify({message:text,conversation_id:conversation})
+  body:JSON.stringify({message:text,conversation_id:conversation,request_id:requestId})
  });
  try{
   let response=await sendRequest();

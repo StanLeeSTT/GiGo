@@ -149,10 +149,12 @@ test("task writes immediately read back persisted state and never hide an unveri
   const updateEnd = runtime.indexOf('if (name === "conversations_list")', updateStart);
   const createBlock = runtime.slice(createStart, createEnd);
   const updateBlock = runtime.slice(updateStart, updateEnd);
-  assert.match(createBlock, /const created = rows\?\.\[0\] \?\? null/);
+  assert.match(createBlock, /gigo_create_task/);
+  assert.match(createBlock, /const created = isObject\(result\) && isObject\(result\.task\) \? result\.task : null/);
+  assert.match(createBlock, /already_exists: alreadyExists/);
   assert.match(createBlock, /tasks\?select=id,project_id,title,description,status,priority,due_at,completed_at,created_at,updated_at&id=eq\./);
   assert.match(createBlock, /verification: verified\s*\? \{ verified: true, task \}/);
-  assert.match(createBlock, /do not create a duplicate/);
+  assert.match(createBlock, /reuse the same logical operation identity/);
   assert.match(updateBlock, /const verified = Boolean\(task && task\.status === args\.status\)/);
   assert.match(updateBlock, /verification: verified\s*\? \{ verified: true, task \}/);
   assert.match(updateBlock, /Use tasks_get with this exact ID before retrying/);

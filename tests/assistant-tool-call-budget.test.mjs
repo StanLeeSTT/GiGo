@@ -8,7 +8,8 @@ test("assistant declares and enforces the same five-call batch limit", () => {
   assert.match(runtime, /at most five executable calls per round/);
   assert.match(runtime, /const boundedToolCalls = toolCalls\.slice\(0, 5\)/);
   assert.match(runtime, /tool_calls: toolCalls/);
-  assert.match(runtime, /for \(const call of boundedToolCalls\)/);
+  assert.match(runtime, /for \(let callIndex = 0; callIndex < boundedToolCalls\.length; callIndex\+\+\)/);
+  assert.match(runtime, /const call = boundedToolCalls\[callIndex\]/);
 });
 
 test("every over-budget tool call receives an explicit deferred tool result", () => {

@@ -4175,3 +4175,33 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - All exact-head required checks passed: GiGo checks (run 52894625133: typecheck, build, DB bundle check, full npm test suite and high-severity dependency audit gate), TypeScript typecheck (run 52894625125) and real PostgreSQL workflow concurrency (run 52894625128).
 - The initial PR #132 was closed unmerged after the branch needed to be rebased onto documentation-only main commits; PR #133 replaced it with the same test change on the current main base. No runtime code, database schema, migration, owner policy, feature flag, provider setting or deployment behavior changed.
 - No external actions or financial operations were performed. Financial execution remains permanently prohibited.
+
+
+## 2026-12-31 — durable task-write idempotency design started
+
+- PR #133 is merged as `2a7dd832cca1b30181e95f59f7c7437334cd15e5`; all exact-head checks passed. The live authenticated Assistant task lifecycle smoke test also passed: task create/readback and status update/readback.
+- Code inspection found an important remaining retry gap: `tasks_create` performs a direct owner-authenticated insert and immediate exact-ID readback, but has no durable idempotency key. Readback does not prevent duplicate insertion when a committed write's response is lost and the logical call is retried.
+- Started branch `feat/task-write-idempotency-mainline` from current main and added `docs/TASK_WRITE_IDEMPOTENCY_DESIGN.md`. This is a design-only checkpoint; no runtime code, migration, database or production setting changed.
+- Proposed contract: owner-scoped atomic create; same key + same normalized payload returns the same task ID; same key + different payload fails closed; distinct owners are isolated; exact post-write readback remains mandatory. Do not deduplicate by title or description.
+- Proposed DB implementation is additive: nullable task idempotency key + payload fingerprint, unique partial owner/key index, narrowly granted authenticated `SECURITY INVOKER` RPC relying on existing RLS. Verify grants and Data API exposure. Production migration requires separate owner approval; do not apply migration 0069 or any new migration without approval.
+- Next: review request identity propagation in the Assistant runtime so retries reuse a stable key; implement migration/RPC, runtime mapping, audit semantics and real PostgreSQL concurrent duplicate/RLS tests. Keep workflow-step executor read-only/gated. No external actions; financial execution remains hard-denied.
+
+
+## 2027-01-01 — PR #134 task-create idempotency implementation in review
+
+- PR #134: https://github.com/StanLeeSTT/GiGo/pull/134. Branch `feat/task-write-idempotency-mainline`. Current head at checkpoint: `e7cf2ecf61a4ca33d47edcb909a17a6b6a61bf15` (verify latest head before any merge).
+- Added migration `0070_task_create_idempotency.sql`: owner-scoped unique task idempotency key, immutable normalized payload snapshot, SECURITY INVOKER task-create RPC, same-key/same-payload replay returns the original row, same-key/different-payload fails closed, and project ownership validation.
+- Strengthened retry identity after review found DB-generated message IDs are not stable across retried HTTP submissions. Browser now generates one request UUID outside the auth-refresh retry closure and reuses it. Migration adds a unique owner/request-id index and `gigo_get_or_create_assistant_message` RPC so repeated submissions recover the same user-message row. Assistant task idempotency key is derived from owner + stable request UUID + deterministic tool-call position.
+- Assistant tasks_create now uses `gigo_create_task` then independently calls exact-ID readback; result exposes `already_exists` to distinguish replay from first insert. Missing stable request identity fails closed for task creation rather than silently claiming retry safety.
+- Added static regression assertions in `tests/assistant-live-workspace.test.mjs` for client request identity, runtime RPC wiring, immutable DB idempotency and grants.
+- CI on initial PR head had a GiGo checks failure at collection engine tests (typecheck/build/db bundle succeeded in that run); a later full CI run is queued/in progress for updated head. PostgreSQL concurrency workflow also needs review for this task-specific migration; existing workflow concurrency tests do not by themselves prove task-create concurrency.
+- Important remaining verification: inspect CI logs/results; add/run real PostgreSQL task-create concurrency, same-key replay, payload-conflict, cross-owner isolation, RLS and function-grant tests; review migration SQL and RPC index inference. Do not merge until exact-head required checks and task-specific DB tests pass.
+- Migration 0070 is not applied to production. No Supabase production writes, Cloudflare deployment, workflow executor flag change, external messaging, publishing or financial operation occurred. Financial execution remains hard-denied; workflow steps remain read-only/gated.
+
+
+## 2027-01-01 — PR #134 extended with real PostgreSQL task idempotency tests
+
+- PR #134 now includes `tests/task-create-idempotency.integration.sh`, wired into `.github/workflows/workflow-db-concurrency.yml` using a separate fresh PostgreSQL database. It tests same-key replay, different-payload conflict, per-owner key isolation, chat request UUID replay/conflict, narrow function grants, and two-session concurrent task creation.
+- Integration runner's first attempt failed before running the test because `createdb` used the local Unix socket; workflow now invokes it with TCP host/user/password. Recheck the latest run for the actual migration/integration result.
+- A prior exact-head GiGo checks run passed (typecheck, build, DB bundle, npm test and dependency audit) at commit `4ca7a71503eb76c36c3247091af2bfb7877d1be1`. The separate TypeScript workflow was also green at that head. The task-specific PostgreSQL suite still needs a successful run on the latest commit.
+- Latest code/CI workflow change at this checkpoint: `d186217b5c6d5b1016532b7af90af75beb6f2055`; PR #134 remains open and unmerged. No production migration applied and no Cloudflare deploy. Continue only after latest exact-head checks, especially task-specific PostgreSQL integration, pass.
