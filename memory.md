@@ -4305,3 +4305,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Migration 0074 adds structured course JSON, learner progress tables/RLS, and caption replacement RPC. It is not yet applied to production. Migration 0069 is also still pending production application.
 - The isolated PostgreSQL workflow test now applies 0069 and 0074 and exercises caption replacement and learner progress.
 - DOCX export and a separate learner-facing course portal remain future work. Do not merge or apply migrations until full CI and PostgreSQL integration pass.
+
+
+## Creator-course production schema rollout — 2027-01-01
+
+- PR #139 merged as `aa955875eac03e7c16d70b6a192713c3340f172f`. Its GitHub CI and PostgreSQL integration passed, including application of migrations 0069 and 0074 in the isolated test database.
+- Production migrations `creator_video_course_factory` (0069) and `creator_course_content_and_progress` (0074) have both been applied successfully.
+- Production verification confirmed the creator tables have RLS enabled. However, default table privileges also granted anon SELECT on the creator tables; RLS policies denied anon rows, but this is unnecessarily broad exposure. The follow-up migration 0075 revokes anon table privileges, explicitly grants authenticated/service_role table access, and changes `gigo_replace_creator_caption_cues` from SECURITY DEFINER to SECURITY INVOKER so owner RLS remains the enforcement layer.
+- Production advisors now include one new SECURITY DEFINER warning for the caption RPC. This is expected to disappear after 0075; existing baseline warnings remain (other authenticated SECURITY DEFINER RPCs, six RLS-enabled tables without policies, and leaked-password protection disabled).
+- Do not call creator-course production complete until migration 0075 is applied, table ACLs are rechecked, and an authenticated caption-import smoke test succeeds.
