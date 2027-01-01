@@ -8,6 +8,8 @@ export interface WhopSalesEvent {
   amount: number | null;
   currency: string | null;
   paymentStatus: string | null;
+  buyerWhopUserId: string | null;
+  buyerEmail: string | null;
   occurredAt: string | null;
   safeMetadata: Record<string, string | number | boolean | null>;
 }
@@ -165,6 +167,9 @@ export function normalizeWhopSalesEvent(eventId: string, payload: unknown): Whop
   if (!SUPPORTED_EVENTS.has(eventType)) return null;
   const data = record(root.data);
   const affiliate = record(data.affiliate);
+  const buyer = record(data.user ?? data.member ?? data.customer);
+  const buyerEmail = typeof buyer.email === "string" && buyer.email.length <= 320 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(buyer.email) ? buyer.email.trim().toLowerCase() : null;
+  const buyerWhopUserId = scalarId(data.user) ?? nestedId(data.user) ?? scalarId(data.member) ?? nestedId(data.member) ?? scalarId(data.user_id) ?? null;
   const occurredRaw = root.timestamp ?? data.created_at ?? data.updated_at;
   const occurredAt = typeof occurredRaw === "string" && Number.isFinite(Date.parse(occurredRaw)) ? new Date(occurredRaw).toISOString() : null;
   const statusRaw = data.status;
@@ -187,6 +192,8 @@ export function normalizeWhopSalesEvent(eventId: string, payload: unknown): Whop
     amount: amountValue(data),
     currency: currencyValue(data),
     paymentStatus: typeof statusRaw === "string" && statusRaw.length <= 40 ? statusRaw : null,
+    buyerWhopUserId,
+    buyerEmail,
     occurredAt,
     safeMetadata
   };
