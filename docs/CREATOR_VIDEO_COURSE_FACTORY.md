@@ -150,3 +150,8 @@ Commercial rights verification is stricter than a rights-status dropdown: third-
 The implementation branch now includes the private creator video metadata API, WebVTT/SRT caption import, timestamp-preserving cue storage, rights-aware AI course generation, structured lesson editing, Markdown export, print-to-PDF, and owner-managed learner enrollment/progress tracking. The AI generation path requires imported captions from at least one owner-created or rights-cleared video, and the quality gate rejects lesson timecodes that do not overlap the stored caption evidence.
 
 Migration 0069 creates the owner-private source/course foundation. Migration 0074 adds structured course JSON, learner enrollment/progress records and the atomic caption replacement RPC. These migrations remain pending production application until isolated PostgreSQL integration and full CI pass. DOCX export and a learner-facing course portal are not yet implemented.
+
+
+## Security rollout verification — 2027-01-01
+
+Migrations 0069, 0074 and 0075 are applied in production. All ten creator tables have RLS enabled and anonymous table privileges revoked. The caption replacement RPC is SECURITY INVOKER, executable only by authenticated users. A production authenticated-role smoke test stored and read back two timestamped cues and removed its temporary test video. The remaining gate is the deployed Worker HTTP smoke test.
