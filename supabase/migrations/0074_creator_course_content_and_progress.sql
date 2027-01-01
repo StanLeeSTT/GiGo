@@ -15,7 +15,8 @@ create table if not exists public.creator_course_enrollments (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   foreign key (course_id,user_id) references public.creator_courses(id,user_id) on delete cascade,
-  unique (id,user_id)
+  unique (id,user_id),
+  unique (id,course_id,user_id)
 );
 
 create table if not exists public.creator_course_progress (
@@ -31,7 +32,7 @@ create table if not exists public.creator_course_progress (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   foreign key (course_id,user_id) references public.creator_courses(id,user_id) on delete cascade,
-  foreign key (enrollment_id,user_id) references public.creator_course_enrollments(id,user_id) on delete cascade,
+  foreign key (enrollment_id,course_id,user_id) references public.creator_course_enrollments(id,course_id,user_id) on delete cascade,
   unique (enrollment_id,lesson_key)
 );
 
