@@ -13,7 +13,7 @@ returns jsonb
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 declare
   owner_id uuid := auth.uid();
   saved_message public.assistant_messages%rowtype;
@@ -67,7 +67,7 @@ begin
     'created_at', saved_message.created_at
   ), 'already_exists', not inserted);
 end;
-$;
+$$;
 
 revoke all on function public.gigo_get_or_create_assistant_message(uuid, uuid, text) from public;
 revoke all on function public.gigo_get_or_create_assistant_message(uuid, uuid, text) from anon;
@@ -91,7 +91,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 begin
   if old.idempotency_key is distinct from new.idempotency_key
     or old.idempotency_payload is distinct from new.idempotency_payload then
@@ -99,7 +99,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.prevent_task_idempotency_mutation() from public;
 
