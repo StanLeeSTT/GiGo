@@ -10,14 +10,18 @@ test("shared quota is provider-neutral, Africa/Lagos based, and hard bounded at 
   assert.match(migration, /check \(attempted_count between 0 and 30\)/);
   assert.match(migration, /Africa\/Lagos/);
   assert.match(migration, /p_provider is null or p_provider not in \('gmail', 'brevo', 'resend'\)/);
-  assert.match(migration, /OUTBOUND_DAILY_LIMIT_REACHED/);\n  assert.match(migration, /recipient_count integer not null default 1 check \(recipient_count between 1 and 30\)/);\n  assert.match(migration, /attempted_count = attempted_count \+ p_recipient_count/);\n  assert.match(migration, /attempted_count \+ p_recipient_count <= policy_row\.daily_attempt_limit/);
+  assert.match(migration, /OUTBOUND_DAILY_LIMIT_REACHED/);
+  assert.match(migration, /recipient_count integer not null default 1 check \(recipient_count between 1 and 30\)/);
+  assert.match(migration, /attempted_count = attempted_count \+ p_recipient_count/);
+  assert.match(migration, /attempted_count \+ p_recipient_count <= policy_row\.daily_attempt_limit/);
 });
 
 test("new policy is paused and starts at ten; increases follow the staged ramp", () => {
   assert.match(migration, /daily_attempt_limit integer not null default 10/);
   assert.match(migration, /globally_paused boolean not null default true/);
   assert.match(migration, /OUTBOUND_DAILY_LIMIT_RAMP_REQUIRED/);
-  assert.match(migration, /when 10 then 15 when 15 then 20 when 20 then 30/);\n  assert.match(migration, /next_limit <> \(case current_policy\.daily_attempt_limit/);
+  assert.match(migration, /when 10 then 15 when 15 then 20 when 20 then 30/);
+  assert.match(migration, /next_limit <> \(case current_policy\.daily_attempt_limit/);
 });
 
 test("functions use invoker rights and owner policy is protected by RLS", () => {
@@ -41,8 +45,11 @@ test("table privileges are explicitly narrowed before service-role grants", () =
 });
 
 test("only the trusted service role can reserve or finalize provider attempts", () => {
+  assert.match(migration, /revoke all on function public\.gigo_reserve_outbound_attempt\(uuid, text, integer\) from public, anon, authenticated, service_role/i);
+  assert.match(migration, /grant execute on function public\.gigo_reserve_outbound_attempt\(uuid, text, integer\) to service_role/i);
   assert.match(migration, /revoke all on function public\.gigo_reserve_outbound_attempt\(uuid, text\) from public, anon, authenticated, service_role/i);
   assert.match(migration, /grant execute on function public\.gigo_reserve_outbound_attempt\(uuid, text\) to service_role/i);
+  assert.match(migration, /select public\.gigo_reserve_outbound_attempt\(p_owner_id, p_provider, 1\)/);
   assert.match(migration, /revoke all on function public\.gigo_record_outbound_attempt_result\(uuid, text, text, text\) from public, anon, authenticated, service_role/i);
   assert.match(migration, /grant execute on function public\.gigo_record_outbound_attempt_result\(uuid, text, text, text\) to service_role/i);
 });
