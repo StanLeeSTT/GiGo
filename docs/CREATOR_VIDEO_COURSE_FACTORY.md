@@ -207,3 +207,6 @@ Learner progress can now be saved through `POST /api/v1/creator/learner/progress
 The Learning page now contains a purchased-course library. It loads the verified-email course list, renders entitled course modules and lessons, and lets learners mark lessons complete through the enrollment-checked progress endpoint. The learner experience is currently a first functional view; additional polish, source video links, richer checkpoint capture and live purchase reconciliation testing remain planned.
 
 The owner-side API now supports listing and creating idempotent Whop distribution drafts at `/api/v1/creator/course-distributions`. Draft creation validates the selected course is ready and partner-bound, rechecks the active written authorization and all required uses, pins the configured seller account, and stores price/currency without creating a Whop product or checkout. Approval orchestration and the Products/Commerce UI remain to be connected.
+
+
+The Product Studio Whop Distribution panel now creates and lists private owner-scoped distribution drafts. The draft API rechecks the partner grant and does not create a Whop product or checkout. Ordered approval/execution and partner link handoff are still outstanding.
