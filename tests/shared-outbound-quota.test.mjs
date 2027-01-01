@@ -10,18 +10,18 @@ test("shared quota is provider-neutral, Africa/Lagos based, and hard bounded at 
   assert.match(migration, /check \(attempted_count between 0 and 30\)/);
   assert.match(migration, /Africa\/Lagos/);
   assert.match(migration, /p_provider is null or p_provider not in \('gmail', 'brevo', 'resend'\)/);
-  assert.match(migration, /OUTBOUND_DAILY_LIMIT_REACHED/);
+  assert.match(migration, /OUTBOUND_DAILY_LIMIT_REACHED/);\n  assert.match(migration, /recipient_count integer not null default 1 check \(recipient_count between 1 and 30\)/);\n  assert.match(migration, /attempted_count = attempted_count \+ p_recipient_count/);\n  assert.match(migration, /attempted_count \+ p_recipient_count <= policy_row\.daily_attempt_limit/);
 });
 
 test("new policy is paused and starts at ten; increases follow the staged ramp", () => {
   assert.match(migration, /daily_attempt_limit integer not null default 10/);
   assert.match(migration, /globally_paused boolean not null default true/);
   assert.match(migration, /OUTBOUND_DAILY_LIMIT_RAMP_REQUIRED/);
-  assert.match(migration, /when 10 then 15 when 15 then 20 when 20 then 30/);
+  assert.match(migration, /when 10 then 15 when 15 then 20 when 20 then 30/);\n  assert.match(migration, /next_limit <> \(case current_policy\.daily_attempt_limit/);
 });
 
 test("functions use invoker rights and owner policy is protected by RLS", () => {
-  assert.equal((migration.match(/security invoker/gi) ?? []).length, 3);
+  assert.equal((migration.match(/security invoker/gi) ?? []).length, 4);
   assert.match(migration, /create or replace function private\.gigo_set_outbound_send_policy/);
   assert.match(migration, /create or replace function public\.gigo_set_outbound_send_policy[\s\S]*?security invoker/);
   assert.match(migration, /create or replace function private\.gigo_set_outbound_send_policy[\s\S]*?security definer/);
