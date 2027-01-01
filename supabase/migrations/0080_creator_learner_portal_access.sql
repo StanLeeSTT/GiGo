@@ -78,3 +78,5 @@ end;
 $$;
 revoke all on function public.gigo_claim_creator_course_entitlements(text) from public,anon,service_role;
 grant execute on function public.gigo_claim_creator_course_entitlements(text) to authenticated;
+
+grant select on public.creator_course_enrollments to authenticated;
