@@ -69,19 +69,23 @@ insert into quota_test_attempts(attempt_id, recipient_count, provider)
 select (public.gigo_reserve_outbound_attempt(
   '70000000-0000-4000-8000-000000000007', 'gmail'
 )->>'attempt_id')::uuid, 1, 'gmail';
+insert into quota_test_attempts(attempt_id, recipient_count, provider)
+select (public.gigo_reserve_outbound_attempt(
+  '70000000-0000-4000-8000-000000000007', 'gmail'
+)->>'attempt_id')::uuid, 1, 'gmail';
 
 do $$
 declare rejected boolean := false;
 begin
   if (select attempted_count from public.outbound_daily_usage
       where user_id = '70000000-0000-4000-8000-000000000007'
-        and local_send_date = (now() at time zone 'Africa/Lagos')::date) <> 29 then
+        and local_send_date = (now() at time zone 'Africa/Lagos')::date) <> 30 then
     raise exception 'OUTBOUND_TEST_SHARED_RECIPIENT_COUNT_WRONG';
   end if;
 
   begin
     perform public.gigo_reserve_outbound_attempt(
-      '70000000-0000-4000-8000-000000000007', 'resend', 2
+      '70000000-0000-4000-8000-000000000007', 'resend', 1
     );
   exception when sqlstate '54000' then
     rejected := true;
