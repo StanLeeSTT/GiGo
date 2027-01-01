@@ -1003,6 +1003,310 @@ async function handleBusinessResource(request: Request, env: Env, headers: Heade
   } catch { return json({ error: { code: "DATABASE_UNAVAILABLE", message: "Business workspace storage is temporarily unavailable." } }, 502, headers); }
 }
 
+
+type CreatorApiResult = { ok: boolean; status: number; payload: unknown };
+async function creatorApi(env: Env, token: string, path: string, method = "GET", body?: unknown, prefer = "return=representation"): Promise<CreatorApiResult> {
+  const response = await fetch(new URL(path, env.SUPABASE_URL!), {
+    method,
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY!,
+      authorization: "Bearer " + token,
+      accept: "application/json",
+      ...(body !== undefined ? { "content-type": "application/json", prefer } : {})
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(20000)
+  });
+  const raw = await response.text();
+  let payload: unknown = null;
+  if (raw) {
+    try { payload = JSON.parse(raw); } catch { payload = raw.slice(0,1000); }
+  }
+  return { ok: response.ok, status: response.status, payload };
+}
+
+function normalizeGuidedCourse(value: unknown): GuidedCourse | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as JsonRecord;
+  if (typeof row.title !== "string" || !row.title.trim() || typeof row.targetAudience !== "string" || !row.targetAudience.trim() || typeof row.promisedOutcome !== "string" || !row.promisedOutcome.trim() || !Array.isArray(row.modules)) return null;
+  const prerequisites = Array.isArray(row.prerequisites) ? row.prerequisites.filter((item): item is string => typeof item === "string").slice(0,50) : [];
+  const modules = row.modules.slice(0,30).map((moduleValue, moduleIndex) => {
+    if (!moduleValue || typeof moduleValue !== "object" || Array.isArray(moduleValue)) return null;
+    const module = moduleValue as JsonRecord;
+    if (typeof module.title !== "string" || !module.title.trim() || !Array.isArray(module.lessons)) return null;
+    const lessons = module.lessons.slice(0,40).map((lessonValue, lessonIndex) => {
+      if (!lessonValue || typeof lessonValue !== "object" || Array.isArray(lessonValue)) return null;
+      const lesson = lessonValue as JsonRecord;
+      if (typeof lesson.title !== "string" || typeof lesson.objective !== "string" || typeof lesson.checkpoint !== "string") return null;
+      const videoCues = Array.isArray(lesson.videoCues) ? lesson.videoCues.slice(0,25).map(cueValue => {
+        if (!cueValue || typeof cueValue !== "object" || Array.isArray(cueValue)) return null;
+        const cue = cueValue as JsonRecord;
+        return {
+          videoId: typeof cue.videoId === "string" ? cue.videoId : "",
+          startSeconds: Number(cue.startSeconds),
+          endSeconds: Number(cue.endSeconds),
+          teachingPurpose: typeof cue.teachingPurpose === "string" ? cue.teachingPurpose : ""
+        };
+      }).filter((cue): cue is NonNullable<typeof cue> => cue !== null) : [];
+      const steps = Array.isArray(lesson.steps) ? lesson.steps.slice(0,30).map(stepValue => {
+        if (!stepValue || typeof stepValue !== "object" || Array.isArray(stepValue)) return null;
+        const step = stepValue as JsonRecord;
+        return {
+          title: typeof step.title === "string" ? step.title : "",
+          instruction: typeof step.instruction === "string" ? step.instruction : "",
+          expectedOutput: typeof step.expectedOutput === "string" ? step.expectedOutput : "",
+          timeMinutes: Number(step.timeMinutes)
+        };
+      }).filter((step): step is NonNullable<typeof step> => step !== null) : [];
+      return {
+        id: typeof lesson.id === "string" ? lesson.id : "lesson-" + (moduleIndex + 1) + "-" + (lessonIndex + 1),
+        title: lesson.title,
+        objective: lesson.objective,
+        estimatedMinutes: Number(lesson.estimatedMinutes ?? 10),
+        videoCues,
+        steps,
+        checkpoint: lesson.checkpoint,
+        commonMistakes: Array.isArray(lesson.commonMistakes) ? lesson.commonMistakes.filter((item): item is string => typeof item === "string").slice(0,30) : []
+      };
+    }).filter((lesson): lesson is NonNullable<typeof lesson> => lesson !== null);
+    return { title: module.title, lessons };
+  }).filter((module): module is NonNullable<typeof module> => module !== null);
+  if (!modules.length || modules.some(module => !module.lessons.length)) return null;
+  return {
+    title: row.title.trim().slice(0,240),
+    subtitle: typeof row.subtitle === "string" ? row.subtitle.slice(0,500) : "",
+    targetAudience: row.targetAudience.trim().slice(0,2000),
+    promisedOutcome: row.promisedOutcome.trim().slice(0,2000),
+    prerequisites,
+    modules
+  };
+}
+
+function parseCourseJson(content: string): unknown {
+  const cleaned = content.trim().replace(/^\`\`\`(?:json)?\s*/i,"").replace(/\`\`\`\s*$/,"");
+  const first = cleaned.indexOf("{"), last = cleaned.lastIndexOf("}");
+  if (first < 0 || last <= first) throw new Error("AI course response did not contain a JSON object.");
+  return JSON.parse(cleaned.slice(first,last + 1));
+}
+
+async function handleCreatorCourseResource(request: Request, env: Env, headers: Headers): Promise<Response> {
+  if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "Creator course storage is not configured." } }, 503, headers);
+  const token = bearerToken(request);
+  if (!token) return json({ error: { code: "UNAUTHENTICATED", message: "Sign in to use the creator course factory." } }, 401, headers);
+  let ownerId: string | null;
+  try { ownerId = await verifiedUserId(token, env); }
+  catch { return json({ error: { code: "AUTH_PROVIDER_UNAVAILABLE", message: "Could not verify your account." } }, 502, headers); }
+  if (!ownerId) return json({ error: { code: "INVALID_SESSION", message: "Your session has expired. Sign in again." } }, 401, headers);
+
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const userFilter = "&user_id=eq." + encodeURIComponent(ownerId);
+  const apiError = (result: CreatorApiResult, fallback: string) => json({ error: { code: "CREATOR_STORAGE_FAILED", message: result.status >= 500 ? fallback : (isJsonRecord(result.payload) && typeof result.payload.message === "string" ? result.payload.message : fallback) } }, result.status >= 500 ? 502 : result.status, headers);
+
+  const captionMatch = path.match(/^\/api\/v1\/creator\/videos\/([0-9a-f-]{36})\/captions$/i);
+  if (captionMatch) {
+    if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use POST to import a caption track." } }, 405, headers);
+    const contentLength = Number(request.headers.get("content-length") ?? 0);
+    if (contentLength > 2_000_000) return json({ error: { code: "CAPTION_TOO_LARGE", message: "Caption text must be no larger than 2 MB." } }, 413, headers);
+    const input = await readJson(request);
+    if (!input || typeof input.caption_text !== "string" || input.caption_text.length > 2_000_000) return json({ error: { code: "INVALID_CAPTION_BODY", message: "Provide WebVTT or SRT caption_text up to 2 MB." } }, 400, headers);
+    const videoId = captionMatch[1];
+    const videoResult = await creatorApi(env,token,"/rest/v1/creator_library_videos?select=id,duration_seconds&id=eq."+encodeURIComponent(videoId)+userFilter+"&limit=1");
+    if (!videoResult.ok) return apiError(videoResult,"Could not verify the creator video.");
+    const videoRows = Array.isArray(videoResult.payload) ? videoResult.payload as JsonRecord[] : [];
+    if (videoRows.length !== 1) return json({ error: { code: "VIDEO_NOT_FOUND", message: "Creator video not found in this private workspace." } }, 404, headers);
+    const cues = parseCaptionTrack(input.caption_text);
+    if (!cues.length || cues.length > 2000) return json({ error: { code: "CAPTION_PARSE_FAILED", message: "No valid caption cues were found, or the track exceeds 2,000 cues." } }, 400, headers);
+    const duration = typeof videoRows[0].duration_seconds === "number" ? videoRows[0].duration_seconds : null;
+    if (duration !== null && cues.some(cue => cue.endSeconds > duration)) return json({ error: { code: "CAPTION_EXCEEDS_VIDEO", message: "At least one caption cue extends beyond the recorded video duration." } }, 400, headers);
+    const result = await creatorApi(env,token,"/rest/v1/rpc/gigo_replace_creator_caption_cues","POST",{
+      p_video_id: videoId,
+      p_cues: cues.map(cue => ({ start_seconds: cue.startSeconds, end_seconds: cue.endSeconds, text: cue.text }))
+    });
+    if (!result.ok) return apiError(result,"Could not store caption cues. Confirm creator course migration 0074 is applied.");
+    return json({ data: result.payload }, 200, headers);
+  }
+
+  if (path === "/api/v1/creator/courses" && request.method === "GET") {
+    const result = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,product_id,title,subtitle,target_audience,promised_outcome,prerequisites,status,version,quality_report,course_content,created_at,updated_at"+userFilter+"&order=updated_at.desc&limit=100");
+    return result.ok ? json({ data: result.payload ?? [] },200,headers) : apiError(result,"Could not load creator courses. Confirm migration 0069 and 0074 are applied.");
+  }
+
+  if (path === "/api/v1/creator/courses/generate" && request.method === "POST") {
+    const input = await readJson(request);
+    if (!input || !validText(input.course_goal,4000) || !validText(input.target_audience,2000) || !Array.isArray(input.video_ids) || input.video_ids.length < 1 || input.video_ids.length > 25) {
+      return json({ error: { code: "INVALID_COURSE_REQUEST", message: "Provide a course goal, target audience and 1–25 creator video IDs." } }, 400, headers);
+    }
+    const ids = Array.from(new Set(input.video_ids.map(String)));
+    if (ids.length !== input.video_ids.length || ids.some(id => !/^[0-9a-f-]{36}$/i.test(id))) return json({ error: { code: "INVALID_VIDEO_IDS", message: "Video IDs must be unique valid UUIDs." } }, 400, headers);
+    if (input.product_id !== undefined && input.product_id !== null && !/^[0-9a-f-]{36}$/i.test(String(input.product_id))) return json({ error: { code: "INVALID_PRODUCT_ID", message: "A valid Product Studio product ID is required." } }, 400, headers);
+    const inFilter = "in.(" + ids.join(",") + ")";
+    const videoResult = await creatorApi(env,token,"/rest/v1/creator_library_videos?select=id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url&id="+encodeURIComponent(inFilter)+userFilter+"&limit=25");
+    if (!videoResult.ok) return apiError(videoResult,"Could not load creator videos. Confirm migration 0069 is applied.");
+    const videoRows = Array.isArray(videoResult.payload) ? videoResult.payload as JsonRecord[] : [];
+    if (videoRows.length !== ids.length) return json({ error: { code: "VIDEO_OWNERSHIP_MISMATCH", message: "Every selected video must exist in your private creator library." } }, 403, headers);
+    const captionResult = await creatorApi(env,token,"/rest/v1/creator_video_caption_cues?select=video_id,start_seconds,end_seconds,cue_text&id=not.is.null"+userFilter+"&video_id="+encodeURIComponent(inFilter)+"&order=start_seconds.asc&limit=5000");
+    if (!captionResult.ok) return apiError(captionResult,"Could not load caption cues. Import captions before generating the course.");
+    const cueRows = Array.isArray(captionResult.payload) ? captionResult.payload as JsonRecord[] : [];
+    const videos: CreatorLibraryVideo[] = videoRows.map(row => ({
+      id: String(row.id), title: String(row.title), url: String(row.source_url), platform: String(row.platform),
+      durationSeconds: typeof row.duration_seconds === "number" ? row.duration_seconds : null,
+      rightsStatus: String(row.rights_status) as CreatorLibraryVideo["rightsStatus"],
+      rightsNotes: typeof row.rights_notes === "string" ? row.rights_notes : null,
+      rightsEvidenceUrl: typeof row.rights_evidence_url === "string" ? row.rights_evidence_url : null
+    }));
+    const sources = videos.map(video => ({
+      video,
+      captions: cueRows.filter(row => row.video_id === video.id).map(row => ({
+        startSeconds: Number(row.start_seconds), endSeconds: Number(row.end_seconds), text: String(row.cue_text)
+      }))
+    }));
+    if (!sources.some(source => source.captions.length > 0 && ["owner_created","licensed","permission_granted"].includes(source.video.rightsStatus))) {
+      return json({ error: { code: "AUTHORIZED_CAPTIONS_REQUIRED", message: "Import captions for at least one owner-created or rights-cleared video before generating a guided course." } }, 409, headers);
+    }
+    const prompt = buildCourseDraftingPrompt(String(input.course_goal),String(input.target_audience),sources);
+    let aiContent = "";
+    try {
+      const result = await callAIModel(env,[
+        { role:"system", content:"Return one valid JSON object only. Do not use Markdown fences. Do not invent creator facts, source links, video IDs or timestamps. Use only the supplied creator captions and rights-cleared sources." },
+        { role:"user", content:prompt }
+      ],[],false);
+      aiContent = typeof result.message.content === "string" ? result.message.content : "";
+    } catch {
+      return json({ error: { code: "AI_PROVIDER_UNAVAILABLE", message: "The free AI provider pool could not generate the course draft. No course was saved; retry later." } }, 503, headers);
+    }
+    let course: GuidedCourse | null;
+    try { course = normalizeGuidedCourse(parseCourseJson(aiContent)); }
+    catch { course = null; }
+    if (!course) return json({ error: { code: "AI_COURSE_INVALID", message: "The AI response did not contain a valid structured course. No course was saved." } }, 502, headers);
+    const quality = evaluateGuidedCourse(course,videos);
+    const status = quality.readyForEditorialReview ? "editorial_review" : "draft";
+    const createResult = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,title,status,quality_report,course_content,created_at,updated_at","POST",{
+      user_id: ownerId,
+      product_id: input.product_id ?? null,
+      title: course.title,
+      subtitle: course.subtitle,
+      target_audience: course.targetAudience,
+      promised_outcome: course.promisedOutcome,
+      prerequisites: course.prerequisites,
+      status,
+      quality_report: quality,
+      course_content: course
+    });
+    if (!createResult.ok) return apiError(createResult,"Could not save the course. Confirm creator course migrations 0069 and 0074 are applied.");
+    const createdRows = Array.isArray(createResult.payload) ? createResult.payload as JsonRecord[] : [];
+    if (createdRows.length !== 1 || typeof createdRows[0].id !== "string") return json({ error: { code: "COURSE_SAVE_NOT_CONFIRMED", message: "Course creation did not return a verified record." } }, 502, headers);
+    return json({ data: { ...createdRows[0], markdown: buildGuidedCourseMarkdown(course,videos), quality_report: quality } },201,headers);
+  }
+
+  const courseMatch = path.match(/^\/api\/v1\/creator\/courses\/([0-9a-f-]{36})(?:\/(export|enrollments|progress))?$/i);
+  if (!courseMatch) return json({ error: { code: "NOT_FOUND", message: "Creator course route not found." } }, 404, headers);
+  const courseId = courseMatch[1];
+  const subresource = courseMatch[2] ?? "";
+  const courseResult = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,product_id,title,subtitle,target_audience,promised_outcome,prerequisites,status,version,quality_report,course_content,created_at,updated_at&id=eq."+encodeURIComponent(courseId)+userFilter+"&limit=1");
+  if (!courseResult.ok) return apiError(courseResult,"Could not load the creator course.");
+  const courseRows = Array.isArray(courseResult.payload) ? courseResult.payload as JsonRecord[] : [];
+  if (courseRows.length !== 1) return json({ error: { code: "COURSE_NOT_FOUND", message: "Creator course not found in this private workspace." } },404,headers);
+  const courseRow = courseRows[0];
+  const courseContent = normalizeGuidedCourse(courseRow.course_content);
+
+  if (subresource === "" && request.method === "GET") return json({ data: courseRow },200,headers);
+
+  if (subresource === "" && request.method === "PATCH") {
+    const input = await readJson(request);
+    if (!input || !isJsonRecord(input.course_content)) return json({ error: { code: "INVALID_COURSE_EDIT", message: "Provide the edited structured course_content object." } },400,headers);
+    const editedCourse = normalizeGuidedCourse(input.course_content);
+    if (!editedCourse) return json({ error: { code: "INVALID_COURSE_CONTENT", message: "Course content is missing required modules or lesson fields." } },400,headers);
+    const referencedIds = Array.from(new Set(editedCourse.modules.flatMap(module => module.lessons.flatMap(lesson => lesson.videoCues.map(cue => cue.videoId)))));
+    const inFilter = referencedIds.length ? "in.(" + referencedIds.join(",") + ")" : "in.(00000000-0000-4000-8000-000000000000)";
+    const videoResult = await creatorApi(env,token,"/rest/v1/creator_library_videos?select=id,title,source_url,platform,duration_seconds,rights_status,rights_notes,rights_evidence_url&id="+encodeURIComponent(inFilter)+userFilter+"&limit=100");
+    if (!videoResult.ok) return apiError(videoResult,"Could not verify course source videos.");
+    const videoRows = Array.isArray(videoResult.payload) ? videoResult.payload as JsonRecord[] : [];
+    const videos: CreatorLibraryVideo[] = videoRows.map(row => ({
+      id:String(row.id),title:String(row.title),url:String(row.source_url),platform:String(row.platform),
+      durationSeconds:typeof row.duration_seconds==="number"?row.duration_seconds:null,
+      rightsStatus:String(row.rights_status) as CreatorLibraryVideo["rightsStatus"],
+      rightsNotes:typeof row.rights_notes==="string"?row.rights_notes:null,
+      rightsEvidenceUrl:typeof row.rights_evidence_url==="string"?row.rights_evidence_url:null
+    }));
+    if (videos.length !== referencedIds.length) return json({ error: { code: "COURSE_SOURCE_OWNERSHIP_MISMATCH", message: "Every lesson video must exist in your private library." } },403,headers);
+    const quality = evaluateGuidedCourse(editedCourse,videos);
+    const patch: JsonRecord = {
+      course_content: editedCourse,
+      title: editedCourse.title,
+      subtitle: editedCourse.subtitle,
+      target_audience: editedCourse.targetAudience,
+      promised_outcome: editedCourse.promisedOutcome,
+      prerequisites: editedCourse.prerequisites,
+      quality_report: quality,
+      status: quality.readyForEditorialReview ? "editorial_review" : "draft",
+      version: Number(courseRow.version ?? 1) + 1,
+      updated_at: new Date().toISOString()
+    };
+    const updated = await creatorApi(env,token,"/rest/v1/creator_courses?id=eq."+encodeURIComponent(courseId)+userFilter,"PATCH",patch);
+    if (!updated.ok) return apiError(updated,"Could not save course edits.");
+    const rows = Array.isArray(updated.payload) ? updated.payload as JsonRecord[] : [];
+    if (rows.length !== 1) return json({ error: { code: "COURSE_UPDATE_NOT_CONFIRMED", message: "Course edits were not confirmed by readback." } },502,headers);
+    return json({ data: { ...rows[0], quality_report: quality } },200,headers);
+  }
+
+  if (subresource === "export" && request.method === "GET") {
+    if (!courseContent) return json({ error: { code: "COURSE_CONTENT_INVALID", message: "This course has no valid structured content to export." } },409,headers);
+    const ids = Array.from(new Set(courseContent.modules.flatMap(module => module.lessons.flatMap(lesson => lesson.videoCues.map(cue => cue.videoId)))));
+    const inFilter = ids.length ? "in.(" + ids.join(",") + ")" : "in.(00000000-0000-4000-8000-000000000000)";
+    const videoResult = await creatorApi(env,token,"/rest/v1/creator_library_videos?select=id,title,source_url,platform,duration_seconds,rights_status,rights_notes,rights_evidence_url&id="+encodeURIComponent(inFilter)+userFilter+"&limit=100");
+    if (!videoResult.ok) return apiError(videoResult,"Could not load source videos for export.");
+    const videoRows = Array.isArray(videoResult.payload) ? videoResult.payload as JsonRecord[] : [];
+    const videos: CreatorLibraryVideo[] = videoRows.map(row => ({
+      id:String(row.id),title:String(row.title),url:String(row.source_url),platform:String(row.platform),
+      durationSeconds:typeof row.duration_seconds==="number"?row.duration_seconds:null,
+      rightsStatus:String(row.rights_status) as CreatorLibraryVideo["rightsStatus"],
+      rightsNotes:typeof row.rights_notes==="string"?row.rights_notes:null,
+      rightsEvidenceUrl:typeof row.rights_evidence_url==="string"?row.rights_evidence_url:null
+    }));
+    const markdown = buildGuidedCourseMarkdown(courseContent,videos);
+    return new Response(markdown,{status:200,headers:{...Object.fromEntries(headers.entries()),"content-type":"text/markdown; charset=utf-8","content-disposition":'attachment; filename="'+courseContent.title.replace(/[^a-z0-9_-]+/gi,"-").slice(0,80)+'.md"',"cache-control":"no-store"}});
+  }
+
+  if (subresource === "enrollments") {
+    if (request.method === "GET") {
+      const result = await creatorApi(env,token,"/rest/v1/creator_course_enrollments?select=id,course_id,learner_name,learner_email,learner_user_id,status,enrolled_at,completed_at,created_at,updated_at&course_id=eq."+encodeURIComponent(courseId)+userFilter+"&order=created_at.desc&limit=500");
+      return result.ok ? json({ data: result.payload ?? [] },200,headers) : apiError(result,"Could not load learner enrollments. Confirm migration 0074 is applied.");
+    }
+    if (request.method === "POST") {
+      const input = await readJson(request);
+      if (!input || !validText(input.learner_name,200)) return json({ error: { code: "INVALID_LEARNER", message: "Learner name is required." } },400,headers);
+      if (input.learner_email !== undefined && input.learner_email !== null && (typeof input.learner_email !== "string" || input.learner_email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.learner_email))) return json({ error: { code: "INVALID_LEARNER_EMAIL", message: "Learner email must be valid." } },400,headers);
+      if (input.learner_user_id !== undefined && input.learner_user_id !== null && !/^[0-9a-f-]{36}$/i.test(String(input.learner_user_id))) return json({ error: { code: "INVALID_LEARNER_ID", message: "Learner user ID must be a valid UUID." } },400,headers);
+      const result = await creatorApi(env,token,"/rest/v1/creator_course_enrollments?select=id,course_id,learner_name,learner_email,learner_user_id,status,enrolled_at,completed_at,created_at,updated_at","POST",{
+        user_id:ownerId,course_id:courseId,learner_name:input.learner_name.trim(),learner_email:input.learner_email??null,learner_user_id:input.learner_user_id??null
+      });
+      return result.ok ? json({ data: result.payload },201,headers) : apiError(result,"Could not create learner enrollment. Confirm migration 0074 is applied.");
+    }
+  }
+
+  if (subresource === "progress") {
+    if (request.method === "GET") {
+      const result = await creatorApi(env,token,"/rest/v1/creator_course_progress?select=id,course_id,enrollment_id,lesson_key,status,percent_complete,checkpoint_response,completed_at,updated_at&course_id=eq."+encodeURIComponent(courseId)+userFilter+"&order=updated_at.desc&limit=2000");
+      return result.ok ? json({ data: result.payload ?? [] },200,headers) : apiError(result,"Could not load learner progress. Confirm migration 0074 is applied.");
+    }
+    if (request.method === "POST") {
+      const input = await readJson(request);
+      if (!input || !/^[0-9a-f-]{36}$/i.test(String(input.enrollment_id ?? "")) || !validText(input.lesson_key,120) || !["not_started","in_progress","completed","blocked"].includes(String(input.status))) return json({ error: { code: "INVALID_PROGRESS", message: "Provide a valid enrollment, lesson key and progress status." } },400,headers);
+      const percent = input.percent_complete === undefined ? (input.status === "completed" ? 100 : input.status === "in_progress" ? 1 : 0) : Number(input.percent_complete);
+      if (!Number.isInteger(percent) || percent < 0 || percent > 100) return json({ error: { code: "INVALID_PROGRESS_PERCENT", message: "Progress percentage must be between 0 and 100." } },400,headers);
+      const result = await creatorApi(env,token,"/rest/v1/creator_course_progress?on_conflict=enrollment_id,lesson_key&select=id,course_id,enrollment_id,lesson_key,status,percent_complete,checkpoint_response,completed_at,updated_at","POST",{
+        user_id:ownerId,course_id:courseId,enrollment_id:input.enrollment_id,lesson_key:input.lesson_key.trim(),status:input.status,percent_complete:percent,
+        checkpoint_response:typeof input.checkpoint_response==="string"?input.checkpoint_response.slice(0,10000):null,
+        completed_at:input.status==="completed"?new Date().toISOString():null
+      },"resolution=merge-duplicates,return=representation");
+      return result.ok ? json({ data: result.payload },201,headers) : apiError(result,"Could not save learner progress. Confirm migration 0074 is applied.");
+    }
+  }
+
+  return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Unsupported creator course operation." } },405,headers);
+}
+
 type AssistantResource = "assistant_conversations" | "assistant_messages" | "memory_items";
 async function verifiedUserId(token: string, env: Env): Promise<string | null> {
   let response: Response;
