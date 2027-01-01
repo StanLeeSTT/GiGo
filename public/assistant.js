@@ -17,9 +17,13 @@ const api=window.GIGO_API,form=document.querySelector("#assistant-form"),input=d
 let executionSequence=0;
 const pendingTraceRows=new Map();
 const workflowRows=new Map();
+const activeWorkflowRows=new Map();
 function resetExecutionView(){
- executionSequence=0;pendingTraceRows.clear();workflowRows.clear();
+ executionSequence=0;pendingTraceRows.clear();workflowRows.clear();activeWorkflowRows.clear();
  const trace=document.querySelector("#tool-activity");
+ const timeline=document.querySelector("#workflow-timeline");
+ if(timeline)timeline.innerHTML=`<div class="workflow-empty"><span class="workflow-empty-orbit"></span><span>GiGo workflow steps will appear here as they run.</span></div>`;
+ const summary=document.querySelector("#workflow-summary");if(summary)summary.textContent="Planning next action";
  if(trace)trace.innerHTML='<div class="trace-empty">Live tool activity will appear here.</div>';
  document.querySelector("#tool-count").textContent="0 steps";
  document.querySelector("#execution-progress-fill").style.width="0%";
@@ -74,6 +78,7 @@ function handleExecutionEvent(event){
   executionSequence++;
   const workflowRow=addWorkflowStep(event,"running");
   workflowRows.set(executionSequence,workflowRow);
+  activeWorkflowRows.set(String(event.name||"workspace_tool"),workflowRow);
   const module=String(event.module||"Workspace");
   const moduleNode=Array.from(document.querySelectorAll("[data-workspace-module]")).find(node=>node.dataset.workspaceModule===module);
   if(moduleNode){
@@ -99,8 +104,9 @@ function handleExecutionEvent(event){
   const row=pendingTraceRows.get(String(event.name||"workspace_tool"));
   if(row){const meta=row.querySelector("small"),dot=row.querySelector(".trace-dot");if(meta)meta.textContent=module+" · "+(event.status==="completed"?"COMPLETE":"FAILED");if(dot)dot.className="trace-dot "+(event.status==="completed"?"done":"failed");}
   pendingTraceRows.delete(String(event.name||"workspace_tool"));
-  setWorkflowStepStatus(workflowRows.get(executionSequence),"completed",event);
-  workflowRows.delete(executionSequence);
+  const activeRow=activeWorkflowRows.get(String(event.name||"workspace_tool"));
+  setWorkflowStepStatus(activeRow,event.status==="completed"?"completed":"failed",event);
+  activeWorkflowRows.delete(String(event.name||"workspace_tool"));
   caption.textContent=event.status==="completed"?"Tool completed":"Tool failed";
   document.querySelector("#module-map-state").textContent=module+" · "+(event.status==="completed"?"Complete":"Needs attention");
  }else if(event.type==="tool_skipped"){
