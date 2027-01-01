@@ -1551,6 +1551,26 @@ async function handleAssistantReadiness(request: Request, env: Env, headers: Hea
       aiProviderCount = Array.isArray(pool.providers) ? pool.providers.length : 0;
     } catch { aiConfigurationError = true; }
     const capabilities = getAssistantCapabilities();
+    let collectionProviderRows: JsonRecord[] = [];
+    try {
+      const rows = await serviceRest(env,"/rest/v1/collection_providers?select=provider_key,display_name,status,access_mode,capabilities,quota_state,last_health_check_at,last_error_code,configuration&user_id=eq."+encodeURIComponent(userId)+"&order=provider_key") as JsonRecord[];
+      if (Array.isArray(rows)) collectionProviderRows = rows.map(row => {
+        const configuration = isJsonRecord(row.configuration) ? row.configuration : {};
+        return {
+          provider_key: row.provider_key,
+          display_name: row.display_name,
+          status: row.status,
+          access_mode: row.access_mode,
+          capabilities: row.capabilities,
+          quota_state: row.quota_state,
+          last_health_check_at: row.last_health_check_at,
+          last_error_code: row.last_error_code,
+          credential_ref: typeof configuration.credential_ref === "string" ? configuration.credential_ref : null,
+          runner: typeof configuration.runner === "string" ? configuration.runner : null,
+          execution_mode: typeof configuration.execution_mode === "string" ? configuration.execution_mode : null
+        };
+      });
+    } catch { /* readiness remains available when the collection registry cannot be read */ }
     const modules = capabilities.modules.map(module => ({
       name: module.name,
       available_tools: module.tools.filter(tool => tool.state === "available").length,
@@ -1564,7 +1584,8 @@ async function handleAssistantReadiness(request: Request, env: Env, headers: Hea
       modules,
       collection: {
         registered_adapters: listRegisteredCollectionAdapters(),
-        provider_verification_catalogue: getCollectionProviderVerificationSummary()
+        provider_verification_catalogue: getCollectionProviderVerificationSummary(),
+        provider_statuses: collectionProviderRows
       }
     } }, 200, headers);
   } catch {
