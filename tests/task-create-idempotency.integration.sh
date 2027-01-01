@@ -80,10 +80,11 @@ if [[ "$GRANTS" != "false|true" ]]; then echo "Unexpected task RPC grants: $GRAN
 
 CALL_A="set role authenticated; set request.jwt.claim.sub='$OWNER_A'; select (public.gigo_create_task('$KEY',null,'Idempotent task','same payload','normal',null)->'task'->>'id');"
 FIRST_ID="$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -c "$CALL_A")"
-REPLAY_JSON="$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -c "set role authenticated; set request.jwt.claim.sub='$OWNER_A'; select public.gigo_create_task('$KEY',null,'Idempotent task','same payload','normal',null);")"
-REPLAY_ID="$(printf '%s' "$REPLAY_JSON" | sed -n 's/.*"id" : "\\([0-9a-f-]*\\)".*/\\1/p' | head -n 1)"
-if [[ "$FIRST_ID" != "$REPLAY_ID" || "$REPLAY_JSON" != *'"already_exists": true'* ]]; then
-  echo "Same-key replay did not return the original task: $FIRST_ID / $REPLAY_JSON" >&2; exit 1
+REPLAY_RESULT="$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -c "set role authenticated; set request.jwt.claim.sub='$OWNER_A'; select (r->'task'->>'id') || '|' || (r->>'already_exists') from (select public.gigo_create_task('$KEY',null,'Idempotent task','same payload','normal',null) r) q;")"
+REPLAY_ID="${REPLAY_RESULT%%|*}"
+REPLAY_FLAG="${REPLAY_RESULT##*|}"
+if [[ "$FIRST_ID" != "$REPLAY_ID" || "$REPLAY_FLAG" != "true" ]]; then
+  echo "Same-key replay did not return the original task: $FIRST_ID / $REPLAY_RESULT" >&2; exit 1
 fi
 COUNT_A="$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -c "select count(*) from public.tasks where user_id='$OWNER_A' and idempotency_key='$KEY';")"
 if [[ "$COUNT_A" != "1" ]]; then echo "Expected exactly one task after replay, got $COUNT_A" >&2; exit 1; fi
