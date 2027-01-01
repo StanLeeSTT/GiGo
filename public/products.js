@@ -13,24 +13,18 @@ let creatorVideos=[],creatorCourses=[],creatorEnrollments=[],activeCourseId=null
 let creatorPartners=[];
 let creatorPartnerAuthorizations=[];
 async function loadCreatorPartnerPermissions(){
- const [partners,authorizations]=await Promise.all([
-  api.request("/api/v1/partners"),
-  api.request("/api/v1/creator/partner-authorizations")
- ]);
+ const [partners,authorizations]=await Promise.all([api.request("/api/v1/partners"),api.request("/api/v1/creator/partner-authorizations")]);
  creatorPartners=partners||[];creatorPartnerAuthorizations=authorizations||[];
  const partnerOptions='<option value="">Select partner</option>'+creatorPartners.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.platform)+'</option>').join("");
- for(const id of ["creator-authorization-partner","creator-course-partner"])document.querySelector("#"+id).innerHTML=(id==="creator-course-partner"?'<option value="">Private / non-partner course</option>':"")+partnerOptions;
- const authOptions='<option value="">Select verified authorization</option>'+creatorPartnerAuthorizations.filter(a=>a.status==="granted").map(a=>'<option value="'+esc(a.id)+'">'+esc(creatorPartners.find(p=>p.id===a.partner_candidate_id)?.name||"Partner")+' · '+esc((a.authorized_platforms||[]).join(", "))+'</option>').join("");
- for(const id of ["creator-video-authorization","creator-course-authorization"])document.querySelector("#"+id).innerHTML=authOptions;
+ document.querySelector("#creator-course-partner").innerHTML='<option value="">Private / non-partner course</option>'+partnerOptions;
+ const active=creatorPartnerAuthorizations.filter(a=>a.status==="granted");
+ const resolveAuthorization=partnerId=>active.find(a=>a.partner_candidate_id===partnerId)?.id||"";
+ const videoPartner=document.querySelector("#creator-video-partner"),coursePartner=document.querySelector("#creator-course-partner");
+ videoPartner.innerHTML='<option value="">Not partner-sourced</option>'+partnerOptions;
+ const syncVideo=()=>{document.querySelector("#creator-video-authorization").value=resolveAuthorization(videoPartner.value);};
+ const syncCourse=()=>{document.querySelector("#creator-course-authorization").value=resolveAuthorization(coursePartner.value);};
+ videoPartner.addEventListener("change",syncVideo);coursePartner.addEventListener("change",syncCourse);syncVideo();syncCourse();
 }
-document.querySelector("#creator-partner-authorization-form").addEventListener("submit",async event=>{
- event.preventDefault();const form=event.currentTarget;const data=new FormData(form);
- const payload={partner_candidate_id:data.get("partner_candidate_id"),confirmation_method:data.get("confirmation_method"),evidence_url:data.get("evidence_url"),authorized_platforms:String(data.get("authorized_platforms")||"").split(",").map(v=>v.trim()).filter(Boolean),authorized_uses:data.getAll("authorized_uses"),partner_identity_confirmed:data.get("partner_identity_confirmed")==="true",restrictions:data.get("restrictions")||null};
- const status=document.querySelector("#creator-partner-authorization-status");const button=form.querySelector("button[type=submit]");button.disabled=true;status.textContent="Verifying partner authorization record…";
- try{await api.request("/api/v1/creator/partner-authorizations",{method:"POST",body:JSON.stringify(payload)});form.reset();status.textContent="Partner permission recorded. The selected platforms and commercial uses are now available for this partner.";await loadCreatorPartnerPermissions();}
- catch(error){status.textContent=error.message||"Could not save partner permission. Check the evidence and all required permissions.";}
- finally{button.disabled=false;}
-});
 async function loadCreatorVideos(){
  try{
   const rows=await api.request("/api/v1/creator/videos");
