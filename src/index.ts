@@ -1112,6 +1112,7 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   if (distributionStageMatch) {
     const distributionId = distributionStageMatch[1];
     const operation = distributionStageMatch[2];
+    if (request.method !== "POST") return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use POST for Whop distribution stage actions."}},405,headers);
     if (ownerId !== (env.WHOP_OWNER_USER_ID ?? "").trim()) {
       return json({ error: { code: "WHOP_OWNER_REQUIRED", message: "Whop course distribution actions are restricted to the configured owner." } }, 403, headers);
     }
