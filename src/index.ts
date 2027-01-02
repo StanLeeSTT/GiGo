@@ -349,6 +349,37 @@ async function signCreativeImage(env: Env, token: string, objectKey: string): Pr
   if (!signed) return null;
   return /^https:\/\//i.test(signed) ? signed : new URL(signed, env.SUPABASE_URL!).toString();
 }
+
+const CREATIVE_DELIVERY_RETENTION_DAYS = 14;
+function serviceStorageHeaders(env: Env): Record<string,string> {
+  const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("CREATIVE_RETENTION_SERVICE_KEY_MISSING");
+  const headers: Record<string,string> = { apikey: key, accept: "application/json", "content-type": "application/json" };
+  if (!key.startsWith("sb_secret_")) headers.authorization = "Bearer " + key;
+  return headers;
+}
+async function cleanupExpiredCreativeAssets(env: Env): Promise<{ deleted: number; failed: number }> {
+  const now = new Date().toISOString();
+  const due = await serviceRest(env,
+    "/rest/v1/creative_assets?select=id,object_key&delivery_confirmed_at=not.is.null&storage_deleted_at=is.null&delete_after=lte."+encodeURIComponent(now)+"&order=delete_after.asc&limit=50"
+  ) as JsonRecord[];
+  let deleted = 0, failed = 0;
+  for (const asset of Array.isArray(due) ? due : []) {
+    try {
+      const response = await fetch(new URL("/storage/v1/object/" + CREATIVE_STORAGE_BUCKET, env.SUPABASE_URL!), {
+        method: "DELETE", headers: serviceStorageHeaders(env),
+        body: JSON.stringify({ prefixes: [String(asset.object_key)] }), signal: AbortSignal.timeout(15000)
+      });
+      if (!response.ok && response.status !== 404) throw new Error("CREATIVE_STORAGE_DELETE_FAILED");
+      await serviceRest(env, "/rest/v1/creative_assets?id=eq."+encodeURIComponent(String(asset.id))+"&storage_deleted_at=is.null", "PATCH", { storage_deleted_at: new Date().toISOString() }, "return=minimal");
+      deleted += 1;
+    } catch (error) {
+      failed += 1;
+      console.warn("GiGo creative retention cleanup failed for asset", String(asset.id), error instanceof Error ? error.message : "unknown");
+    }
+  }
+  return { deleted, failed };
+}
 async function handleCreativeAssets(request: Request, env: Env, headers: Headers): Promise<Response> {
   if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
   const token = bearerToken(request);
@@ -359,13 +390,38 @@ async function handleCreativeAssets(request: Request, env: Env, headers: Headers
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
     const dbHeaders = creativeDbHeaders(token, env);
+
+    if (request.method === "POST" && url.pathname === "/api/v1/creative/assets/delivered") {
+      const assetId = url.searchParams.get("id");
+      if (!assetId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(assetId)) return json({ error: { code: "INVALID_ID", message: "A valid generated image ID is required." } }, 400, headers);
+      const existing = await fetch(new URL("/rest/v1/creative_assets?select=id,status,delivery_confirmed_at,delete_after,storage_deleted_at&id=eq."+encodeURIComponent(assetId)+"&limit=1", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
+      if (!existing.ok) return json({ error: { code: "IMAGE_LOOKUP_FAILED", message: "Could not verify the generated image." } }, 502, headers);
+      const rows = await existing.json() as JsonRecord[];
+      const asset = Array.isArray(rows) ? rows[0] : undefined;
+      if (!asset) return json({ error: { code: "IMAGE_NOT_FOUND", message: "Generated image not found." } }, 404, headers);
+      if (asset.status !== "ready" || asset.storage_deleted_at) return json({ error: { code: "IMAGE_NOT_DELIVERABLE", message: "Only an available, completed image can be marked as delivered." } }, 409, headers);
+      if (asset.delivery_confirmed_at) return json({ data: { delivered: true, delivery_confirmed_at: asset.delivery_confirmed_at, delete_after: asset.delete_after, already_confirmed: true } }, 200, headers);
+      const deliveredAt = new Date();
+      const deleteAfter = new Date(deliveredAt.getTime() + CREATIVE_DELIVERY_RETENTION_DAYS * 86400000);
+      const saved = await fetch(new URL("/rest/v1/creative_assets?id=eq."+encodeURIComponent(assetId)+"&delivery_confirmed_at=is.null&status=eq.ready", env.SUPABASE_URL!), {
+        method: "PATCH", headers: { ...dbHeaders, prefer: "return=representation" },
+        body: JSON.stringify({ delivery_confirmed_at: deliveredAt.toISOString(), delete_after: deleteAfter.toISOString() }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!saved.ok) return json({ error: { code: "DELIVERY_CONFIRMATION_FAILED", message: "Could not start the 14-day image retention period." } }, 502, headers);
+      const confirmed = await saved.json() as JsonRecord[];
+      const row = Array.isArray(confirmed) ? confirmed[0] : undefined;
+      if (!row) return json({ error: { code: "DELIVERY_CONFIRMATION_CONFLICT", message: "The delivery state changed. Refresh the asset before retrying." } }, 409, headers);
+      return json({ data: { delivered: true, delivery_confirmed_at: row.delivery_confirmed_at, delete_after: row.delete_after, retention_days: CREATIVE_DELIVERY_RETENTION_DAYS } }, 200, headers);
+    }
     if (request.method === "GET") {
       if (id) {
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return json({ error: { code: "INVALID_ID", message: "Invalid generated image ID." } }, 400, headers);
-        const lookup = await fetch(new URL("/rest/v1/creative_assets?select=id,title,object_key,content_type,byte_size&id=eq."+encodeURIComponent(id)+"&status=eq.ready&limit=1", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
+        const lookup = await fetch(new URL("/rest/v1/creative_assets?select=id,title,object_key,content_type,byte_size,storage_deleted_at&id=eq."+encodeURIComponent(id)+"&status=eq.ready&limit=1", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
         if (!lookup.ok) return json({ error: { code: "IMAGE_READ_FAILED", message: "Could not read the private image record." } }, 502, headers);
         const rows = await lookup.json() as JsonRecord[];
         if (!Array.isArray(rows) || !rows[0]) return json({ error: { code: "IMAGE_NOT_FOUND", message: "Generated image not found." } }, 404, headers);
+        if (rows[0].storage_deleted_at) return json({ error: { code: "IMAGE_RETENTION_EXPIRED", message: "This delivered image was automatically removed after its 14-day retention period." } }, 410, headers);
         const object = await fetch(creativeStorageUrl(env, String(rows[0].object_key)), { headers: dbHeaders, signal: AbortSignal.timeout(20000) });
         if (!object.ok) return json({ error: { code: "IMAGE_OBJECT_UNAVAILABLE", message: "The private image file could not be retrieved." } }, 502, headers);
         const responseHeaders = new Headers(headers);
@@ -375,7 +431,7 @@ async function handleCreativeAssets(request: Request, env: Env, headers: Headers
         responseHeaders.set("x-content-type-options", "nosniff");
         return new Response(await object.arrayBuffer(), { status: 200, headers: responseHeaders });
       }
-      const response = await fetch(new URL("/rest/v1/creative_assets?select=id,title,prompt,studio,asset_role,parent_asset_id,model,byte_size,status,created_at,object_key&status=eq.ready&order=created_at.desc&limit=30", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
+      const response = await fetch(new URL("/rest/v1/creative_assets?select=id,title,prompt,studio,asset_role,parent_asset_id,model,byte_size,status,created_at,object_key,delivery_confirmed_at,delete_after,storage_deleted_at&status=eq.ready&storage_deleted_at=is.null&order=created_at.desc&limit=30", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
       if (!response.ok) return json({ error: { code: "IMAGE_LIST_FAILED", message: "Could not load generated images." } }, 502, headers);
       const assets = await response.json() as JsonRecord[];
       const usageResponse = await fetch(new URL("/rest/v1/creative_generation_daily_usage?select=reserved_neurons,generation_count&usage_date=eq."+encodeURIComponent(new Date().toISOString().slice(0,10)), env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
@@ -383,7 +439,7 @@ async function handleCreativeAssets(request: Request, env: Env, headers: Headers
       if (usageResponse.ok) { const usage = await usageResponse.json() as JsonRecord[]; used = Number(usage?.[0]?.reserved_neurons ?? 0); }
       const signed = await Promise.all((Array.isArray(assets) ? assets : []).map(async asset => ({
         id: asset.id, title: asset.title, prompt: asset.prompt, studio: asset.studio, asset_role: asset.asset_role, parent_asset_id: asset.parent_asset_id, model: asset.model, byte_size: asset.byte_size,
-        status: asset.status, created_at: asset.created_at, image_url: await signCreativeImage(env, token, String(asset.object_key))
+        status: asset.status, created_at: asset.created_at, delivery_confirmed_at: asset.delivery_confirmed_at, delete_after: asset.delete_after, image_url: await signCreativeImage(env, token, String(asset.object_key))
       })));
       return json({ data: { assets: signed, quota: { reserved_neurons: used, daily_limit: IMAGE_GENERATION_DAILY_BUDGET_NEURONS } } }, 200, headers);
     }
@@ -2720,6 +2776,14 @@ async function handleWorkflowResource(request: Request, env: Env, headers: Heade
 export default {
   async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
     await runDueOperations(env);
+    if (env.SUPABASE_URL && (env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) {
+      try {
+        const result = await cleanupExpiredCreativeAssets(env);
+        if (result.deleted || result.failed) console.log("GiGo creative retention cleanup", result);
+      } catch (error) {
+        console.warn("GiGo creative retention cleanup unavailable:", error instanceof Error ? error.message : "unknown error");
+      }
+    }
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -3912,7 +3976,7 @@ export default {
       "/api/v1/research/claim-evidence": "research_claim_evidence",
     };
     if (url.pathname === "/api/v1/creative/generate") return handleCreativeGeneration(request, env, headers);
-    if (url.pathname === "/api/v1/creative/assets") return handleCreativeAssets(request, env, headers);
+    if (url.pathname === "/api/v1/creative/assets" || url.pathname === "/api/v1/creative/assets/delivered") return handleCreativeAssets(request, env, headers);
 
     if (url.pathname === "/api/v1/creator/learner/courses" || url.pathname === "/api/v1/creator/learner/progress" || url.pathname === "/api/v1/creator/course-distributions" || /^\/api\/v1\/creator\/course-distributions\/[0-9a-f-]{36}\/(next-stage|prepare-approval|execute-approved)$/i.test(url.pathname) || url.pathname === "/api/v1/creator/partner-authorizations" || /^\/api\/v1\/creator\/partner-authorizations\/[0-9a-f-]{36}$/i.test(url.pathname) || url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
 

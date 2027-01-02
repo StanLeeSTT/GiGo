@@ -1,7 +1,9 @@
 const api=window.GIGO_API,esc=api.esc,status=document.querySelector("#image-generation-status"),quota=document.querySelector("#image-generation-quota"),form=document.querySelector("#image-generation-form"),list=document.querySelector("#generated-image-list");
 function card(item){
  const image=item.image_url?'<img class="generated-image-preview" src="'+esc(item.image_url)+'" alt="'+esc(item.title)+'" loading="lazy">':'<div class="empty-card">Preview unavailable. You can still download the file.</div>';
- return '<article class="module-workbench generated-image-card">'+image+'<h3>'+esc(item.title)+'</h3><p>'+esc(item.prompt)+'</p><small>'+esc(new Date(item.created_at).toLocaleString())+'</small><div class="button-row"><button class="secondary-button" type="button" data-download-image="'+esc(item.id)+'">Download</button><button class="secondary-button" type="button" data-delete-image="'+esc(item.id)+'">Delete</button></div></article>';
+ const retention=item.delivery_confirmed_at?'<small>Delivered · automatic image deletion after '+esc(new Date(item.delete_after).toLocaleString())+'</small>':'<small>Image is retained until delivery is confirmed. Confirming delivery starts a 14-day deletion timer.</small>';
+ const delivered=item.delivery_confirmed_at?'':'<button class="secondary-button" type="button" data-mark-image-delivered="'+esc(item.id)+'">Mark as delivered</button>';
+ return '<article class="module-workbench generated-image-card">'+image+'<h3>'+esc(item.title)+'</h3><p>'+esc(item.prompt)+'</p><small>'+esc(new Date(item.created_at).toLocaleString())+'</small>'+retention+'<div class="button-row"><button class="secondary-button" type="button" data-download-image="'+esc(item.id)+'">Download</button>'+delivered+'<button class="secondary-button" type="button" data-delete-image="'+esc(item.id)+'">Delete</button></div></article>';
 }
 async function loadImages(){
  try{
@@ -28,6 +30,8 @@ form.addEventListener("submit",async event=>{
  finally{button.disabled=false;}
 });
 list.addEventListener("click",async event=>{
+ const delivered=event.target.closest("[data-mark-image-delivered]");
+ if(delivered){if(!window.confirm("Confirm this image has been delivered? Its private file will be automatically deleted 14 days from confirmation."))return;delivered.disabled=true;try{await api.request("/api/v1/creative/assets/delivered?id="+encodeURIComponent(delivered.dataset.markImageDelivered),{method:"POST"});status.textContent="Delivery confirmed. The private image is scheduled for automatic deletion in 14 days.";await loadImages();}catch(error){status.textContent="Could not confirm delivery: "+error.message;}finally{delivered.disabled=false;}return;}
  const download=event.target.closest("[data-download-image]");
  if(download){download.disabled=true;try{await api.download("/api/v1/creative/assets?id="+encodeURIComponent(download.dataset.downloadImage),"gigo-image.jpg");}catch(error){status.textContent=error.message;}finally{download.disabled=false;}return;}
  const remove=event.target.closest("[data-delete-image]");
