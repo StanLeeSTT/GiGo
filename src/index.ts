@@ -1133,6 +1133,8 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     const providerResult = isJsonRecord(distribution.provider_result) ? distribution.provider_result : {};
     const uploadState = isJsonRecord(providerResult.course_upload) ? providerResult.course_upload : {};
     const pendingStage = isJsonRecord(providerResult.pending_stage) ? providerResult.pending_stage : null;
+    if (distribution.status === "approval_pending" && !pendingStage) return json({error:{code:"WHOP_PENDING_STAGE_RECONCILIATION_REQUIRED",message:"The distribution is marked approval-pending but has no saved stage. Reconcile the Operations approval before creating another action."}},202,headers);
+    if (pendingStage && typeof pendingStage.approval_id !== "string") return json({error:{code:"WHOP_PENDING_STAGE_RECONCILIATION_REQUIRED",message:"A saved Whop stage is missing its approval ID. Reconcile before continuing."}},202,headers);
     const approvalIdFrom = (value: unknown): string | null => {
       if (Array.isArray(value)) return value.length ? approvalIdFrom(value[0]) : null;
       if (!isJsonRecord(value)) return null;
