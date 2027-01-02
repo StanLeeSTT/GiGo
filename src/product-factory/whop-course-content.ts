@@ -128,3 +128,73 @@ export function buildWhopCourseContentManifest(
     modules
   };
 }
+
+
+export type WhopCourseUploadProgress = {
+  experience_id?: string | null;
+  course_id?: string | null;
+  chapter_ids?: Record<string, string>;
+  lesson_ids?: Record<string, string>;
+};
+
+export type WhopCourseUploadStage = {
+  stage: "create_experience" | "create_course" | "create_chapter" | "create_lesson";
+  resource: "experiences" | "courses" | "course_chapters" | "course_lessons";
+  action: "create";
+  resource_id: null;
+  parameters: Record<string, unknown>;
+  idempotency_key: string;
+  module_index?: number;
+  lesson_index?: number;
+} | { stage: "complete" };
+
+const validProviderId = (value: unknown, prefix: string): value is string =>
+  typeof value === "string" && new RegExp("^" + prefix + "_[A-Za-z0-9_-]{4,120}$").test(value);
+
+/**
+ * Produce one resumable, idempotent Whop Courses authoring action at a time.
+ * The caller must persist provider IDs in provider_result after each success,
+ * and route every returned action through the owner's immutable approval flow.
+ */
+export function buildNextWhopCourseUploadStage(
+  manifest: WhopCourseContentManifest,
+  distributionId: string,
+  progress: WhopCourseUploadProgress = {}
+): WhopCourseUploadStage {
+  if (!/^[0-9a-f-]{36}$/i.test(distributionId)) throw new Error("WHOP_DISTRIBUTION_ID_INVALID");
+  const key = (part: string) => "course-upload:" + distributionId + ":" + part;
+  if (!progress.experience_id) {
+    return { stage: "create_experience", resource: "experiences", action: "create", resource_id: null,
+      parameters: manifest.experience.parameters, idempotency_key: key("experience") };
+  }
+  if (!validProviderId(progress.experience_id, "exp")) throw new Error("WHOP_EXPERIENCE_ID_INVALID");
+  if (!progress.course_id) {
+    return { stage: "create_course", resource: "courses", action: "create", resource_id: null,
+      parameters: { ...manifest.course.parameters, experience_id: progress.experience_id },
+      idempotency_key: key("course") };
+  }
+  if (!validProviderId(progress.course_id, "cors")) throw new Error("WHOP_COURSE_ID_INVALID");
+  const chapters = progress.chapter_ids ?? {};
+  const lessons = progress.lesson_ids ?? {};
+  for (const [moduleIndex, module] of manifest.modules.entries()) {
+    const moduleKey = String(moduleIndex);
+    const chapterId = chapters[moduleKey];
+    if (!chapterId) {
+      return { stage: "create_chapter", resource: "course_chapters", action: "create", resource_id: null,
+        parameters: { course_id: progress.course_id, title: module.title },
+        idempotency_key: key("chapter-" + moduleIndex), module_index: moduleIndex };
+    }
+    if (!validProviderId(chapterId, "chap")) throw new Error("WHOP_CHAPTER_ID_INVALID:" + moduleIndex);
+    for (const [lessonIndex, lesson] of module.lessons.entries()) {
+      const lessonKey = moduleIndex + ":" + lessonIndex;
+      if (!lessons[lessonKey]) {
+        return { stage: "create_lesson", resource: "course_lessons", action: "create", resource_id: null,
+          parameters: { chapter_id: chapterId, title: lesson.title, lesson_type: lesson.lesson_type, content: lesson.content },
+          idempotency_key: key("lesson-" + moduleIndex + "-" + lessonIndex),
+          module_index: moduleIndex, lesson_index: lessonIndex };
+      }
+      if (!validProviderId(lessons[lessonKey], "less")) throw new Error("WHOP_LESSON_ID_INVALID:" + lessonKey);
+    }
+  }
+  return { stage: "complete" };
+}
