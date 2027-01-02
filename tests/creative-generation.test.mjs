@@ -28,9 +28,9 @@ test("generation input is bounded and classifies supported studios", () => {
   assert.equal(parseCreativeGenerationInput({prompt:"   "}), null);
 });
 
-test("FLUX2 Klein 4B estimate accounts for input and output tiles", () => {
-  assert.equal(estimateFlux2Klein4bNeurons([], {width:512,height:512}), 27);
-  assert.equal(estimateFlux2Klein4bNeurons([{width:511,height:511}], {width:512,height:512}), 32);
+test("FLUX2 Klein 4B estimate follows per-megapixel pricing and minimum output charge", () => {
+  assert.equal(estimateFlux2Klein4bNeurons([], {width:512,height:512}), 105);
+  assert.equal(estimateFlux2Klein4bNeurons([{width:511,height:511}], {width:512,height:512}), 110);
   assert.equal(estimateFlux2Klein4bNeurons([{width:511,height:511}], {width:1024,height:1024}), 110);
   assert.throws(() => estimateFlux2Klein4bNeurons([{width:512,height:512}], {width:1024,height:1024}), /INVALID_FLUX2_IMAGE_DIMENSIONS/);
   assert.throws(() => estimateFlux2Klein4bNeurons([{width:513,height:300}], {width:1024,height:1024}), /INVALID_FLUX2_IMAGE_DIMENSIONS/);
