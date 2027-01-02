@@ -28,14 +28,15 @@ export type ImageDimensions = { width: number; height: number };
 
 /** Conservative tile-based FLUX.2 Klein 4B estimate, rounded up to whole Neurons. */
 export function estimateFlux2Klein4bNeurons(inputImages: ImageDimensions[], output: ImageDimensions): number {
-  const valid = (d: ImageDimensions) => Number.isInteger(d.width) && Number.isInteger(d.height)
+  const validOutput = (d: ImageDimensions) => Number.isInteger(d.width) && Number.isInteger(d.height)
     && d.width >= 256 && d.height >= 256 && d.width <= 1920 && d.height <= 1920;
-  if (!valid(output) || inputImages.length > 4 || inputImages.some(image => !valid(image))) {
+  const validReference = (d: ImageDimensions) => Number.isInteger(d.width) && Number.isInteger(d.height)
+    && d.width >= 1 && d.height >= 1 && d.width < 512 && d.height < 512;
+  if (!validOutput(output) || inputImages.length > 4 || inputImages.some(image => !validReference(image))) {
     throw new Error("INVALID_FLUX2_IMAGE_DIMENSIONS");
   }
-  const tiles = (d: ImageDimensions) => Math.ceil(d.width / 512) * Math.ceil(d.height / 512);
-  const inputTiles = inputImages.reduce((sum, image) => sum + tiles(image), 0);
-  const outputTiles = tiles(output);
+  const inputTiles = inputImages.length;
+  const outputTiles = Math.ceil(output.width / 512) * Math.ceil(output.height / 512);
   return Math.ceil(inputTiles * FLUX2_KLEIN_4B_INPUT_NEURONS_PER_TILE
     + outputTiles * FLUX2_KLEIN_4B_OUTPUT_NEURONS_PER_TILE);
 }
