@@ -4583,3 +4583,11 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Telemetry is best-effort: a logging failure cannot weaken the existing owner policy re-check, autonomy audit-before-access, lease fencing, idempotency, or readback verification.
 - Operations Centre's Backend execution monitor now includes these Worker-emitted lifecycle events alongside persisted job/workflow state and refreshes every 15 seconds while visible. This is genuine persisted Worker lifecycle telemetry, but not a general Cloudflare console-log stream or tracing for every provider/HTTP/storage operation.
 - No new migration was required; events reuse the existing owner-scoped `operation_events` table.
+
+
+## Live schema verification — 2027-01-02 follow-up
+
+- Supabase read-only table inspection confirms production has `creator_course_distributions`, but it does NOT currently have `whop_experience_id`, `whop_course_id` or `course_published_at`. Migration 0082 is pending; native Whop course distribution must not be treated as production-ready.
+- Production's public schema currently has no `creative_assets` table (only `creative_briefs` among creative/image-named tables). The image-generation API/storage workflow is therefore not operational in this production database. Migration 0054 (which creates the image-generation storage/usage foundation) and migration 0081 (which extends creative asset lineage/studio fields) must be validated and applied in the correct order before image generation can be enabled.
+- Supabase reports no existing development branches for project `evluebrvgleewebddhjl`. Creating one may incur hourly compute/usage charges and was not attempted. No production schema mutation was performed.
+- Immediate release gate: provision a genuinely isolated, no-cost PostgreSQL/Supabase test target (or obtain owner approval for any quoted branch cost), apply migrations 0054, 0081 and 0082 in dependency order, run schema/RLS/function tests, then re-check production separately. Do not enable Klein 4B or execute Whop writes before this is complete.
