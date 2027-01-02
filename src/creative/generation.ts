@@ -2,18 +2,42 @@ export const FREE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 export const FREE_IMAGE_STEPS = 4;
 export const IMAGE_GENERATION_RESERVATION_NEURONS = 400;
 export const IMAGE_GENERATION_DAILY_BUDGET_NEURONS = 8000;
+export const FLUX2_KLEIN_4B_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
+export const FLUX2_KLEIN_4B_INPUT_NEURONS_PER_TILE = 5.37;
+export const FLUX2_KLEIN_4B_OUTPUT_NEURONS_PER_TILE = 26.05;
 export const MAX_GENERATED_IMAGE_BYTES = 5 * 1024 * 1024;
 
-export interface CreativeGenerationInput { title: string; prompt: string; }
+export type CreativeStudio = "general" | "property" | "ad" | "shorts_thumbnail" | "course_cover" | "course_illustration";
+const CREATIVE_STUDIOS = new Set<CreativeStudio>(["general","property","ad","shorts_thumbnail","course_cover","course_illustration"]);
+
+export interface CreativeGenerationInput { title: string; prompt: string; studio: CreativeStudio; }
 
 export function parseCreativeGenerationInput(value: unknown): CreativeGenerationInput | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;
   const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
   const title = typeof input.title === "string" ? input.title.trim() : "Generated image";
-  if (!prompt || prompt.length > 2048 || !title || title.length > 200) return null;
-  for (const key of Object.keys(input)) if (!["title", "prompt"].includes(key)) return null;
-  return { title, prompt };
+  const studio = input.studio === undefined ? "general" : input.studio;
+  if (!prompt || prompt.length > 2048 || !title || title.length > 200
+    || typeof studio !== "string" || !CREATIVE_STUDIOS.has(studio as CreativeStudio)) return null;
+  for (const key of Object.keys(input)) if (!["title", "prompt", "studio"].includes(key)) return null;
+  return { title, prompt, studio: studio as CreativeStudio };
+}
+
+export type ImageDimensions = { width: number; height: number };
+
+/** Conservative tile-based FLUX.2 Klein 4B estimate, rounded up to whole Neurons. */
+export function estimateFlux2Klein4bNeurons(inputImages: ImageDimensions[], output: ImageDimensions): number {
+  const valid = (d: ImageDimensions) => Number.isInteger(d.width) && Number.isInteger(d.height)
+    && d.width >= 256 && d.height >= 256 && d.width <= 1920 && d.height <= 1920;
+  if (!valid(output) || inputImages.length > 4 || inputImages.some(image => !valid(image))) {
+    throw new Error("INVALID_FLUX2_IMAGE_DIMENSIONS");
+  }
+  const tiles = (d: ImageDimensions) => Math.ceil(d.width / 512) * Math.ceil(d.height / 512);
+  const inputTiles = inputImages.reduce((sum, image) => sum + tiles(image), 0);
+  const outputTiles = tiles(output);
+  return Math.ceil(inputTiles * FLUX2_KLEIN_4B_INPUT_NEURONS_PER_TILE
+    + outputTiles * FLUX2_KLEIN_4B_OUTPUT_NEURONS_PER_TILE);
 }
 
 export function decodeGeneratedJpeg(base64: string): Uint8Array {
