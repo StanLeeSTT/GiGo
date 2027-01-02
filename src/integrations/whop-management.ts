@@ -182,9 +182,9 @@ function resolveApprovedAction(accountId: string, resource: unknown, action: unk
     if (!allowedKeys(parameters,keys)
       || typeof parameters.app_id !== "string" || !/^app_[A-Za-z0-9_-]{4,120}$/.test(parameters.app_id)
       || typeof parameters.name !== "string" || !parameters.name.trim() || parameters.name.length > 255
-      || parameters.is_public !== undefined && parameters.is_public !== false
+      || parameters.is_public !== undefined && typeof parameters.is_public !== "boolean"
       || parameters.notifications_enabled !== undefined && typeof parameters.notifications_enabled !== "boolean") return null;
-    return { method:"POST",path:"experiences",body:{...parameters,account_id:accountId,is_public:false},resource,action,resourceId:null };
+    return { method:"POST",path:"experiences",body:{...parameters,account_id:accountId,is_public:false,notifications_enabled:false},resource,action,resourceId:null };
   }
   if (resource === "courses" && action === "create" && id === null) {
     const keys = ["experience_id","title","tagline","visibility","require_completing_lessons_in_order","certificate_after_completion_enabled","order","thumbnail"];
