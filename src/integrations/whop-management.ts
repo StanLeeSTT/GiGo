@@ -144,7 +144,8 @@ function resolveApprovedAction(accountId: string, resource: unknown, action: unk
   if (id === undefined) return null;
   if (resource === "products" && action === "create" && id === null) {
     const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","plan_options","experience_ids","metadata","visibility"];
-    if (!allowedKeys(parameters,keys) || typeof parameters.title !== "string" || !parameters.title.trim() || parameters.title.length > 200) return null;
+    if (!allowedKeys(parameters,keys) || typeof parameters.title !== "string" || !parameters.title.trim() || parameters.title.length > 200
+      || parameters.experience_ids !== undefined && (!Array.isArray(parameters.experience_ids) || parameters.experience_ids.length < 1 || parameters.experience_ids.length > 10 || !parameters.experience_ids.every(value => typeof value === "string" && /^exp_[A-Za-z0-9_-]{4,120}$/.test(value)))) return null;
     return { method:"POST",path:"products",body:{...parameters,visibility:"hidden",company_id:accountId},resource,action,resourceId:null };
   }
   if (resource === "products" && action === "update" && id) {
