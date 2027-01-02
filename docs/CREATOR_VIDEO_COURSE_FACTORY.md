@@ -210,3 +210,12 @@ The owner-side API now supports listing and creating idempotent Whop distributio
 
 
 The Product Studio Whop Distribution panel now creates and lists private owner-scoped distribution drafts. The draft API rechecks the partner grant and does not create a Whop product or checkout. Ordered approval/execution and partner link handoff are still outstanding.
+
+
+## Native Whop Courses delivery — 2027-01-02
+
+Whop exposes a built-in Courses app (app_0vPZThfBpAwLo) and currently documents supported legacy course-authoring endpoints. A partner course can be represented as a private Courses experience, a hidden course, chapters for GiGo modules, and text lessons for GiGo lessons. Each text lesson carries original instruction, expected outputs, checkpoints, and links to the partner's agreed source videos with exact verified time ranges. GiGo must not copy or download third-party footage as part of this text-course upload.
+
+The Worker now has approval-gated backend actions for creating a private experience, hidden course, chapter and text lesson, plus a separate course visibility update. Product creation can bind experience_ids so the product's paid members receive the course experience. A pure manifest builder is in src/product-factory/whop-course-content.ts. This does not yet constitute an end-to-end uploader: the distribution orchestrator must still execute the steps in dependency order, persist and reconcile every exp_/cors_/chap_/lesn_ ID, attach the experience to the hidden product, create the one-time variant and checkout, and only publish after owner approval. No provider mutation was executed in this checkpoint.
+
+Required Whop key scopes to verify before runtime testing: experience:create, courses:update, product create/update scopes, and variant/checkout scopes. The Courses app ID is verified from the Whop app directory; GiGo's Cloudflare Worker API key's effective scopes are not yet verified. Whop's course resources are documented under the legacy API and marked supported, but check the Whop API stability page before a long-term production commitment.
