@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildWhopCourseContentManifest, WHOP_NATIVE_COURSES_APP_ID } from "../src/product-factory/whop-course-content.ts";
+import { buildWhopCourseContentManifest, buildNextWhopCourseUploadStage, WHOP_NATIVE_COURSES_APP_ID } from "../src/product-factory/whop-course-content.ts";
 
 const videos = [{
   id: "video-1", title: "Partner lesson", url: "https://youtube.com/watch?v=abc123",
@@ -65,4 +65,39 @@ test("manifest rejects malformed lesson content and overlong lesson text", () =>
   const tooLong = structuredClone(course);
   tooLong.modules[0].lessons[0].steps[0].instruction = "x".repeat(31000);
   assert.throws(() => buildWhopCourseContentManifest(tooLong, videos), /WHOP_COURSE_LESSON_CONTENT_TOO_LONG/);
+});
+
+test("course upload planner emits one ordered resumable action at a time", () => {
+  const manifest = buildWhopCourseContentManifest(course, videos);
+  const distributionId = "12345678-1234-4234-8234-123456789abc";
+  let progress = {};
+  let stage = buildNextWhopCourseUploadStage(manifest, distributionId, progress);
+  assert.equal(stage.stage, "create_experience");
+  assert.equal(stage.parameters.app_id, WHOP_NATIVE_COURSES_APP_ID);
+  assert.equal(stage.idempotency_key, "course-upload:" + distributionId + ":experience");
+
+  progress = { experience_id: "exp_12345678" };
+  stage = buildNextWhopCourseUploadStage(manifest, distributionId, progress);
+  assert.equal(stage.stage, "create_course");
+  assert.equal(stage.parameters.experience_id, "exp_12345678");
+
+  progress = { experience_id: "exp_12345678", course_id: "cors_12345678" };
+  stage = buildNextWhopCourseUploadStage(manifest, distributionId, progress);
+  assert.equal(stage.stage, "create_chapter");
+  assert.equal(stage.parameters.course_id, "cors_12345678");
+
+  progress.chapter_ids = { "0": "chap_12345678" };
+  stage = buildNextWhopCourseUploadStage(manifest, distributionId, progress);
+  assert.equal(stage.stage, "create_lesson");
+  assert.equal(stage.parameters.chapter_id, "chap_12345678");
+  assert.equal(stage.parameters.lesson_type, "text");
+
+  progress.lesson_ids = { "0:0": "less_12345678" };
+  assert.equal(buildNextWhopCourseUploadStage(manifest, distributionId, progress).stage, "complete");
+});
+
+test("course upload planner rejects invalid provider IDs and distribution identity", () => {
+  const manifest = buildWhopCourseContentManifest(course, videos);
+  assert.throws(() => buildNextWhopCourseUploadStage(manifest, "not-a-uuid", {}), /WHOP_DISTRIBUTION_ID_INVALID/);
+  assert.throws(() => buildNextWhopCourseUploadStage(manifest, "12345678-1234-4234-8234-123456789abc", { experience_id: "bad" }), /WHOP_EXPERIENCE_ID_INVALID/);
 });
