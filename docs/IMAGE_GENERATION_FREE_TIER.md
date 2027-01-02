@@ -42,7 +42,7 @@ All three should call one shared GiGo image service with owner/client job record
 
 ## Model cost correction and studio metadata — 2027-01-02
 
-Current Cloudflare Workers AI pricing documents FLUX.2 Klein 4B at 5.37 Neurons per 512×512 input tile and 26.05 Neurons per 512×512 output tile. GiGo now has a pure estimator in src/creative/generation.ts that rounds up tile-based usage and rejects dimensions outside the documented model range. Cloudflare's model guide requires each reference image to be smaller than 512×512 pixels (up to four references). For example, a 1024×1024 output with one 511×511 reference estimates 110 Neurons before any safety margin (4 output tiles plus 1 input tile). This is a planning estimate, not a measured provider charge.
+Current Cloudflare Workers AI pricing lists FLUX.2 Klein 4B at 104.20 Neurons per output megapixel and 21.48 Neurons per input megapixel; outputs below 1 MP are billed at the 1 MP minimum. GiGo's estimator uses that pricing basis, rounds up to whole Neurons and rejects dimensions outside the documented model range. Cloudflare's model guide requires each reference image to be smaller than 512×512 pixels (up to four references). A 1024×1024 output with one 511×511 reference estimates 110 Neurons. This is a conservative planning estimate, not a measured provider charge.
 
 The image-generation API now accepts a constrained studio classification (general, property, ad, shorts thumbnail, course cover, course illustration) and persists it with each generated asset. Migration 0081 adds studio, asset role, parent asset lineage, rights status and optional actual Neuron usage. The Creative Studio form exposes the studio selector. The existing runtime model remains FLUX.1 schnell and continues to reserve 400 Neurons; Klein 4B is NOT enabled yet because the runtime input format, reference upload path, model availability and actual billing still need an isolated test.
 
@@ -86,3 +86,8 @@ The quota RPC is intentionally SECURITY DEFINER so it can atomically reserve usa
 No database backup was created through the available connector actions; no destructive table/data operation was included in these migrations, and affected application tables were empty at the time of the migration. The Worker was not deployed or switched to Klein 4B. Live Whop mutations, course publication, partner emails and payments were not performed. Next gates: finish the Whop approval recovery PR after reconciling its mergeability, implement and test the actual Klein 4B private reference-image/multipart path, then deploy and run an end-to-end owner-authenticated image generation smoke test before enabling customer-facing image generation.
 
 - Additional post-migration smoke test: ran `gigo_reserve_creative_generation(400)` under the `authenticated` database role with a valid user JWT subject inside an explicit transaction, confirmed it returned a 400-Neuron reservation and 8,000 daily limit, then rolled the transaction back. This verifies authenticated RPC execution without consuming the owner's live daily quota.
+
+
+## FLUX.2 Klein runtime follow-up — 2027-01-02
+
+The cost estimator and unit tests have been corrected to the current per-megapixel pricing and minimum output charge. The actual FLUX.2 multipart runtime, reference-image ingestion/validation, dynamic database reservation and production switch are still not implemented. FLUX.1 schnell remains the only enabled model. Do not enable Klein until these pieces and an isolated model smoke test pass.
