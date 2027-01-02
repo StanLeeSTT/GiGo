@@ -61,6 +61,7 @@ SQL
 psql "$CREATIVE_WHOP_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$root/supabase/migrations/0054_creative_image_generation.sql"
 psql "$CREATIVE_WHOP_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$root/supabase/migrations/0081_creative_studio_asset_lineage.sql"
 psql "$CREATIVE_WHOP_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$root/supabase/migrations/0082_whop_course_distribution_provider_ids.sql"
+psql "$CREATIVE_WHOP_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$root/supabase/migrations/0083_creative_image_delivery_retention.sql"
 
 psql "$CREATIVE_WHOP_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 insert into auth.users(id) values
@@ -70,7 +71,7 @@ on conflict do nothing;
 
 do $$
 declare
-  required_columns text[] := array['studio','asset_role','parent_asset_id','rights_status','actual_neurons'];
+  required_columns text[] := array['studio','asset_role','parent_asset_id','rights_status','actual_neurons','delivery_confirmed_at','delete_after','storage_deleted_at'];
   missing text;
 begin
   select string_agg(column_name, ',') into missing
@@ -104,6 +105,24 @@ do $$
 begin
   if (select count(*) from public.creative_assets) <> 1 then raise exception 'CREATIVE_ASSET_OWNER_READ_FAILED'; end if;
   if (select reserved_neurons from public.gigo_reserve_creative_generation(400)) <> 400 then raise exception 'CREATIVE_QUOTA_RESERVATION_FAILED'; end if;
+  update public.creative_assets
+  set delivery_confirmed_at='2027-01-02T00:00:00Z',
+      delete_after='2027-01-16T00:00:00Z'
+  where title='isolated migration test';
+  if not exists (
+    select 1 from public.creative_assets
+    where title='isolated migration test'
+      and delete_after = delivery_confirmed_at + interval '14 days'
+      and storage_deleted_at is null
+  ) then raise exception 'CREATIVE_RETENTION_WINDOW_FAILED'; end if;
+  begin
+    update public.creative_assets
+    set delete_after=delivery_confirmed_at + interval '13 days'
+    where title='isolated migration test';
+    raise exception 'CREATIVE_RETENTION_INVALID_WINDOW_ACCEPTED';
+  exception when check_violation then
+    null;
+  end;
 end
 $$;
 reset role;
