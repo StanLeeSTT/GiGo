@@ -20,3 +20,12 @@ Generated JPEGs are stored in private Supabase Storage bucket `gigo-creative-pri
 4. After deployment, test one non-sensitive prompt and verify preview, download, delete and daily reservation counter.
 
 No migration is applied and no production binding is changed by this source branch. Do not claim this feature is live until migration, binding deployment and authenticated smoke test are complete.
+
+
+## Image-to-image candidate — 2027-01-02
+
+The existing GiGo Image Studio path uses FLUX.1 schnell as text-to-image only. Cloudflare Workers AI also documents FLUX.2 klein 4B, a fixed four-step model supporting up to four reference images via multipart input. This is a candidate for reference-based edits across future site workflows without introducing a separate image-provider API key. Cloudflare's current Workers Free allocation is 10,000 Neurons/day; model-specific neuron usage varies by input/output resolution, so measure actual use and retain GiGo's conservative per-owner daily reservation rather than assuming every request costs the same.
+
+Do not switch the production model until an isolated test confirms the model is available on the account's current Workers Free plan, the response format and byte-size handling are correct, the actual neuron charge is recorded, and the output quality is reviewed. Property-photo workflows must preserve the original image and must not claim exact structural fidelity from a generative edit. Use a non-generative correction path for strict property-faithful enhancement; present generative staging as a separate, clearly labelled option.
+
+Kaggle GPU sessions can support manually triggered batch experiments but are time-limited and may queue, so they are not an always-on inference service. Comfy Cloud currently offers a small free trial but its production API requires a paid plan; it is not the chosen $0 production backend.
