@@ -16,10 +16,11 @@ form.addEventListener("submit",async event=>{
  event.preventDefault();
  const title=document.querySelector("#image-generation-title").value.trim();
  const prompt=document.querySelector("#image-generation-prompt").value.trim();
+ const studio=document.querySelector("#image-generation-studio").value;
  if(!prompt||prompt.length>2048){status.textContent="Enter a prompt between 1 and 2,048 characters.";return;}
  const button=form.querySelector("button[type=submit]");button.disabled=true;status.textContent="Generating one image with FLUX.1 schnell…";
  try{
-  await api.request("/api/v1/creative/generate",{method:"POST",body:JSON.stringify({title:title||"Generated image",prompt})});
+  await api.request("/api/v1/creative/generate",{method:"POST",body:JSON.stringify({title:title||"Generated image",prompt,studio})});
   status.textContent="Image generated and saved privately. No paid fallback was used.";
   form.reset();
   await loadImages();
