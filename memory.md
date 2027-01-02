@@ -4630,3 +4630,12 @@ The quota RPC is intentionally SECURITY DEFINER so it can atomically reserve usa
 No database backup was created through the available connector actions; no destructive table/data operation was included in these migrations, and affected application tables were empty at the time of the migration. The Worker was not deployed or switched to Klein 4B. Live Whop mutations, course publication, partner emails and payments were not performed. Next gates: finish the Whop approval recovery PR after reconciling its mergeability, implement and test the actual Klein 4B private reference-image/multipart path, then deploy and run an end-to-end owner-authenticated image generation smoke test before enabling customer-facing image generation.
 
 - Additional post-migration smoke test: ran `gigo_reserve_creative_generation(400)` under the `authenticated` database role with a valid user JWT subject inside an explicit transaction, confirmed it returned a 400-Neuron reservation and 8,000 daily limit, then rolled the transaction back. This verifies authenticated RPC execution without consuming the owner's live daily quota.
+
+
+## Creative image delivery retention — 2027-01-02
+
+- GiGo's creative image retention design is 14 days from confirmed delivery, not 14 days from generation.
+- Migration 0083 adds delivery_confirmed_at, delete_after, and storage_deleted_at to creative_assets. Owner confirmation starts the exact 14-day window.
+- The Worker scheduled handler is extended to remove expired objects from the private gigo-creative-private bucket in batches, using the server-side Supabase credential. It writes the deletion tombstone only after Storage confirms deletion (or reports the object already absent), so failures remain retryable.
+- Image metadata is retained for audit; deleted image content is no longer readable and is omitted from normal image listings.
+- Branch feat/creative-image-retention contains the implementation. It is not merged, deployed, or applied to production yet. Wire the delivery confirmation endpoint to the actual studio delivery flow, pass CI, and verify cleanup before claiming it is live.
