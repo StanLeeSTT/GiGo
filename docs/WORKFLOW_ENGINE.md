@@ -173,3 +173,12 @@ PR #129 merged as `9f1fed61be561b8fb838452b67122f03734a0354`; exact-head TypeScr
 The current repository `wrangler.toml` sets `WORKFLOW_EXECUTOR_ENABLED="false"`, and `keep_vars=true` preserves dashboard-managed variables. Historical production notes record a prior owner-approved enablement on 2026-12-28. These facts are not sufficient to infer the present live Cloudflare variable: confirm the active production version and deployed variable in the dashboard before claiming the workflow-step executor is currently enabled or disabled. The 2026-12-31 02:57:34 UTC Supabase heartbeat succeeded in 409 ms with zero jobs dispatched; there were no queued workflow steps. This verifies the scheduled cron tick, not execution of a workflow step.
 
 The next AI Brain engineering seam is a tested plan-to-task handoff and internal completion-verification loop. Existing playbooks already specify decomposition, module handoffs, inspect-before-create, checkpoints, evidence and acceptance checks. Existing durable workflow runner is limited to eight read-only actions. Do not expand it to draft writes or internal mutations without explicit design, owner-policy checks, audit, idempotency and tests; no migration 0069 or executor toggle is authorized by this documentation update.
+
+
+## Backend lifecycle telemetry — 2027-01-02
+
+- PR #155 merged to `main` as `9632a05a56921861d6999c72970088c46ff1a051` after exact-head GitHub Actions run 53270485665 passed TypeScript, Worker dry-run build, DB bundle check, full tests, YAML validation and dependency audit.
+- The durable workflow Worker now emits owner-scoped `operation_events` lifecycle records for step claimed, authorized, blocked, retry scheduled, completed, failed and lease lost. Events contain workflow/step IDs, action name, attempt and a fixed source label; they deliberately exclude step inputs, result payloads, credentials and raw exception text.
+- Telemetry is best-effort: a logging failure cannot weaken the existing owner policy re-check, autonomy audit-before-access, lease fencing, idempotency, or readback verification.
+- Operations Centre's Backend execution monitor now includes these Worker-emitted lifecycle events alongside persisted job/workflow state and refreshes every 15 seconds while visible. This is genuine persisted Worker lifecycle telemetry, but not a general Cloudflare console-log stream or tracing for every provider/HTTP/storage operation.
+- No new migration was required; events reuse the existing owner-scoped `operation_events` table.
