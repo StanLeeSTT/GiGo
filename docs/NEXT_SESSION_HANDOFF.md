@@ -2930,3 +2930,14 @@ Migration 0082 adds `whop_experience_id`, `whop_course_id`, and `course_publishe
 Image generation update: Cloudflare's official FLUX.2 Klein 4B model guide requires each of up to four reference images to be smaller than 512×512. Workers AI binding requests use multipart FormData even for prompt-only generation. GiGo's estimator now enforces the reference dimension limit; a 1024×1024 output plus one 511×511 reference estimates 110 Neurons. The runtime remains FLUX.1 schnell; Klein is not enabled until a safe reference upload path and actual account usage are tested.
 
 Next: (1) validate migrations 0081/0082 in an isolated Postgres/Supabase environment; (2) verify Worker Whop key scopes and provider response ID prefixes; (3) add rejected/expired approval recovery and reconciliation UI; (4) connect the published checkout link to a partner email draft/send flow, with sender verification and explicit owner send approval; (5) build real Ad Studio customer workflow first, then Property and Shorts; (6) implement and test Klein 4B multipart reference editing under the free quota. No production deployment, live Whop mutation, partner email, payment or paid image API has occurred.
+
+
+## Backend execution monitor — 2027-01-02
+
+- PR #154 merged to `main` as `0edc3f124349e63ed61ebf90571d10f58c4837a7`.
+- Operations Centre now has a dedicated Backend execution monitor. It renders persisted durable jobs and workflow-step states (including active, failed, blocked and recent completed items) and refreshes the owner-authenticated Operations Centre data every 15 seconds while the page is visible.
+- Exact merged head `ef27b50145ddffc301cff4c6bdd5ba6f9d0ebb39` passed GitHub Actions run 53270297180: dependency install, YAML checks, TypeScript, Worker dry-run build, DB bundle check, full tests and high-severity dependency audit gate.
+- Scope boundary: this is a near-live view of persisted database state, not a raw Cloudflare Worker log/SSE trace. A future instrumentation slice is still required to persist detailed backend lifecycle events (claim, provider call, storage, verification, completion/failure) with correlation IDs and redacted metadata.
+- Read-only Supabase migration ledger check for production project `evluebrvgleewebddhjl` currently lists migrations through `partner_course_whop_distribution` / `restrict_course_distribution_writes`; migrations `0081_creative_studio_asset_lineage` and `0082_whop_course_distribution_provider_ids` are not listed as applied. No Supabase development branch exists. Creating a branch may incur charges and was not attempted; no production migration was applied.
+- FLUX.2 Klein 4B remains a candidate only. Current Worker generation still uses FLUX.1 schnell with fixed 400-Neuron reservation; no Klein request, private reference upload, measured usage or output review has been completed.
+- No live Whop product/course/checkout write, partner email, payment, or production Worker deployment was performed.
