@@ -1159,7 +1159,7 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
         })
       });
       const executeResponse = await handleWhopManagementRequest(executeRequest,env,new URL(executeRequest.url),{userId:ownerId,accessToken:token});
-      if (!executeResponse.ok) return new Response(executeResponse.body,{status:executeResponse.status,headers:executeResponse.headers});
+      if (!executeResponse.ok || executeResponse.status === 202) return new Response(executeResponse.body,{status:executeResponse.status,headers:executeResponse.headers});
       let providerPayload: unknown = null;
       try { providerPayload = await executeResponse.clone().json(); } catch {}
       const data = isJsonRecord(providerPayload) && isJsonRecord(providerPayload.data) ? providerPayload.data : providerPayload;
@@ -1304,7 +1304,7 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
 
   if(path === "/api/v1/creator/course-distributions") {
     if(request.method==="GET") {
-      const rows=await creatorApi(env,token,"/rest/v1/creator_course_distributions?select=id,course_id,partner_candidate_id,partner_authorization_id,status,whop_account_id,whop_product_id,whop_variant_id,checkout_url,price_amount,price_currency,approval_request_id,idempotency_key,last_error_code,last_error_summary,published_at,created_at,updated_at"+userFilter+"&order=created_at.desc&limit=100");
+      const rows=await creatorApi(env,token,"/rest/v1/creator_course_distributions?select=id,course_id,partner_candidate_id,partner_authorization_id,status,whop_account_id,whop_experience_id,whop_course_id,whop_product_id,whop_variant_id,checkout_url,price_amount,price_currency,approval_request_id,idempotency_key,provider_result,course_published_at,last_error_code,last_error_summary,published_at,created_at,updated_at"+userFilter+"&order=created_at.desc&limit=100");
       return rows.ok?json({data:rows.payload??[]},200,headers):apiError(rows,"Could not load course distribution drafts. Confirm migrations 0077 and 0078 are applied.");
     }
     if(request.method!=="POST")return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use GET or POST for course distributions."}},405,headers);
