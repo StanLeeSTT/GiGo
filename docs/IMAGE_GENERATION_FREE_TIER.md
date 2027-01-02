@@ -69,3 +69,18 @@ Cloudflare's Workers AI binding requires a multipart payload even for text-only 
 - The first isolated run exposed a real PL/pgSQL ambiguity in migration 0054: the `ON CONFLICT (user_id, usage_date)` target collided with the `RETURNS TABLE usage_date` output variable. The migration now uses the named primary-key constraint `creative_generation_daily_usage_pkey`.
 - Final exact-head PostgreSQL workflow run 53270930359 passed: workflow lease concurrency, task idempotency/owner isolation, outbound quota integration, and creative/Whop migration validation. The migration test confirmed the creative asset schema and owner RLS, the 400-Neuron reservation function, Whop provider ID constraints and published-course consistency.
 - This is isolated migration validation only. It does not mean migrations 0054, 0081 or 0082 have been applied to the live Supabase project. Production still lacks `creative_assets` and the three Whop course ID/timestamp columns. Apply only in a deliberate production release after review and backup/rollback planning.
+
+
+## Production Supabase migration release — 2027-01-02
+
+Owner explicitly authorized applying the three previously pending migrations to the production Supabase project. All three were applied successfully through the Supabase migration operation, in dependency order:
+
+1. `20270102082334_creative_image_generation` (source `0054_creative_image_generation.sql`): private `gigo-creative-private` Storage bucket (5 MiB JPEG cap), three owner-folder Storage policies, `creative_assets`, `creative_generation_daily_usage`, and the fixed 400-Neuron reservation function capped at 8,000 reserved Neurons/day.
+2. `20270102082342_creative_studio_asset_lineage` (source `0081_creative_studio_asset_lineage.sql`): studio, asset role, parent lineage, rights status and actual Neuron metadata, with checks and indexes.
+3. `20270102082347_whop_course_distribution_provider_ids` (source `0082_whop_course_distribution_provider_ids.sql`): Whop experience/course IDs and course publication timestamp, with provider-ID format and publication-consistency constraints.
+
+Post-apply verification succeeded: all three migration entries appear in the remote migration ledger; all three tables/column groups exist; RLS is enabled on both creative tables; the private bucket exists; all three storage policies and the creative asset owner policy exist; the quota RPC exists and is executable by `authenticated` but not `anon` or `PUBLIC`; affected creative asset and course distribution tables contained zero rows at verification.
+
+The quota RPC is intentionally SECURITY DEFINER so it can atomically reserve usage while the ledger denies direct authenticated writes. Its body requires `auth.uid()`, only permits the fixed 400-Neuron reservation, caps daily usage at 8,000 and has a fixed search_path; the Supabase security advisor flags authenticated SECURITY DEFINER RPCs generally, so this specific finding is documented as an intentional, constrained RPC rather than ignored. Other pre-existing security/performance advisor findings remain and are not represented as fixed.
+
+No database backup was created through the available connector actions; no destructive table/data operation was included in these migrations, and affected application tables were empty at the time of the migration. The Worker was not deployed or switched to Klein 4B. Live Whop mutations, course publication, partner emails and payments were not performed. Next gates: finish the Whop approval recovery PR after reconciling its mergeability, implement and test the actual Klein 4B private reference-image/multipart path, then deploy and run an end-to-end owner-authenticated image generation smoke test before enabling customer-facing image generation.
