@@ -28,7 +28,7 @@ import { runOneReadOnlyWorkflowStep } from "./operations/workflow-worker";
 import { buildCourseDraftingPrompt, buildGuidedCourseMarkdown, evaluateGuidedCourse, parseCaptionTrack, type CreatorLibraryVideo, type GuidedCourse } from "./product-factory/video-course";
 import { buildGuidedCourseDocx } from "./product-factory/course-docx";
 import { buildWhopCourseContentManifest, buildNextWhopCourseUploadStage } from "./product-factory/whop-course-content";
-import { buildNextWhopDistributionStage, extractWhopCheckoutUrl, extractWhopProductId, extractWhopVariantId } from "./product-factory/whop-distribution";
+import { buildNextWhopDistributionStage, extractWhopCheckoutUrl, extractWhopProductId, extractWhopVariantId, getWhopApprovalRecoveryState } from "./product-factory/whop-distribution";
 export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -1108,7 +1108,7 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   const apiError = (result: CreatorApiResult, fallback: string) => json({ error: { code: "CREATOR_STORAGE_FAILED", message: result.status >= 500 ? fallback : (isJsonRecord(result.payload) && typeof result.payload.message === "string" ? result.payload.message : fallback) } }, result.status >= 500 ? 502 : result.status, headers);
 
 
-  const distributionStageMatch = path.match(/^\/api\/v1\/creator\/course-distributions\/([0-9a-f-]{36})\/(next-stage|prepare-approval|execute-approved)$/i);
+  const distributionStageMatch = path.match(/^\/api\/v1\/creator\/course-distributions\/([0-9a-f-]{36})\/(next-stage|prepare-approval|execute-approved|recover-approval)$/i);
   if (distributionStageMatch) {
     const distributionId = distributionStageMatch[1];
     const operation = distributionStageMatch[2];
@@ -1148,6 +1148,43 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
         return true;
       } catch { return false; }
     };
+
+    if (operation === "recover-approval") {
+      if (!pendingStage || typeof pendingStage.approval_id !== "string" || !/^[0-9a-f-]{36}$/i.test(pendingStage.approval_id)) {
+        return json({error:{code:"NO_RECOVERABLE_APPROVAL",message:"This distribution has no valid saved approval to recover."}},409,headers);
+      }
+      const approvalResult = await creatorApi(env,token,
+        "/rest/v1/approval_requests?select=id,status,expires_at&id=eq."
+        + encodeURIComponent(pendingStage.approval_id) + userFilter + "&limit=1");
+      if (!approvalResult.ok) return apiError(approvalResult,"Could not verify the saved Whop approval state.");
+      const approvalRows = Array.isArray(approvalResult.payload) ? approvalResult.payload as JsonRecord[] : [];
+      const approval = approvalRows[0];
+      if (!approval) return json({error:{code:"APPROVAL_RECORD_NOT_FOUND",message:"The saved approval record could not be found. Reconcile it in Operations before continuing."}},404,headers);
+      const recoveryState = getWhopApprovalRecoveryState(approval.status,approval.expires_at);
+      if (recoveryState === "pending") return json({error:{code:"APPROVAL_STILL_PENDING",message:"This approval is still pending and has not expired. Do not create a replacement approval."}},409,headers);
+      if (recoveryState === "approved") return json({error:{code:"APPROVAL_ALREADY_APPROVED",message:"This approval is already approved. Execute the exact saved stage instead of recovering it."}},409,headers);
+      if (recoveryState !== "recoverable") return json({error:{code:"APPROVAL_STATE_UNSUPPORTED",message:"This approval state cannot be automatically recovered. Reconcile it in Operations."}},409,headers);
+      const previousApprovalId = String(pendingStage.approval_id);
+      const recoveredAt = new Date().toISOString();
+      const recoveredProviderResult = {
+        ...providerResult,
+        pending_stage: null,
+        last_approval_recovery: {
+          previous_approval_id: previousApprovalId,
+          previous_status: approval.status,
+          recovered_at: recoveredAt,
+          reason: approval.status === "pending" ? "expired" : approval.status
+        }
+      };
+      if (!await persistCheckpoint({
+        status: "draft",
+        approval_request_id: null,
+        last_error_code: "WHOP_APPROVAL_" + String(approval.status).toUpperCase(),
+        last_error_summary: "The previous owner approval was " + (approval.status === "pending" ? "expired" : String(approval.status)) + "; a fresh approval may now be requested.",
+        provider_result: recoveredProviderResult
+      })) return json({error:{code:"APPROVAL_RECOVERY_PERSIST_FAILED",message:"The approval was verified as recoverable, but GiGo could not clear its saved pointer. No replacement approval was created."}},502,headers);
+      return json({data:{recovered:true,previous_approval_id:previousApprovalId,previous_status:approval.status,next_action:"prepare-approval"}},200,headers);
+    }
 
     if (operation === "execute-approved") {
       const input = await readJson(request);
