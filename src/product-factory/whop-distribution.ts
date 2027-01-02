@@ -2,11 +2,14 @@ export type WhopDistributionRecord = {
   id: string;
   status: string;
   whop_account_id: string;
+  whop_experience_id?: string | null;
+  whop_course_id?: string | null;
   whop_product_id?: string | null;
   whop_variant_id?: string | null;
   checkout_url?: string | null;
   price_amount: number;
   price_currency: string;
+  course_published_at?: string | null;
   published_at?: string | null;
 };
 
@@ -20,6 +23,7 @@ export type WhopDistributionStage =
   | { stage: "create_product"; resource: "products"; action: "create"; resource_id: null; parameters: Record<string, unknown>; idempotency_key: string }
   | { stage: "create_variant"; resource: "plans"; action: "create"; resource_id: null; parameters: Record<string, unknown>; idempotency_key: string }
   | { stage: "create_checkout"; resource: "plans"; action: "create_checkout"; resource_id: string; parameters: Record<string, unknown>; idempotency_key: string }
+  | { stage: "publish_course"; resource: "courses"; action: "update"; resource_id: string; parameters: Record<string, unknown>; idempotency_key: string }
   | { stage: "publish_product"; resource: "products"; action: "update"; resource_id: string; parameters: Record<string, unknown>; idempotency_key: string };
 
 const safeWhopId = (value: unknown, prefix: string): value is string =>
@@ -38,6 +42,8 @@ export function buildNextWhopDistributionStage(
   if (!course.title?.trim() || course.title.length > 200) throw new Error("COURSE_TITLE_INVALID");
   if (!Number.isFinite(distribution.price_amount) || distribution.price_amount <= 0 || distribution.price_amount > 1000000) throw new Error("COURSE_PRICE_INVALID");
   if (!/^[A-Z]{3}$/.test(distribution.price_currency)) throw new Error("COURSE_CURRENCY_INVALID");
+  if (!safeWhopId(distribution.whop_experience_id, "exp")) throw new Error("WHOP_EXPERIENCE_ID_INVALID");
+  if (!safeWhopId(distribution.whop_course_id, "cors")) throw new Error("WHOP_COURSE_ID_INVALID");
 
   const key = (stage: string) => "course-dist:" + distribution.id + ":" + stage;
   if (!distribution.whop_product_id) {
@@ -46,7 +52,8 @@ export function buildNextWhopDistributionStage(
       parameters: {
         title: course.title.trim(),
         description: (course.promised_outcome || course.subtitle || "A guided creator course").slice(0, 1000),
-        visibility: "hidden"
+        visibility: "hidden",
+        experience_ids: [distribution.whop_experience_id]
       },
       idempotency_key: key("product")
     };
@@ -74,11 +81,18 @@ export function buildNextWhopDistributionStage(
       idempotency_key: key("checkout")
     };
   }
+  if (!distribution.course_published_at) {
+    return {
+      stage: "publish_course", resource: "courses", action: "update", resource_id: distribution.whop_course_id,
+      parameters: { visibility: "visible" },
+      idempotency_key: key("publish-course")
+    };
+  }
   if (!distribution.published_at) {
     return {
       stage: "publish_product", resource: "products", action: "update", resource_id: distribution.whop_product_id,
       parameters: { visibility: "visible" },
-      idempotency_key: key("publish")
+      idempotency_key: key("publish-product")
     };
   }
   return { stage: "complete" };

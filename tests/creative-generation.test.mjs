@@ -30,9 +30,11 @@ test("generation input is bounded and classifies supported studios", () => {
 
 test("FLUX2 Klein 4B estimate accounts for input and output tiles", () => {
   assert.equal(estimateFlux2Klein4bNeurons([], {width:512,height:512}), 27);
-  assert.equal(estimateFlux2Klein4bNeurons([{width:512,height:512}], {width:512,height:512}), 32);
-  assert.equal(estimateFlux2Klein4bNeurons([{width:1024,height:1024}], {width:1024,height:1024}), 126);
-  assert.throws(() => estimateFlux2Klein4bNeurons([{width:512,height:512}], {width:2048,height:1024}), /INVALID_FLUX2_IMAGE_DIMENSIONS/);
+  assert.equal(estimateFlux2Klein4bNeurons([{width:511,height:511}], {width:512,height:512}), 32);
+  assert.equal(estimateFlux2Klein4bNeurons([{width:511,height:511}], {width:1024,height:1024}), 110);
+  assert.throws(() => estimateFlux2Klein4bNeurons([{width:512,height:512}], {width:1024,height:1024}), /INVALID_FLUX2_IMAGE_DIMENSIONS/);
+  assert.throws(() => estimateFlux2Klein4bNeurons([{width:513,height:300}], {width:1024,height:1024}), /INVALID_FLUX2_IMAGE_DIMENSIONS/);
+  assert.throws(() => estimateFlux2Klein4bNeurons([{width:511,height:511}], {width:2048,height:1024}), /INVALID_FLUX2_IMAGE_DIMENSIONS/);
   assert.throws(() => estimateFlux2Klein4bNeurons(new Array(5).fill({width:512,height:512}), {width:512,height:512}), /INVALID_FLUX2_IMAGE_DIMENSIONS/);
 });
 

@@ -42,7 +42,7 @@ All three should call one shared GiGo image service with owner/client job record
 
 ## Model cost correction and studio metadata — 2027-01-02
 
-Current Cloudflare Workers AI pricing documents FLUX.2 Klein 4B at 5.37 Neurons per 512×512 input tile and 26.05 Neurons per 512×512 output tile. GiGo now has a pure estimator in src/creative/generation.ts that rounds up tile-based usage and rejects dimensions outside the documented model range. For example, a 1024×1024 output with one 1024×1024 reference image estimates 126 Neurons before any safety margin. This is a planning estimate, not a measured provider charge.
+Current Cloudflare Workers AI pricing documents FLUX.2 Klein 4B at 5.37 Neurons per 512×512 input tile and 26.05 Neurons per 512×512 output tile. GiGo now has a pure estimator in src/creative/generation.ts that rounds up tile-based usage and rejects dimensions outside the documented model range. Cloudflare's model guide requires each reference image to be smaller than 512×512 pixels (up to four references). For example, a 1024×1024 output with one 511×511 reference estimates 110 Neurons before any safety margin (4 output tiles plus 1 input tile). This is a planning estimate, not a measured provider charge.
 
 The image-generation API now accepts a constrained studio classification (general, property, ad, shorts thumbnail, course cover, course illustration) and persists it with each generated asset. Migration 0081 adds studio, asset role, parent asset lineage, rights status and optional actual Neuron usage. The Creative Studio form exposes the studio selector. The existing runtime model remains FLUX.1 schnell and continues to reserve 400 Neurons; Klein 4B is NOT enabled yet because the runtime input format, reference upload path, model availability and actual billing still need an isolated test.
 
@@ -50,3 +50,6 @@ Official references:
 - Workers AI pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
 - FLUX.2 Klein 4B launch and reference-image support: https://developers.cloudflare.com/changelog/post/2026-01-15-flux-2-klein-4b-workers-ai/
 - Kaggle notebook GPU guidance: https://www.kaggle.com/page/GPU-tips-and-tricks
+
+
+Cloudflare's Workers AI binding requires a multipart payload even for text-only Klein 4B requests. In the Worker, build a FormData object with prompt, width and height, append each reference as a Blob under input_image_0 through input_image_3, wrap it in a Response to obtain the multipart body and content-type boundary, then pass { multipart: { body, contentType } } to env.AI.run. Each reference image must be smaller than 512×512 pixels. GiGo's estimator now enforces that constraint. See the official model page and January 15, 2026 launch notes for exact request structure.

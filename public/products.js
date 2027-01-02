@@ -184,12 +184,45 @@ loadCreatorCourses();
 const distributionForm=document.querySelector("#creator-distribution-form");
 const distributionStatus=document.querySelector("#creator-distribution-status");
 const distributionList=document.querySelector("#creator-distribution-list");
+let courseDistributions=[];
 async function loadCourseDistributions(){
  try{
-  const rows=await api.request("/api/v1/creator/course-distributions")||[];
-  distributionList.innerHTML=rows.map(row=>'<article class="data-card"><div><strong>'+esc(row.status)+'</strong><p>Price: '+esc(String(row.price_amount))+' '+esc(row.price_currency)+'</p><small>Course '+esc(row.course_id)+' · Whop product '+esc(row.whop_product_id||"not created")+'</small><p>'+esc(row.checkout_url||"No checkout link yet. Publishing approvals are still required.")+'</p></div></article>').join("")||'<div class="empty-card">No Whop distribution drafts yet.</div>';
+  courseDistributions=await api.request("/api/v1/creator/course-distributions")||[];
+  distributionList.innerHTML=courseDistributions.map(row=>{
+   const pending=row.provider_result?.pending_stage||null;
+   const stage=pending?.stage||"No stage awaiting approval";
+   const approval=pending?.approval_id||"";
+   const isPublished=row.status==="published";
+   return '<article class="data-card"><div><strong>'+esc(row.status)+'</strong><p>Price: '+esc(String(row.price_amount))+' '+esc(row.price_currency)+'</p><small>Course '+esc(row.course_id)+' · Whop course '+esc(row.whop_course_id||"not uploaded")+' · Product '+esc(row.whop_product_id||"not created")+'</small><p>'+esc(row.checkout_url||"Checkout link not created yet.")+'</p><p>Next stage: '+esc(stage)+'</p>'+(approval?'<small>Approval: '+esc(approval)+'</small>':'')+'<div class="button-row">'+(isPublished?'':'<button class="secondary-button" type="button" data-distribution-prepare="'+esc(row.id)+'">Prepare next approval</button>')+(approval?'<button class="primary-button" type="button" data-distribution-execute="'+esc(row.id)+'">Execute approved stage</button>':'')+'<a class="secondary-button" href="/operations">Review in Operations</a></div></div></article>';
+  }).join("")||'<div class="empty-card">No Whop distribution drafts yet.</div>';
  }catch(error){distributionStatus.textContent=error.message||"Could not load distribution drafts.";}
 }
+distributionList.addEventListener("click",async event=>{
+ const prepare=event.target.closest("[data-distribution-prepare]");
+ if(prepare){
+  prepare.disabled=true;distributionStatus.textContent="Preparing the next Whop action for owner approval…";
+  try{
+   const result=await api.request("/api/v1/creator/course-distributions/"+encodeURIComponent(prepare.dataset.distributionPrepare)+"/prepare-approval",{method:"POST",body:JSON.stringify({})});
+   distributionStatus.textContent="Approval prepared for "+String(result.pending_stage?.stage||result.stage?.stage||"the next stage")+". Review and approve it in Operations before execution.";
+   await loadCourseDistributions();
+  }catch(error){distributionStatus.textContent=error.message||"Could not prepare the next Whop approval.";}
+  finally{prepare.disabled=false;}
+  return;
+ }
+ const execute=event.target.closest("[data-distribution-execute]");
+ if(execute){
+  const row=courseDistributions.find(item=>item.id===execute.dataset.distributionExecute);
+  const approvalId=row?.provider_result?.pending_stage?.approval_id;
+  if(!approvalId){distributionStatus.textContent="No saved pending approval was found.";return;}
+  execute.disabled=true;distributionStatus.textContent="Checking approval and executing one Whop stage…";
+  try{
+   const result=await api.request("/api/v1/creator/course-distributions/"+encodeURIComponent(row.id)+"/execute-approved",{method:"POST",body:JSON.stringify({approval_id:approvalId})});
+   distributionStatus.textContent="Completed "+String(result.stage||"the approved stage")+". Prepare the next stage when ready.";
+   await loadCourseDistributions();
+  }catch(error){distributionStatus.textContent=error.message||"The Whop stage could not be executed. Check Operations for its approval state.";}
+  finally{execute.disabled=false;}
+ }
+});
 distributionForm.addEventListener("submit",async event=>{
  event.preventDefault();const data=Object.fromEntries(new FormData(distributionForm).entries()),button=distributionForm.querySelector("button");
  button.disabled=true;distributionStatus.textContent="Saving private distribution draft…";
