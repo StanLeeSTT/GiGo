@@ -27,6 +27,8 @@ import { handleGmailIntegrationRequest } from "./integrations/gmail";
 import { runOneReadOnlyWorkflowStep } from "./operations/workflow-worker";
 import { buildCourseDraftingPrompt, buildGuidedCourseMarkdown, evaluateGuidedCourse, parseCaptionTrack, type CreatorLibraryVideo, type GuidedCourse } from "./product-factory/video-course";
 import { buildGuidedCourseDocx } from "./product-factory/course-docx";
+import { buildWhopCourseContentManifest, buildNextWhopCourseUploadStage } from "./product-factory/whop-course-content";
+import { buildNextWhopDistributionStage, extractWhopCheckoutUrl, extractWhopProductId, extractWhopVariantId } from "./product-factory/whop-distribution";
 export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -1104,6 +1106,201 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   const path = url.pathname;
   const userFilter = "&user_id=eq." + encodeURIComponent(ownerId);
   const apiError = (result: CreatorApiResult, fallback: string) => json({ error: { code: "CREATOR_STORAGE_FAILED", message: result.status >= 500 ? fallback : (isJsonRecord(result.payload) && typeof result.payload.message === "string" ? result.payload.message : fallback) } }, result.status >= 500 ? 502 : result.status, headers);
+
+
+  const distributionStageMatch = path.match(/^\\/api\\/v1\\/creator\\/course-distributions\\/([0-9a-f-]{36})\\/(next-stage|prepare-approval|execute-approved)$/i);
+  if (distributionStageMatch) {
+    const distributionId = distributionStageMatch[1];
+    const operation = distributionStageMatch[2];
+    if (ownerId !== (env.WHOP_OWNER_USER_ID ?? "").trim()) {
+      return json({ error: { code: "WHOP_OWNER_REQUIRED", message: "Whop course distribution actions are restricted to the configured owner." } }, 403, headers);
+    }
+    if (!env.WHOP_API_KEY || !env.WHOP_ACCOUNT_ID) return json({ error: { code: "WHOP_NOT_CONFIGURED", message: "Configure the Whop Worker API key and seller account before preparing course distribution." } }, 503, headers);
+
+    const distributionResult = await creatorApi(env,token,
+      "/rest/v1/creator_course_distributions?select=id,course_id,partner_candidate_id,partner_authorization_id,status,whop_account_id,whop_experience_id,whop_course_id,whop_product_id,whop_variant_id,checkout_url,price_amount,price_currency,approval_request_id,idempotency_key,provider_result,course_published_at,published_at&id=eq."
+      + encodeURIComponent(distributionId) + userFilter + "&limit=1");
+    if (!distributionResult.ok) return apiError(distributionResult,"Could not load the Whop distribution checkpoint.");
+    const distributionRows = Array.isArray(distributionResult.payload) ? distributionResult.payload as JsonRecord[] : [];
+    const distribution = distributionRows[0];
+    if (!distribution) return json({ error: { code: "DISTRIBUTION_NOT_FOUND", message: "Whop course distribution was not found in this owner workspace." } },404,headers);
+    if (distribution.whop_account_id !== env.WHOP_ACCOUNT_ID) return json({ error: { code: "WHOP_ACCOUNT_MISMATCH", message: "This distribution is pinned to a different Whop seller account." } },409,headers);
+    if (distribution.status === "published" && operation !== "next-stage") return json({ error: { code: "DISTRIBUTION_ALREADY_PUBLISHED", message: "This distribution is already published." } },409,headers);
+
+    const providerResult = isJsonRecord(distribution.provider_result) ? distribution.provider_result : {};
+    const uploadState = isJsonRecord(providerResult.course_upload) ? providerResult.course_upload : {};
+    const pendingStage = isJsonRecord(providerResult.pending_stage) ? providerResult.pending_stage : null;
+    const approvalIdFrom = (value: unknown): string | null => {
+      if (Array.isArray(value)) return value.length ? approvalIdFrom(value[0]) : null;
+      if (!isJsonRecord(value)) return null;
+      for (const key of ["approval_id","id"]) if (typeof value[key] === "string" && /^[0-9a-f-]{36}$/i.test(value[key] as string)) return value[key] as string;
+      for (const key of ["approval","data","result"]) { const found = approvalIdFrom(value[key]); if (found) return found; }
+      return null;
+    };
+    const persistCheckpoint = async (patch: JsonRecord): Promise<boolean> => {
+      try {
+        await serviceRest(env,"/rest/v1/creator_course_distributions?id=eq."+encodeURIComponent(distributionId)+"&user_id=eq."+encodeURIComponent(ownerId),"PATCH",patch);
+        return true;
+      } catch { return false; }
+    };
+
+    if (operation === "execute-approved") {
+      const input = await readJson(request);
+      if (!input || typeof input.approval_id !== "string" || !pendingStage
+        || pendingStage.approval_id !== input.approval_id) {
+        return json({ error: { code: "PENDING_APPROVAL_MISMATCH", message: "The supplied approval does not match this distribution's saved pending stage." } },409,headers);
+      }
+      const executeRequest = new Request(new URL("/api/v1/integrations/whop/manage/execute",request.url),{
+        method:"POST",
+        headers:{"content-type":"application/json","idempotency-key":String(pendingStage.idempotency_key)},
+        body:JSON.stringify({
+          approval_id:input.approval_id,resource:pendingStage.resource,action:pendingStage.action,
+          resource_id:pendingStage.resource_id,parameters:pendingStage.parameters
+        })
+      });
+      const executeResponse = await handleWhopManagementRequest(executeRequest,env,new URL(executeRequest.url),{userId:ownerId,accessToken:token});
+      if (!executeResponse.ok) return new Response(executeResponse.body,{status:executeResponse.status,headers:executeResponse.headers});
+      let providerPayload: unknown = null;
+      try { providerPayload = await executeResponse.clone().json(); } catch {}
+      const data = isJsonRecord(providerPayload) && isJsonRecord(providerPayload.data) ? providerPayload.data : providerPayload;
+      const nextUpload = { ...uploadState };
+      const update: JsonRecord = { provider_result: { ...providerResult, pending_stage: null } };
+      const stageName = String(pendingStage.stage);
+      const providerId = isJsonRecord(data) && typeof data.id === "string" ? data.id : null;
+      const validId = (value: unknown,prefix: string): value is string => typeof value === "string" && new RegExp("^"+prefix+"_[A-Za-z0-9_-]{4,120}$").test(value);
+      if (stageName === "create_experience") {
+        if (!validId(providerId,"exp")) return json({error:{code:"WHOP_ID_RECONCILIATION_REQUIRED",message:"Whop accepted the action but did not return a verifiable experience ID. Reconcile the execution ledger before continuing."}},202,headers);
+        nextUpload.experience_id = providerId; update.whop_experience_id = providerId;
+      } else if (stageName === "create_course") {
+        if (!validId(providerId,"cors")) return json({error:{code:"WHOP_ID_RECONCILIATION_REQUIRED",message:"Whop accepted the action but did not return a verifiable course ID. Reconcile before continuing."}},202,headers);
+        nextUpload.course_id = providerId; update.whop_course_id = providerId;
+      } else if (stageName === "create_chapter") {
+        if (!validId(providerId,"chap")) return json({error:{code:"WHOP_ID_RECONCILIATION_REQUIRED",message:"Whop accepted the chapter action but returned an invalid ID."}},202,headers);
+        const chapters = isJsonRecord(uploadState.chapter_ids) ? uploadState.chapter_ids : {};
+        nextUpload.chapter_ids = { ...chapters, [String(pendingStage.module_index)]: providerId };
+      } else if (stageName === "create_lesson") {
+        if (!validId(providerId,"less")) return json({error:{code:"WHOP_ID_RECONCILIATION_REQUIRED",message:"Whop accepted the lesson action but returned an invalid ID."}},202,headers);
+        const lessons = isJsonRecord(uploadState.lesson_ids) ? uploadState.lesson_ids : {};
+        nextUpload.lesson_ids = { ...lessons, [String(pendingStage.module_index)+":"+String(pendingStage.lesson_index)]: providerId };
+      } else if (stageName === "create_product") {
+        const productId = extractWhopProductId(providerPayload);
+        if (!productId) return json({error:{code:"WHOP_ID_RECONCILIATION_REQUIRED",message:"Whop accepted the product action but returned an invalid product ID."}},202,headers);
+        update.whop_product_id = productId;
+      } else if (stageName === "create_variant") {
+        const variantId = extractWhopVariantId(providerPayload);
+        if (!variantId) return json({error:{code:"WHOP_ID_RECONCILIATION_REQUIRED",message:"Whop accepted the one-time plan action but returned an invalid plan ID."}},202,headers);
+        update.whop_variant_id = variantId;
+      } else if (stageName === "create_checkout") {
+        const checkoutUrl = extractWhopCheckoutUrl(providerPayload);
+        if (!checkoutUrl) return json({error:{code:"WHOP_ID_RECONCILIATION_REQUIRED",message:"Whop accepted the checkout action but returned an invalid checkout URL."}},202,headers);
+        update.checkout_url = checkoutUrl;
+      } else if (stageName === "publish_course") {
+        update.course_published_at = new Date().toISOString();
+      } else if (stageName === "publish_product") {
+        update.published_at = new Date().toISOString(); update.status = "published";
+      } else {
+        return json({error:{code:"UNKNOWN_DISTRIBUTION_STAGE",message:"The saved Whop stage is not recognised."}},409,headers);
+      }
+      update.provider_result = { ...providerResult, course_upload: nextUpload, pending_stage: null };
+      if (stageName !== "publish_product") update.status = "draft";
+      if (!await persistCheckpoint(update)) return json({error:{code:"WHOP_PROVIDER_RECONCILIATION_REQUIRED",message:"Whop accepted the action, but GiGo could not persist its provider ID/checkpoint. Do not retry; reconcile the Whop execution ledger and distribution record."}},202,headers);
+      return json({data:{stage:stageName,completed:true,provider_id:providerId,distribution_id:distributionId,next_action:"request_next_stage"}},200,headers);
+    }
+
+    if (operation === "prepare-approval" && pendingStage && typeof pendingStage.approval_id === "string") {
+      return json({data:{pending_stage:pendingStage,approval_already_requested:true}},200,headers);
+    }
+    if (operation === "next-stage" && pendingStage) {
+      return json({data:{pending_stage:pendingStage,approval_required:true}},200,headers);
+    }
+
+    const courseResult = await creatorApi(env,token,
+      "/rest/v1/creator_courses?select=id,title,subtitle,promised_outcome,status,course_content,partner_candidate_id,partner_authorization_id&id=eq."
+      + encodeURIComponent(String(distribution.course_id)) + userFilter + "&limit=1");
+    if (!courseResult.ok) return apiError(courseResult,"Could not load the approved creator course.");
+    const courseRows = Array.isArray(courseResult.payload) ? courseResult.payload as JsonRecord[] : [];
+    const courseRow = courseRows[0];
+    if (!courseRow || !["ready","commercial_review"].includes(String(courseRow.status))) return json({error:{code:"COURSE_NOT_READY",message:"Only a reviewed ready course can be uploaded to Whop."}},409,headers);
+    if (courseRow.partner_candidate_id !== distribution.partner_candidate_id || courseRow.partner_authorization_id !== distribution.partner_authorization_id) return json({error:{code:"COURSE_PARTNER_BINDING_MISMATCH",message:"Course and distribution partner authorisation no longer match."}},409,headers);
+
+    const authorizationResult = await creatorApi(env,token,
+      "/rest/v1/creator_partner_authorizations?select=id,status,authorized_uses,partner_identity_confirmed,verified_at,effective_at,expires_at,revoked_at&id=eq."
+      + encodeURIComponent(String(distribution.partner_authorization_id)) + "&partner_candidate_id=eq."
+      + encodeURIComponent(String(distribution.partner_candidate_id)) + userFilter + "&limit=1");
+    const authRows = Array.isArray(authorizationResult.payload) ? authorizationResult.payload as JsonRecord[] : [];
+    const grant = authRows[0];
+    const uses = Array.isArray(grant?.authorized_uses) ? grant!.authorized_uses as unknown[] : [];
+    if (!authorizationResult.ok || !grant || grant.status !== "granted" || grant.partner_identity_confirmed !== true
+      || !grant.verified_at || grant.revoked_at
+      || (typeof grant.effective_at === "string" && Date.parse(grant.effective_at) > Date.now())
+      || (typeof grant.expires_at === "string" && Date.parse(grant.expires_at) <= Date.now())
+      || !["derive_course","commercial_distribution","promote_course_link"].every(use => uses.includes(use))) {
+      return json({error:{code:"PARTNER_AUTHORIZATION_INACTIVE",message:"Partner course, commercial sale and course-link promotion permission must remain active."}},409,headers);
+    }
+
+    const guidedCourse = normalizeGuidedCourse(courseRow.course_content);
+    if (!guidedCourse) return json({error:{code:"COURSE_CONTENT_INVALID",message:"The saved guided course content could not be validated for Whop upload."}},409,headers);
+    const videoIds = Array.from(new Set(guidedCourse.modules.flatMap(module => module.lessons.flatMap(lesson => lesson.videoCues.map(cue => cue.videoId)))));
+    if (!videoIds.length || videoIds.some(id => !/^[0-9a-f-]{36}$/i.test(id))) return json({error:{code:"COURSE_SOURCE_REFERENCES_REQUIRED",message:"The course must retain valid partner video references before Whop distribution."}},409,headers);
+    const videoResult = await creatorApi(env,token,
+      "/rest/v1/creator_library_videos?select=id,title,source_url,platform,duration_seconds,rights_status,rights_evidence_url&id=in.("
+      + videoIds.map(encodeURIComponent).join(",") + ")" + userFilter);
+    if (!videoResult.ok) return apiError(videoResult,"Could not load the partner-authorised source videos.");
+    const videoRows = Array.isArray(videoResult.payload) ? videoResult.payload as JsonRecord[] : [];
+    const videos: CreatorLibraryVideo[] = videoRows.map(row => ({
+      id:String(row.id),title:String(row.title),url:String(row.source_url),platform:String(row.platform),
+      durationSeconds:typeof row.duration_seconds === "number" ? row.duration_seconds : null,
+      rightsStatus:String(row.rights_status) as CreatorLibraryVideo["rightsStatus"],
+      rightsEvidenceUrl:typeof row.rights_evidence_url === "string" ? row.rights_evidence_url : null
+    }));
+    if (videos.length !== videoIds.length) return json({error:{code:"COURSE_SOURCE_VIDEO_MISSING",message:"One or more referenced partner videos are no longer available in the authorised library."}},409,headers);
+
+    const manifest = buildWhopCourseContentManifest(guidedCourse,videos);
+    const chapterIds = isJsonRecord(uploadState.chapter_ids) ? uploadState.chapter_ids as Record<string,string> : {};
+    const lessonIds = isJsonRecord(uploadState.lesson_ids) ? uploadState.lesson_ids as Record<string,string> : {};
+    const uploadStage = buildNextWhopCourseUploadStage(manifest,distributionId,{
+      experience_id: typeof uploadState.experience_id === "string" ? uploadState.experience_id : typeof distribution.whop_experience_id === "string" ? distribution.whop_experience_id : null,
+      course_id: typeof uploadState.course_id === "string" ? uploadState.course_id : typeof distribution.whop_course_id === "string" ? distribution.whop_course_id : null,
+      chapter_ids: chapterIds, lesson_ids: lessonIds
+    });
+    let stage: JsonRecord | {stage:"complete"};
+    if (uploadStage.stage === "complete") {
+      const distributionStage = buildNextWhopDistributionStage({
+        id:String(distribution.id),status:String(distribution.status),whop_account_id:String(distribution.whop_account_id),
+        whop_experience_id:typeof distribution.whop_experience_id === "string" ? distribution.whop_experience_id : typeof uploadState.experience_id === "string" ? uploadState.experience_id : null,
+        whop_course_id:typeof distribution.whop_course_id === "string" ? distribution.whop_course_id : typeof uploadState.course_id === "string" ? uploadState.course_id : null,
+        whop_product_id:typeof distribution.whop_product_id === "string" ? distribution.whop_product_id : null,
+        whop_variant_id:typeof distribution.whop_variant_id === "string" ? distribution.whop_variant_id : null,
+        checkout_url:typeof distribution.checkout_url === "string" ? distribution.checkout_url : null,
+        course_published_at:typeof distribution.course_published_at === "string" ? distribution.course_published_at : null,
+        price_amount:Number(distribution.price_amount),price_currency:String(distribution.price_currency),
+        published_at:typeof distribution.published_at === "string" ? distribution.published_at : null
+      },{title:String(courseRow.title),subtitle:String(courseRow.subtitle??""),promised_outcome:String(courseRow.promised_outcome??"")});
+      stage = distributionStage.stage === "complete" ? {stage:"complete"} : distributionStage as unknown as JsonRecord;
+    } else stage = uploadStage as unknown as JsonRecord;
+
+    if (stage.stage === "complete") return json({data:{stage:"complete",distribution_id:distributionId,checkout_url:distribution.checkout_url,status:distribution.status}},200,headers);
+    if (operation === "next-stage") return json({data:{stage,approval_required:true,distribution_id:distributionId}},200,headers);
+
+    const idempotencyKey = String((stage as JsonRecord).idempotency_key ?? "");
+    if (!/^[A-Za-z0-9._:-]{8,200}$/.test(idempotencyKey)) return json({error:{code:"STAGE_IDEMPOTENCY_INVALID",message:"The Whop stage did not produce a safe idempotency key."}},500,headers);
+    const approvalRequest = new Request(new URL("/api/v1/integrations/whop/manage/approvals",request.url),{
+      method:"POST",headers:{"content-type":"application/json","idempotency-key":idempotencyKey},
+      body:JSON.stringify({resource:(stage as JsonRecord).resource,action:(stage as JsonRecord).action,resource_id:(stage as JsonRecord).resource_id,parameters:(stage as JsonRecord).parameters})
+    });
+    const approvalResponse = await handleWhopManagementRequest(approvalRequest,env,new URL(approvalRequest.url),{userId:ownerId,accessToken:token});
+    const approvalPayload = await approvalResponse.json().catch(() => null) as unknown;
+    if (!approvalResponse.ok) return json({error:{code:"WHOP_APPROVAL_REQUEST_FAILED",message:"Could not create the owner approval for the next Whop stage.",provider_response:approvalPayload}},approvalResponse.status,headers);
+    const approvalId = approvalIdFrom(approvalPayload);
+    if (!approvalId) return json({error:{code:"WHOP_APPROVAL_ID_MISSING",message:"The approval was created but its ID could not be safely read. Reconcile the Operations Centre before continuing."}},202,headers);
+    const pending = { ...(stage as JsonRecord), approval_id:approvalId };
+    const saved = await persistCheckpoint({
+      status:"approval_pending",approval_request_id:approvalId,
+      provider_result:{...providerResult,course_upload:uploadState,pending_stage:pending}
+    });
+    if (!saved) return json({error:{code:"WHOP_APPROVAL_RECONCILIATION_REQUIRED",message:"The approval was created but GiGo could not persist the pending stage. Do not create another approval; reconcile the Operations Centre record."}},202,headers);
+    return json({data:{stage,pending_stage:pending,approval_id:approvalId,approval_required:true,distribution_id:distributionId}},201,headers);
+  }
 
   if(path === "/api/v1/creator/course-distributions") {
     if(request.method==="GET") {
@@ -3673,7 +3870,7 @@ export default {
     if (url.pathname === "/api/v1/creative/generate") return handleCreativeGeneration(request, env, headers);
     if (url.pathname === "/api/v1/creative/assets") return handleCreativeAssets(request, env, headers);
 
-    if (url.pathname === "/api/v1/creator/learner/courses" || url.pathname === "/api/v1/creator/learner/progress" || url.pathname === "/api/v1/creator/course-distributions" || url.pathname === "/api/v1/creator/partner-authorizations" || /^\/api\/v1\/creator\/partner-authorizations\/[0-9a-f-]{36}$/i.test(url.pathname) || url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
+    if (url.pathname === "/api/v1/creator/learner/courses" || url.pathname === "/api/v1/creator/learner/progress" || url.pathname === "/api/v1/creator/course-distributions" || /^\\/api\\/v1\\/creator\\/course-distributions\\/[0-9a-f-]{36}\\/(next-stage|prepare-approval|execute-approved)$/i.test(url.pathname) || url.pathname === "/api/v1/creator/partner-authorizations" || /^\/api\/v1\/creator\/partner-authorizations\/[0-9a-f-]{36}$/i.test(url.pathname) || url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
 
     const businessRoutes: Record<string, BusinessResource> = { "/api/v1/products": "products", "/api/v1/partners": "partner_candidates", "/api/v1/leads": "leads", "/api/v1/offers": "offers", "/api/v1/marketing/assets": "marketing_assets", "/api/v1/customers/cases": "customer_support_cases", "/api/v1/creative/briefs": "creative_briefs", "/api/v1/creator/videos": "creator_library_videos" };
     const businessResource = businessRoutes[url.pathname];
