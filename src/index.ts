@@ -3976,7 +3976,7 @@ export default {
       "/api/v1/research/claim-evidence": "research_claim_evidence",
     };
     if (url.pathname === "/api/v1/creative/generate") return handleCreativeGeneration(request, env, headers);
-    if (url.pathname === "/api/v1/creative/assets") return handleCreativeAssets(request, env, headers);
+    if (url.pathname === "/api/v1/creative/assets" || url.pathname === "/api/v1/creative/assets/delivered") return handleCreativeAssets(request, env, headers);
 
     if (url.pathname === "/api/v1/creator/learner/courses" || url.pathname === "/api/v1/creator/learner/progress" || url.pathname === "/api/v1/creator/course-distributions" || /^\/api\/v1\/creator\/course-distributions\/[0-9a-f-]{36}\/(next-stage|prepare-approval|execute-approved)$/i.test(url.pathname) || url.pathname === "/api/v1/creator/partner-authorizations" || /^\/api\/v1\/creator\/partner-authorizations\/[0-9a-f-]{36}$/i.test(url.pathname) || url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
 
