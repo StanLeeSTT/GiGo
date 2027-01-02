@@ -9,7 +9,7 @@ export type WhopDistributionRecord = {
   checkout_url?: string | null;
   price_amount: number;
   price_currency: string;
-  published_at?: string | null;
+  course_published_at?: string | null;\n  published_at?: string | null;
 };
 
 export type WhopCourseSummary = {
