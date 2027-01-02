@@ -373,14 +373,14 @@ async function handleCreativeAssets(request: Request, env: Env, headers: Headers
         responseHeaders.set("x-content-type-options", "nosniff");
         return new Response(await object.arrayBuffer(), { status: 200, headers: responseHeaders });
       }
-      const response = await fetch(new URL("/rest/v1/creative_assets?select=id,title,prompt,model,byte_size,status,created_at,object_key&status=eq.ready&order=created_at.desc&limit=30", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
+      const response = await fetch(new URL("/rest/v1/creative_assets?select=id,title,prompt,studio,asset_role,parent_asset_id,model,byte_size,status,created_at,object_key&status=eq.ready&order=created_at.desc&limit=30", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
       if (!response.ok) return json({ error: { code: "IMAGE_LIST_FAILED", message: "Could not load generated images." } }, 502, headers);
       const assets = await response.json() as JsonRecord[];
       const usageResponse = await fetch(new URL("/rest/v1/creative_generation_daily_usage?select=reserved_neurons,generation_count&usage_date=eq."+encodeURIComponent(new Date().toISOString().slice(0,10)), env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
       let used = 0;
       if (usageResponse.ok) { const usage = await usageResponse.json() as JsonRecord[]; used = Number(usage?.[0]?.reserved_neurons ?? 0); }
       const signed = await Promise.all((Array.isArray(assets) ? assets : []).map(async asset => ({
-        id: asset.id, title: asset.title, prompt: asset.prompt, model: asset.model, byte_size: asset.byte_size,
+        id: asset.id, title: asset.title, prompt: asset.prompt, studio: asset.studio, asset_role: asset.asset_role, parent_asset_id: asset.parent_asset_id, model: asset.model, byte_size: asset.byte_size,
         status: asset.status, created_at: asset.created_at, image_url: await signCreativeImage(env, token, String(asset.object_key))
       })));
       return json({ data: { assets: signed, quota: { reserved_neurons: used, daily_limit: IMAGE_GENERATION_DAILY_BUDGET_NEURONS } } }, 200, headers);
