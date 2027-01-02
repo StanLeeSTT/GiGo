@@ -193,7 +193,7 @@ async function loadCourseDistributions(){
    const stage=pending?.stage||"No stage awaiting approval";
    const approval=pending?.approval_id||"";
    const isPublished=row.status==="published";
-   return '<article class="data-card"><div><strong>'+esc(row.status)+'</strong><p>Price: '+esc(String(row.price_amount))+' '+esc(row.price_currency)+'</p><small>Course '+esc(row.course_id)+' · Whop course '+esc(row.whop_course_id||"not uploaded")+' · Product '+esc(row.whop_product_id||"not created")+'</small><p>'+esc(row.checkout_url||"Checkout link not created yet.")+'</p><p>Next stage: '+esc(stage)+'</p>'+(approval?'<small>Approval: '+esc(approval)+'</small>':'')+'<div class="button-row">'+(isPublished?'':'<button class="secondary-button" type="button" data-distribution-prepare="'+esc(row.id)+'">Prepare next approval</button>')+(approval?'<button class="primary-button" type="button" data-distribution-execute="'+esc(row.id)+'">Execute approved stage</button>':'')+'<a class="secondary-button" href="/operations">Review in Operations</a></div></div></article>';
+   return '<article class="data-card"><div><strong>'+esc(row.status)+'</strong><p>Price: '+esc(String(row.price_amount))+' '+esc(row.price_currency)+'</p><small>Course '+esc(row.course_id)+' · Whop course '+esc(row.whop_course_id||"not uploaded")+' · Product '+esc(row.whop_product_id||"not created")+'</small><p>'+esc(row.checkout_url||"Checkout link not created yet.")+'</p><p>Next stage: '+esc(stage)+'</p>'+(approval?'<small>Approval: '+esc(approval)+'</small>':'')+'<div class="button-row">'+(isPublished?'':'<button class="secondary-button" type="button" data-distribution-prepare="'+esc(row.id)+'">Prepare next approval</button>')+(approval?'<button class="primary-button" type="button" data-distribution-execute="'+esc(row.id)+'">Execute approved stage</button><button class="secondary-button" type="button" data-distribution-recover="'+esc(row.id)+'">Recover rejected/expired approval</button>':'')+'<a class="secondary-button" href="/operations">Review in Operations</a></div></div></article>';
   }).join("")||'<div class="empty-card">No Whop distribution drafts yet.</div>';
  }catch(error){distributionStatus.textContent=error.message||"Could not load distribution drafts.";}
 }
@@ -207,6 +207,17 @@ distributionList.addEventListener("click",async event=>{
    await loadCourseDistributions();
   }catch(error){distributionStatus.textContent=error.message||"Could not prepare the next Whop approval.";}
   finally{prepare.disabled=false;}
+  return;
+ }
+ const recover=event.target.closest("[data-distribution-recover]");
+ if(recover){
+  recover.disabled=true;distributionStatus.textContent="Checking whether the saved approval was rejected or expired…";
+  try{
+   const result=await api.request("/api/v1/creator/course-distributions/"+encodeURIComponent(recover.dataset.distributionRecover)+"/recover-approval",{method:"POST",body:JSON.stringify({})});
+   distributionStatus.textContent="Recovered the "+String(result.previous_status||"closed")+" approval. You can now prepare a fresh approval for the same stage.";
+   await loadCourseDistributions();
+  }catch(error){distributionStatus.textContent=error.message||"The approval cannot be recovered yet.";}
+  finally{recover.disabled=false;}
   return;
  }
  const execute=event.target.closest("[data-distribution-execute]");

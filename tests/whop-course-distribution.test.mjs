@@ -87,3 +87,17 @@ test("unsafe or incomplete distribution details are rejected before action creat
   assert.throws(() => buildNextWhopDistributionStage(base, { title: "" }), /COURSE_TITLE_INVALID/);
   assert.throws(() => buildNextWhopDistributionStage({ ...base, whop_product_id: "bad" }, course), /WHOP_PRODUCT_ID_INVALID/);
 });
+
+
+test("approval recovery only clears rejected, cancelled or expired pending approvals", async () => {
+  const { getWhopApprovalRecoveryState } = await import("../src/product-factory/whop-distribution.ts");
+  const now = Date.parse("2027-01-02T09:00:00.000Z");
+  assert.equal(getWhopApprovalRecoveryState("rejected", null, now), "recoverable");
+  assert.equal(getWhopApprovalRecoveryState("cancelled", null, now), "recoverable");
+  assert.equal(getWhopApprovalRecoveryState("expired", null, now), "recoverable");
+  assert.equal(getWhopApprovalRecoveryState("pending", "2027-01-02T08:59:00.000Z", now), "recoverable");
+  assert.equal(getWhopApprovalRecoveryState("pending", "2027-01-02T09:01:00.000Z", now), "pending");
+  assert.equal(getWhopApprovalRecoveryState("pending", null, now), "pending");
+  assert.equal(getWhopApprovalRecoveryState("approved", null, now), "approved");
+  assert.equal(getWhopApprovalRecoveryState("unknown", null, now), "unrecoverable");
+});

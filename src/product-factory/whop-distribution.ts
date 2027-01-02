@@ -126,3 +126,26 @@ export function extractWhopCheckoutUrl(payload: unknown): string | null {
     return url.protocol === "https:" && (url.hostname === "whop.com" || url.hostname.endsWith(".whop.com")) ? url.toString() : null;
   } catch { return null; }
 }
+
+
+/**
+ * Determine whether a saved approval pointer can be safely cleared so the
+ * owner can request a fresh approval. Approved actions must execute; pending
+ * approvals remain untouched until rejected, cancelled or expired.
+ */
+export function getWhopApprovalRecoveryState(
+  status: unknown,
+  expiresAt: unknown,
+  now = Date.now()
+): "recoverable" | "pending" | "approved" | "unrecoverable" {
+  if (status === "approved") return "approved";
+  if (status === "rejected" || status === "expired" || status === "cancelled") return "recoverable";
+  if (status === "pending") {
+    if (typeof expiresAt === "string") {
+      const expiry = Date.parse(expiresAt);
+      if (Number.isFinite(expiry) && expiry <= now) return "recoverable";
+    }
+    return "pending";
+  }
+  return "unrecoverable";
+}

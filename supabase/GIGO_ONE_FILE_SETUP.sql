@@ -5578,7 +5578,7 @@ begin
   if p_reserved_neurons <> 400 then raise exception 'INVALID_RESERVATION_AMOUNT'; end if;
   insert into public.creative_generation_daily_usage as usage(user_id, usage_date, reserved_neurons, generation_count)
   values (v_user_id, v_usage_date, p_reserved_neurons, 1)
-  on conflict (user_id, usage_date) do update
+  on conflict on constraint creative_generation_daily_usage_pkey do update
     set reserved_neurons = usage.reserved_neurons + excluded.reserved_neurons,
         generation_count = usage.generation_count + 1,
         updated_at = now()
