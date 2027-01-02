@@ -1151,6 +1151,44 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
         || pendingStage.approval_id !== input.approval_id) {
         return json({ error: { code: "PENDING_APPROVAL_MISMATCH", message: "The supplied approval does not match this distribution's saved pending stage." } },409,headers);
       }
+      const executionCourseResult = await creatorApi(env,token,
+        "/rest/v1/creator_courses?select=id,status,course_content,partner_candidate_id,partner_authorization_id&id=eq."
+        + encodeURIComponent(String(distribution.course_id)) + userFilter + "&limit=1");
+      const executionCourseRows = Array.isArray(executionCourseResult.payload) ? executionCourseResult.payload as JsonRecord[] : [];
+      const executionCourse = executionCourseRows[0];
+      if (!executionCourseResult.ok || !executionCourse || !["ready","commercial_review"].includes(String(executionCourse.status))
+        || executionCourse.partner_candidate_id !== distribution.partner_candidate_id
+        || executionCourse.partner_authorization_id !== distribution.partner_authorization_id) {
+        return json({error:{code:"COURSE_EXECUTION_PREFLIGHT_FAILED",message:"The course is no longer ready or its partner binding changed. The approved Whop action was not executed."}},409,headers);
+      }
+      const executionAuthorizationResult = await creatorApi(env,token,
+        "/rest/v1/creator_partner_authorizations?select=id,status,authorized_uses,partner_identity_confirmed,verified_at,effective_at,expires_at,revoked_at&id=eq."
+        + encodeURIComponent(String(distribution.partner_authorization_id)) + "&partner_candidate_id=eq."
+        + encodeURIComponent(String(distribution.partner_candidate_id)) + userFilter + "&limit=1");
+      const executionAuthorizationRows = Array.isArray(executionAuthorizationResult.payload) ? executionAuthorizationResult.payload as JsonRecord[] : [];
+      const executionGrant = executionAuthorizationRows[0];
+      const executionUses = Array.isArray(executionGrant?.authorized_uses) ? executionGrant!.authorized_uses as unknown[] : [];
+      if (!executionAuthorizationResult.ok || !executionGrant || executionGrant.status !== "granted"
+        || executionGrant.partner_identity_confirmed !== true || !executionGrant.verified_at || executionGrant.revoked_at
+        || (typeof executionGrant.effective_at === "string" && Date.parse(executionGrant.effective_at) > Date.now())
+        || (typeof executionGrant.expires_at === "string" && Date.parse(executionGrant.expires_at) <= Date.now())
+        || !["derive_course","commercial_distribution","promote_course_link"].every(use => executionUses.includes(use))) {
+        return json({error:{code:"PARTNER_AUTHORIZATION_INACTIVE",message:"Partner permission was revoked or expired after approval. The Whop action was not executed."}},409,headers);
+      }
+      const executionGuidedCourse = normalizeGuidedCourse(executionCourse.course_content);
+      if (!executionGuidedCourse) return json({error:{code:"COURSE_CONTENT_INVALID",message:"Course content failed the execution preflight. No Whop action was executed."}},409,headers);
+      const executionVideoIds = Array.from(new Set(executionGuidedCourse.modules.flatMap(module => module.lessons.flatMap(lesson => lesson.videoCues.map(cue => cue.videoId)))));
+      if (!executionVideoIds.length || executionVideoIds.some(id => !/^[0-9a-f-]{36}$/i.test(id))) return json({error:{code:"COURSE_SOURCE_REFERENCES_REQUIRED",message:"The course no longer has valid source video references."}},409,headers);
+      const executionVideoResult = await creatorApi(env,token,
+        "/rest/v1/creator_library_videos?select=id,title,source_url,platform,duration_seconds,rights_status,rights_evidence_url&id=in.("
+        + executionVideoIds.map(encodeURIComponent).join(",") + ")" + userFilter);
+      const executionVideoRows = Array.isArray(executionVideoResult.payload) ? executionVideoResult.payload as JsonRecord[] : [];
+      if (!executionVideoResult.ok || executionVideoRows.length !== executionVideoIds.length
+        || executionVideoRows.some(video => video.rights_status !== "permission_granted"
+          || typeof video.rights_evidence_url !== "string" || !/^https:\/\//i.test(video.rights_evidence_url)
+          || typeof video.source_url !== "string" || !/^https:\/\//i.test(video.source_url))) {
+        return json({error:{code:"COURSE_SOURCE_RIGHTS_PREFLIGHT_FAILED",message:"One or more source videos no longer have verified permission evidence. No Whop action was executed."}},409,headers);
+      }
       const executeRequest = new Request(new URL("/api/v1/integrations/whop/manage/execute",request.url),{
         method:"POST",
         headers:{"content-type":"application/json","idempotency-key":String(pendingStage.idempotency_key)},
@@ -1256,6 +1294,7 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     }));
     if (videos.length !== videoIds.length) return json({error:{code:"COURSE_SOURCE_VIDEO_MISSING",message:"One or more referenced partner videos are no longer available in the authorised library."}},409,headers);
 
+    if (videos.some(video => video.rightsStatus !== "permission_granted" || !video.rightsEvidenceUrl || !/^https:\/\//i.test(video.rightsEvidenceUrl))) return json({error:{code:"COURSE_SOURCE_RIGHTS_INCOMPLETE",message:"All partner source videos need verified permission evidence before any Whop action can be prepared."}},409,headers);
     const manifest = buildWhopCourseContentManifest(guidedCourse,videos);
     const chapterIds = isJsonRecord(uploadState.chapter_ids) ? uploadState.chapter_ids as Record<string,string> : {};
     const lessonIds = isJsonRecord(uploadState.lesson_ids) ? uploadState.lesson_ids as Record<string,string> : {};
