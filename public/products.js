@@ -10,10 +10,26 @@ function creatorVideoCard(video){
  return '<article class="module-workbench"><div class="workbench-state"><span class="state-dot"></span><strong>'+esc(video.rights_status.replace(/_/g," "))+'</strong></div><h3>'+esc(video.title)+'</h3><p>'+esc(video.platform)+' · '+esc(duration)+'</p><p><a href="'+esc(video.source_url)+'" target="_blank" rel="noopener noreferrer">Open source video</a></p><p>Transcript: '+esc((video.transcript_status||"not_provided").replace(/_/g," "))+'</p>'+(video.rights_evidence_url?'<p><a href="'+esc(video.rights_evidence_url)+'" target="_blank" rel="noopener noreferrer">Open rights evidence</a></p>':'')+(video.rights_notes?'<p>'+esc(video.rights_notes)+'</p>':'')+'<small>Added '+esc(new Date(video.created_at).toLocaleDateString())+'</small></article>';
 }
 let creatorVideos=[],creatorCourses=[],creatorEnrollments=[],activeCourseId=null;
+let creatorPartners=[];
+let creatorPartnerAuthorizations=[];
+async function loadCreatorPartnerPermissions(){
+ const [partners,authorizations]=await Promise.all([api.request("/api/v1/partners"),api.request("/api/v1/creator/partner-authorizations")]);
+ creatorPartners=partners||[];creatorPartnerAuthorizations=authorizations||[];
+ const partnerOptions='<option value="">Select partner</option>'+creatorPartners.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.platform)+'</option>').join("");
+ document.querySelector("#creator-course-partner").innerHTML='<option value="">Private / non-partner course</option>'+partnerOptions;
+ const active=creatorPartnerAuthorizations.filter(a=>a.status==="granted");
+ const resolveAuthorization=partnerId=>active.find(a=>a.partner_candidate_id===partnerId)?.id||"";
+ const videoPartner=document.querySelector("#creator-video-partner"),coursePartner=document.querySelector("#creator-course-partner");
+ videoPartner.innerHTML='<option value="">Not partner-sourced</option>'+partnerOptions;
+ const syncVideo=()=>{document.querySelector("#creator-video-authorization").value=resolveAuthorization(videoPartner.value);};
+ const syncCourse=()=>{document.querySelector("#creator-course-authorization").value=resolveAuthorization(coursePartner.value);};
+ videoPartner.addEventListener("change",syncVideo);coursePartner.addEventListener("change",syncCourse);syncVideo();syncCourse();
+}
 async function loadCreatorVideos(){
  try{
   const rows=await api.request("/api/v1/creator/videos");
   creatorVideos=rows||[];
+  await loadCreatorPartnerPermissions();
   creatorList.innerHTML=creatorVideos.map(creatorVideoCard).join("")||'<p class="welcome-copy">Your private video library is empty. Add your first video above.</p>';
   creatorStatus.textContent=creatorVideos.length+" creator video(s) in your private library.";
   const options=creatorVideos.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.title)+' · '+esc(v.rights_status)+'</option>').join("");
@@ -27,7 +43,9 @@ async function loadCreatorVideos(){
 creatorForm.addEventListener("submit",async event=>{
  event.preventDefault();
  const raw=Object.fromEntries(new FormData(creatorForm).entries());
- const payload={...raw,duration_seconds:raw.duration_seconds===""?null:Number(raw.duration_seconds),rights_evidence_url:raw.rights_evidence_url.trim()||null,rights_notes:raw.rights_notes.trim()||null};
+ const payload={...raw,duration_seconds:raw.duration_seconds===""?null:Number(raw.duration_seconds),rights_evidence_url:raw.rights_evidence_url.trim()||null,rights_notes:raw.rights_notes.trim()||null,partner_candidate_id:raw.partner_candidate_id||null,partner_authorization_id:raw.partner_authorization_id||null};
+ if(payload.partner_candidate_id&&payload.partner_authorization_id){payload.rights_status="permission_granted";const grant=creatorPartnerAuthorizations.find(a=>a.id===payload.partner_authorization_id);if(!payload.rights_evidence_url&&grant?.evidence_url)payload.rights_evidence_url=grant.evidence_url;}
+ if(Boolean(payload.partner_candidate_id)!==Boolean(payload.partner_authorization_id)){creatorStatus.textContent="Partner videos must have both a partner and a verified authorization.";return;}
  if(!/^https:\/\//i.test(payload.source_url)){creatorStatus.textContent="Use a valid HTTPS source URL.";return;}
  if(["licensed","permission_granted"].includes(payload.rights_status)&&!payload.rights_evidence_url){creatorStatus.textContent="Add the HTTPS licence or permission evidence link before recording third-party commercial rights.";return;}
  const button=creatorForm.querySelector("button[type=submit]");button.disabled=true;creatorStatus.textContent="Saving video metadata…";
@@ -64,6 +82,8 @@ async function loadCreatorCourses(){
   creatorCourses=await api.request("/api/v1/creator/courses")||[];
   courseList.innerHTML=creatorCourses.map(course=>'<article class="module-workbench"><div class="workbench-state"><span class="state-dot"></span><strong>'+esc(course.status)+'</strong></div><h3>'+esc(course.title)+'</h3><p>'+esc(course.promised_outcome||"Outcome not set")+'</p><p>'+esc(course.target_audience||"Audience not set")+'</p><small>'+(course.quality_report?.eligibleForCommercialRelease?"Commercial review gate passed":"Editorial review required")+'</small><div class="form-row"><button class="secondary-button" type="button" data-course-edit="'+esc(course.id)+'">Edit lessons</button><button class="secondary-button" type="button" data-course-export="'+esc(course.id)+'">Export Markdown</button><button class="secondary-button" type="button" data-course-docx="'+esc(course.id)+'">Word DOCX</button></div></article>').join("")||'<p class="welcome-copy">No guided courses yet. Import captions and generate your first course.</p>';
   const options=creatorCourses.map(course=>'<option value="'+esc(course.id)+'">'+esc(course.title)+'</option>').join("");
+  document.querySelector("#creator-distribution-course").innerHTML=creatorCourses.filter(course=>course.partner_candidate_id&&["ready","commercial_review"].includes(course.status)).map(course=>'<option value="'+esc(course.id)+'">'+esc(course.title)+'</option>').join("")||'<option value="">No ready partner courses</option>';
+  await loadCourseDistributions();
   document.querySelector("#creator-enrollment-course").innerHTML=options;
   if(creatorCourses.length) await loadEnrollments(creatorCourses[0].id);
  }catch(error){courseStatus.textContent=error.message||"Could not load creator courses.";}
@@ -75,7 +95,7 @@ courseForm.addEventListener("submit",async event=>{
  if(!selected.length){courseStatus.textContent="Select at least one creator video.";return;}
  const button=courseForm.querySelector("button[type=submit]");button.disabled=true;courseStatus.textContent="GiGo is drafting modules and lessons from your timestamped source material…";
  try{
-  const result=await api.request("/api/v1/creator/courses/generate",{method:"POST",body:JSON.stringify({course_goal:raw.course_goal,target_audience:raw.target_audience,video_ids:selected})});
+  const result=await api.request("/api/v1/creator/courses/generate",{method:"POST",body:JSON.stringify({course_goal:raw.course_goal,target_audience:raw.target_audience,video_ids:selected,partner_candidate_id:raw.partner_candidate_id||null,partner_authorization_id:raw.partner_authorization_id||null})});
   courseStatus.textContent="Course draft saved. Editorial review is required before commercial use.";
   courseForm.reset();await loadCreatorCourses();
   if(result?.id){activeCourseId=result.id;courseContent.value=JSON.stringify(result.course_content||{},null,2);courseEditor.hidden=false;}
@@ -160,3 +180,25 @@ progressForm.addEventListener("submit",async event=>{
  }catch(error){progressStatus.textContent=error.message||"Could not save learner progress.";}
 });
 loadCreatorCourses();
+
+const distributionForm=document.querySelector("#creator-distribution-form");
+const distributionStatus=document.querySelector("#creator-distribution-status");
+const distributionList=document.querySelector("#creator-distribution-list");
+async function loadCourseDistributions(){
+ try{
+  const rows=await api.request("/api/v1/creator/course-distributions")||[];
+  distributionList.innerHTML=rows.map(row=>'<article class="data-card"><div><strong>'+esc(row.status)+'</strong><p>Price: '+esc(String(row.price_amount))+' '+esc(row.price_currency)+'</p><small>Course '+esc(row.course_id)+' · Whop product '+esc(row.whop_product_id||"not created")+'</small><p>'+esc(row.checkout_url||"No checkout link yet. Publishing approvals are still required.")+'</p></div></article>').join("")||'<div class="empty-card">No Whop distribution drafts yet.</div>';
+ }catch(error){distributionStatus.textContent=error.message||"Could not load distribution drafts.";}
+}
+distributionForm.addEventListener("submit",async event=>{
+ event.preventDefault();const data=Object.fromEntries(new FormData(distributionForm).entries()),button=distributionForm.querySelector("button");
+ button.disabled=true;distributionStatus.textContent="Saving private distribution draft…";
+ try{
+  await api.request("/api/v1/creator/course-distributions",{method:"POST",body:JSON.stringify({
+   course_id:data.course_id,price_amount:Number(data.price_amount),price_currency:data.price_currency,idempotency_key:"course-dist-"+crypto.randomUUID()
+  })});
+  distributionStatus.textContent="Distribution draft saved. No Whop listing or checkout has been created.";
+  await loadCourseDistributions();
+ }catch(error){distributionStatus.textContent=error.message||"Could not prepare the distribution draft.";}
+ finally{button.disabled=false;}
+});

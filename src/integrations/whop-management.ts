@@ -26,6 +26,8 @@ type ResourceConfig = {
 
 const RESOURCES: Record<string, ResourceConfig> = {
   products: { path: "products", accountParam: "account_id" },
+  experiences: { path: "experiences", accountParam: "account_id" },
+  courses: { path: "courses", accountParam: "account_id" },
   plans: { path: "plans", accountParam: "company_id" },
   memberships: { path: "memberships", accountParam: "account_id" },
   payments: { path: "payments", accountParam: "account_id" },
@@ -141,17 +143,75 @@ function resolveApprovedAction(accountId: string, resource: unknown, action: unk
   const id = resourceId === null || resourceId === undefined || resourceId === "" ? null : typeof resourceId === "string" && safeId(resourceId) ? resourceId : undefined;
   if (id === undefined) return null;
   if (resource === "products" && action === "create" && id === null) {
-    const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","plan_options","experience_ids","metadata"];
-    if (!allowedKeys(parameters,keys) || typeof parameters.title !== "string" || !parameters.title.trim() || parameters.title.length > 200) return null;
-    return { method:"POST",path:"products",body:{...parameters,company_id:accountId},resource,action,resourceId:null };
+    const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","plan_options","experience_ids","metadata","visibility"];
+    if (!allowedKeys(parameters,keys) || typeof parameters.title !== "string" || !parameters.title.trim() || parameters.title.length > 200
+      || parameters.experience_ids !== undefined && (!Array.isArray(parameters.experience_ids) || parameters.experience_ids.length < 1 || parameters.experience_ids.length > 10 || !parameters.experience_ids.every(value => typeof value === "string" && /^exp_[A-Za-z0-9_-]{4,120}$/.test(value)))) return null;
+    return { method:"POST",path:"products",body:{...parameters,visibility:"hidden",company_id:accountId},resource,action,resourceId:null };
   }
   if (resource === "products" && action === "update" && id) {
-    const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","metadata","store_page_config","gallery_images","product_tax_code_id"];
+    const keys = ["title","description","headline","route","redirect_purchase_url","custom_cta_url","collect_shipping_address","send_welcome_message","global_affiliate_percentage","member_affiliate_percentage","metadata","store_page_config","gallery_images","product_tax_code_id","visibility"];
     if (!allowedKeys(parameters,keys) || Object.keys(parameters).length === 0) return null;
     return { method:"PATCH",path:"products/"+encodeURIComponent(id),body:parameters,resource,action,resourceId:id };
   }
   if (resource === "products" && action === "delete" && id && Object.keys(parameters).length === 0) {
     return { method:"DELETE",path:"products/"+encodeURIComponent(id),resource,action,resourceId:id };
+  }
+  if (resource === "plans" && action === "create" && id === null) {
+    const keys = ["product_id","title","description","initial_price","currency","billing_type","visibility","expiration_days","unlimited_stock","stock","release_method","metadata"];
+    if (!allowedKeys(parameters,keys)
+      || typeof parameters.product_id !== "string" || !/^prod_[A-Za-z0-9_-]{4,120}$/.test(parameters.product_id)
+      || typeof parameters.initial_price !== "number" || !Number.isFinite(parameters.initial_price) || parameters.initial_price < 0
+      || parameters.billing_type !== "one_time"
+      || typeof parameters.currency !== "string" || !/^[A-Za-z]{3}$/.test(parameters.currency)
+      || parameters.title !== undefined && (typeof parameters.title !== "string" || parameters.title.length > 80)
+      || parameters.description !== undefined && (typeof parameters.description !== "string" || parameters.description.length > 1000)
+      || parameters.stock !== undefined && (!Number.isInteger(parameters.stock) || (parameters.stock as number) < 0)) return null;
+    return { method:"POST",path:"variants",body:{...parameters,account_id:accountId,billing_type:"one_time",visibility:"hidden"},resource,action,resourceId:null };
+  }
+  if (resource === "plans" && action === "create_checkout" && id && /^plan_[A-Za-z0-9_-]{4,120}$/.test(id)) {
+    const keys = ["metadata","redirect_url"];
+    if (!allowedKeys(parameters,keys)
+      || parameters.redirect_url !== undefined && (typeof parameters.redirect_url !== "string" || !/^https:\/\//i.test(parameters.redirect_url))
+      || parameters.metadata !== undefined && !isRecord(parameters.metadata)) return null;
+    return { method:"POST",path:"checkout_configurations",body:{...parameters,account_id:accountId,variant_id:id,mode:"payment"},resource,action,resourceId:id };
+  }
+  // Whop's native Courses app still exposes course authoring through its
+  // documented legacy REST resources. All writes remain immutable-approval gated.
+  if (resource === "experiences" && action === "create" && id === null) {
+    const keys = ["app_id","name","is_public","notifications_enabled","logo","section_id"];
+    if (!allowedKeys(parameters,keys)
+      || typeof parameters.app_id !== "string" || !/^app_[A-Za-z0-9_-]{4,120}$/.test(parameters.app_id)
+      || typeof parameters.name !== "string" || !parameters.name.trim() || parameters.name.length > 255
+      || parameters.is_public !== undefined && typeof parameters.is_public !== "boolean"
+      || parameters.notifications_enabled !== undefined && typeof parameters.notifications_enabled !== "boolean") return null;
+    return { method:"POST",path:"experiences",body:{...parameters,account_id:accountId,is_public:false,notifications_enabled:false},resource,action,resourceId:null };
+  }
+  if (resource === "courses" && action === "create" && id === null) {
+    const keys = ["experience_id","title","tagline","visibility","require_completing_lessons_in_order","certificate_after_completion_enabled","order","thumbnail"];
+    if (!allowedKeys(parameters,keys)
+      || typeof parameters.experience_id !== "string" || !/^exp_[A-Za-z0-9_-]{4,120}$/.test(parameters.experience_id)
+      || typeof parameters.title !== "string" || !parameters.title.trim() || parameters.title.length > 200
+      || parameters.tagline !== undefined && (typeof parameters.tagline !== "string" || parameters.tagline.length > 255)
+      || parameters.order !== undefined && (typeof parameters.order !== "string" || !/^\\d+(?:\\.\\d+)?$/.test(parameters.order))) return null;
+    return { method:"POST",path:"courses",body:{...parameters,visibility:"hidden",require_completing_lessons_in_order:true},resource,action,resourceId:null };
+  }
+  if (resource === "courses" && action === "update" && id && /^cors_[A-Za-z0-9_-]{4,120}$/.test(id)) {
+    if (!allowedKeys(parameters,["visibility"]) || !["visible","hidden"].includes(String(parameters.visibility))) return null;
+    return { method:"PATCH",path:"courses/"+encodeURIComponent(id),body:parameters,resource,action,resourceId:id };
+  }
+  if (resource === "course_chapters" && action === "create" && id === null) {
+    if (!allowedKeys(parameters,["course_id","title"])
+      || typeof parameters.course_id !== "string" || !/^cors_[A-Za-z0-9_-]{4,120}$/.test(parameters.course_id)
+      || typeof parameters.title !== "string" || !parameters.title.trim() || parameters.title.length > 150) return null;
+    return { method:"POST",path:"course_chapters",body:parameters,resource,action,resourceId:null };
+  }
+  if (resource === "course_lessons" && action === "create" && id === null) {
+    if (!allowedKeys(parameters,["chapter_id","title","lesson_type","content"])
+      || typeof parameters.chapter_id !== "string" || !/^chap_[A-Za-z0-9_-]{4,120}$/.test(parameters.chapter_id)
+      || typeof parameters.title !== "string" || !parameters.title.trim() || parameters.title.length > 120
+      || parameters.lesson_type !== "text"
+      || typeof parameters.content !== "string" || !parameters.content.trim() || parameters.content.length > 30000) return null;
+    return { method:"POST",path:"course_lessons",body:parameters,resource,action,resourceId:null };
   }
   if (resource === "memberships" && id && ["cancel","pause","resume","uncancel"].includes(action)) {
     const keys = action === "pause" ? ["resumes_at","void_payments"] : action === "cancel" ? ["cancel_at_period_end","cancellation_reason"] : [];

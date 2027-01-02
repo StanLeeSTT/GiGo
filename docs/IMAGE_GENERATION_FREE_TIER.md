@@ -20,3 +20,21 @@ Generated JPEGs are stored in private Supabase Storage bucket `gigo-creative-pri
 4. After deployment, test one non-sensitive prompt and verify preview, download, delete and daily reservation counter.
 
 No migration is applied and no production binding is changed by this source branch. Do not claim this feature is live until migration, binding deployment and authenticated smoke test are complete.
+
+
+## Image-to-image candidate — 2027-01-02
+
+The existing GiGo Image Studio path uses FLUX.1 schnell as text-to-image only. Cloudflare Workers AI also documents FLUX.2 klein 4B, a fixed four-step model supporting up to four reference images via multipart input. This is a candidate for reference-based edits across future site workflows without introducing a separate image-provider API key. Cloudflare's current Workers Free allocation is 10,000 Neurons/day; model-specific neuron usage varies by input/output resolution, so measure actual use and retain GiGo's conservative per-owner daily reservation rather than assuming every request costs the same.
+
+Do not switch the production model until an isolated test confirms the model is available on the account's current Workers Free plan, the response format and byte-size handling are correct, the actual neuron charge is recorded, and the output quality is reviewed. Property-photo workflows must preserve the original image and must not claim exact structural fidelity from a generative edit. Use a non-generative correction path for strict property-faithful enhancement; present generative staging as a separate, clearly labelled option.
+
+Kaggle GPU sessions can support manually triggered batch experiments but are time-limited and may queue, so they are not an always-on inference service. Comfy Cloud currently offers a small free trial but its production API requires a paid plan; it is not the chosen $0 production backend.
+
+
+## Mapping the shared generator to GiGo's three site businesses
+
+- GiGo Property Studio: strict property-preservation mode. Start with deterministic brightness, white balance, color, sharpness, denoise and perspective correction where available. Preserve the source image and expose before/after review. Never generate or imply nonexistent rooms, furniture, fixtures, views or amenities. Generative restyling/staging must be a separate labelled option and never substitute for an authentic listing photo.
+- GiGo Ad Studio: primary generative-creative workload. Analyse the supplied advert, then generate original campaign concepts, graphics, backgrounds, social-format variants and thumbnails from source material the client is allowed to use. Keep copy and image claims consistent with the real business/product.
+- GiGo Shorts Studio: video-first. Use transcription, scene/highlight selection, FFmpeg clipping and caption/subtitle generation for owned or authorised long videos. The image model is mainly for optional thumbnails/cover art, not the core clipping engine.
+
+All three should call one shared GiGo image service with owner/client job records, private storage, prompt/version metadata, quota reservation, approval/review, export and delivery tracking. The current Image Studio is only the first shared generation primitive, not yet these three complete service businesses.

@@ -846,7 +846,7 @@ const BUSINESS_FIELDS: Record<BusinessResource, string[]> = {
   marketing_assets: ["title","asset_type","platform","campaign_name","objective","audience","content","status","metadata"],
   customer_support_cases: ["customer_name","customer_email","subject","issue_description","priority","status","response_draft","internal_notes","source","resolved_at"],
   creative_briefs: ["title","asset_type","brief","generation_prompt","target_platform","aspect_ratio","reference_urls","status","output_url","notes"],
-  creator_library_videos: ["title","platform","source_url","duration_seconds","rights_status","rights_notes","rights_evidence_url","transcript_status","source_metadata"]
+  creator_library_videos: ["title","platform","source_url","duration_seconds","rights_status","rights_notes","rights_evidence_url","partner_candidate_id","partner_authorization_id","transcript_status","source_metadata"]
 };
 const BUSINESS_COLUMNS: Record<BusinessResource, string> = {
   products: "id,research_run_id,name,summary,target_customer,customer_problem,proposed_solution,product_type,outline,price_amount,price_currency,status,validation_notes,created_at,updated_at",
@@ -856,7 +856,7 @@ const BUSINESS_COLUMNS: Record<BusinessResource, string> = {
   marketing_assets: "id,title,asset_type,platform,campaign_name,objective,audience,content,status,metadata,created_at,updated_at",
   customer_support_cases: "id,customer_name,customer_email,subject,issue_description,priority,status,response_draft,internal_notes,source,created_at,updated_at,resolved_at",
   creative_briefs: "id,title,asset_type,brief,generation_prompt,target_platform,aspect_ratio,reference_urls,status,output_url,notes,created_at,updated_at",
-  creator_library_videos: "id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url,transcript_status,source_metadata,created_at,updated_at"
+  creator_library_videos: "id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url,partner_candidate_id,partner_authorization_id,transcript_status,source_metadata,created_at,updated_at"
 };
 async function handleBusinessResource(request: Request, env: Env, headers: Headers, resource: BusinessResource): Promise<Response> {
   if (!configured(env)) return json({ error: { code: "DATABASE_NOT_CONFIGURED", message: "GiGo database connection is not configured." } }, 503, headers);
@@ -1105,6 +1105,118 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   const userFilter = "&user_id=eq." + encodeURIComponent(ownerId);
   const apiError = (result: CreatorApiResult, fallback: string) => json({ error: { code: "CREATOR_STORAGE_FAILED", message: result.status >= 500 ? fallback : (isJsonRecord(result.payload) && typeof result.payload.message === "string" ? result.payload.message : fallback) } }, result.status >= 500 ? 502 : result.status, headers);
 
+  if(path === "/api/v1/creator/course-distributions") {
+    if(request.method==="GET") {
+      const rows=await creatorApi(env,token,"/rest/v1/creator_course_distributions?select=id,course_id,partner_candidate_id,partner_authorization_id,status,whop_account_id,whop_product_id,whop_variant_id,checkout_url,price_amount,price_currency,approval_request_id,idempotency_key,last_error_code,last_error_summary,published_at,created_at,updated_at"+userFilter+"&order=created_at.desc&limit=100");
+      return rows.ok?json({data:rows.payload??[]},200,headers):apiError(rows,"Could not load course distribution drafts. Confirm migrations 0077 and 0078 are applied.");
+    }
+    if(request.method!=="POST")return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use GET or POST for course distributions."}},405,headers);
+    const input=await readJson(request);
+    if(!input||typeof input.course_id!=="string"||!/^[0-9a-f-]{36}$/i.test(input.course_id)
+      ||typeof input.price_amount!=="number"||!Number.isFinite(input.price_amount)||input.price_amount<=0||input.price_amount>1000000
+      ||typeof input.price_currency!=="string"||!/^[A-Za-z]{3}$/.test(input.price_currency)
+      ||typeof input.idempotency_key!=="string"||input.idempotency_key.length<8||input.idempotency_key.length>200) {
+      return json({error:{code:"INVALID_COURSE_DISTRIBUTION",message:"Provide a ready partner course, positive price, three-letter currency and an idempotency key."}},400,headers);
+    }
+    if(!/^biz_[A-Za-z0-9_-]{4,120}$/.test(env.WHOP_ACCOUNT_ID??""))return json({error:{code:"WHOP_ACCOUNT_NOT_CONFIGURED",message:"Configure the GiGo Whop seller account before preparing a distribution."}},503,headers);
+    const courseResult=await creatorApi(env,token,"/rest/v1/creator_courses?select=id,partner_candidate_id,partner_authorization_id,status,title&id=eq."+encodeURIComponent(input.course_id)+userFilter+"&limit=1");
+    if(!courseResult.ok)return apiError(courseResult,"Could not verify the selected course.");
+    const course=Array.isArray(courseResult.payload)?courseResult.payload[0] as JsonRecord|undefined:undefined;
+    if(!course||!course.partner_candidate_id||!course.partner_authorization_id||!["ready","commercial_review"].includes(String(course.status)))return json({error:{code:"COURSE_NOT_DISTRIBUTABLE",message:"Only a ready partner course linked to an active accepted agreement can be distributed."}},409,headers);
+    const existing=await serviceRest(env,"/rest/v1/creator_course_distributions?select=id,status,course_id,price_amount,price_currency&idempotency_key=eq."+encodeURIComponent(input.idempotency_key)+"&user_id=eq."+encodeURIComponent(ownerId)+"&limit=1") as JsonRecord[];
+    if(Array.isArray(existing)&&existing.length)return json({data:existing[0],idempotent_replay:true},200,headers);
+    const authorization=await serviceRest(env,"/rest/v1/creator_partner_authorizations?select=id,status,authorized_uses,effective_at,expires_at,revoked_at,partner_identity_confirmed,verified_at&user_id=eq."+encodeURIComponent(ownerId)+"&id=eq."+encodeURIComponent(String(course.partner_authorization_id))+"&partner_candidate_id=eq."+encodeURIComponent(String(course.partner_candidate_id))+"&limit=1") as JsonRecord[];
+    const grant=Array.isArray(authorization)?authorization[0] as JsonRecord|undefined:undefined;
+    const uses=Array.isArray(grant?.authorized_uses)?grant!.authorized_uses as unknown[]:[];
+    if(!grant||grant.status!=="granted"||grant.partner_identity_confirmed!==true||!grant.verified_at||grant.revoked_at||(typeof grant.effective_at==="string"&&Date.parse(grant.effective_at)>Date.now())||(typeof grant.expires_at==="string"&&Date.parse(grant.expires_at)<=Date.now())||!["derive_course","commercial_distribution","promote_course_link"].every(use=>uses.includes(use)))return json({error:{code:"PARTNER_AUTHORIZATION_INACTIVE",message:"The partner's explicit course, commercial-sale and link-promotion agreement must be active."}},409,headers);
+    try {
+      const created=await serviceRest(env,"/rest/v1/creator_course_distributions?on_conflict=user_id%2Cidempotency_key","POST",{
+        user_id:ownerId,course_id:course.id,partner_candidate_id:course.partner_candidate_id,
+        partner_authorization_id:course.partner_authorization_id,provider:"whop",status:"draft",
+        whop_account_id:env.WHOP_ACCOUNT_ID,price_amount:input.price_amount,
+        price_currency:input.price_currency.toUpperCase(),idempotency_key:input.idempotency_key
+      },"resolution=ignore-duplicates,return=representation") as JsonRecord[];
+      const row=Array.isArray(created)?created[0]:undefined;
+      if(!row)return json({error:{code:"DISTRIBUTION_CREATE_FAILED",message:"Distribution draft could not be created; check for an idempotency conflict."}},409,headers);
+      return json({data:row},201,headers);
+    }catch{return json({error:{code:"DISTRIBUTION_CREATE_FAILED",message:"Could not securely create the Whop distribution draft."}},502,headers);}
+  }
+
+  if(path === "/api/v1/creator/learner/progress") {
+    if(request.method!=="POST")return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use POST to save learner progress."}},405,headers);
+    const input=await readJson(request);
+    if(!input||typeof input.enrollment_id!=="string"||!/^[0-9a-f-]{36}$/i.test(input.enrollment_id)
+      ||typeof input.lesson_key!=="string"||!/^[A-Za-z0-9_-]{1,120}$/.test(input.lesson_key)
+      ||!["not_started","in_progress","completed","blocked"].includes(String(input.status))
+      ||!Number.isInteger(input.percent_complete)||Number(input.percent_complete)<0||Number(input.percent_complete)>100
+      ||(input.checkpoint_response!==undefined&&input.checkpoint_response!==null&&(typeof input.checkpoint_response!=="string"||input.checkpoint_response.length>5000))) {
+      return json({error:{code:"INVALID_LEARNER_PROGRESS",message:"Provide a valid enrollment, lesson key, status and completion percentage."}},400,headers);
+    }
+    const enrollment=await creatorApi(env,token,"/rest/v1/creator_course_enrollments?select=id,user_id,course_id&id=eq."+encodeURIComponent(input.enrollment_id)+"&learner_user_id=eq."+encodeURIComponent(ownerId)+"&status=eq.active&limit=1");
+    if(!enrollment.ok)return apiError(enrollment,"Could not verify your active course enrollment.");
+    const row=Array.isArray(enrollment.payload)?enrollment.payload[0] as JsonRecord|undefined:undefined;
+    if(!row)return json({error:{code:"COURSE_ENROLLMENT_NOT_FOUND",message:"No active enrollment was found for this account."}},404,headers);
+    const body={user_id:row.user_id,course_id:row.course_id,enrollment_id:row.id,lesson_key:input.lesson_key,status:input.status,percent_complete:input.percent_complete,checkpoint_response:typeof input.checkpoint_response==="string"?input.checkpoint_response:null,completed_at:input.status==="completed"?new Date().toISOString():null,updated_at:new Date().toISOString()};
+    const saved=await creatorApi(env,token,"/rest/v1/creator_course_progress?on_conflict=enrollment_id,lesson_key","POST",body,"resolution=merge-duplicates,return=representation");
+    if(!saved.ok)return apiError(saved,"Could not save learner progress.");
+    return json({data:Array.isArray(saved.payload)?saved.payload[0]??null:saved.payload},200,headers);
+  }
+
+  if(path === "/api/v1/creator/learner/courses") {
+    if(request.method!=="GET")return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use GET to view purchased courses."}},405,headers);
+    let email:string|null=null;
+    try{email=await verifiedUserEmail(token,env);}catch{return json({error:{code:"AUTH_PROVIDER_UNAVAILABLE",message:"Could not verify your learner email."}},502,headers);}
+    if(!email)return json({error:{code:"VERIFIED_EMAIL_REQUIRED",message:"Verify the email address used at checkout before claiming purchased courses."}},403,headers);
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(email));
+    const emailHash=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,"0")).join("");
+    const claim=await creatorApi(env,token,"/rest/v1/rpc/gigo_claim_creator_course_entitlements","POST",{p_email_sha256:emailHash});
+    if(!claim.ok)return apiError(claim,"Could not securely match your verified email to Whop purchases.");
+    const enrollments=await creatorApi(env,token,
+      "/rest/v1/creator_course_enrollments?select=id,user_id,course_id,status,enrolled_at,creator_courses!inner(id,title,subtitle,target_audience,promised_outcome,course_content,creator_course_modules(id,position,title,learning_outcome,creator_course_lessons(id,position,title,objective,estimated_minutes,teaching_content,checkpoint,creator_course_steps(id,position,title,instruction,expected_output,time_minutes),creator_course_video_refs(id,position,start_seconds,end_seconds,teaching_purpose))))&learner_user_id=eq."+encodeURIComponent(ownerId)+"&status=eq.active&order=enrolled_at.desc");
+    if(!enrollments.ok)return apiError(enrollments,"Could not load your purchased course library. Confirm learner portal migration 0080 is applied.");
+    return json({data:{claimed_entitlements:Number(claim.payload??0),courses:enrollments.payload??[]}},200,headers);
+  }
+
+  const authorizationMatch = path.match(/^\/api\/v1\/creator\/partner-authorizations(?:\/([0-9a-f-]{36}))?$/i);
+  if (authorizationMatch) {
+    const authorizationId = authorizationMatch[1];
+    if (request.method === "GET" && !authorizationId) {
+      const result = await creatorApi(env,token,"/rest/v1/creator_partner_authorizations?select=id,partner_candidate_id,status,confirmation_method,evidence_url,authorized_platforms,authorized_uses,restrictions,effective_at,expires_at,verified_at,revoked_at,created_at,updated_at"+userFilter+"&order=created_at.desc&limit=100");
+      return result.ok ? json({data:result.payload??[]},200,headers) : apiError(result,"Could not load partner authorizations. Confirm migration 0077 is applied.");
+    }
+    if (request.method === "POST" && !authorizationId) {
+      const input = await readJson(request);
+      const uses = ["derive_course","commercial_distribution","promote_course_link","embed_source_links","use_name_branding","reproduce_media"];
+      const authorizedPlatforms = Array.isArray(input?.authorized_platforms) ? input.authorized_platforms : [];
+      const authorizedUses = Array.isArray(input?.authorized_uses) ? input.authorized_uses : [];
+      if (!input || typeof input.partner_candidate_id !== "string" || !/^[0-9a-f-]{36}$/i.test(input.partner_candidate_id)
+        || !["signed_agreement","email_confirmation","platform_message","contract","other"].includes(String(input.confirmation_method))
+        || typeof input.evidence_url !== "string" || !/^https:\/\//i.test(input.evidence_url)
+        || input.partner_identity_confirmed !== true
+        || authorizedPlatforms.length < 1 || authorizedPlatforms.length > 8
+        || authorizedPlatforms.some((v:unknown)=>typeof v!=="string"||v.length>40)
+        || !["derive_course","commercial_distribution","promote_course_link"].every(v=>authorizedUses.includes(v))
+        || authorizedUses.some((v:unknown)=>typeof v!=="string"||!uses.includes(v))) {
+        return json({error:{code:"PARTNER_AUTHORIZATION_INVALID",message:"Record the partner's verified written permission, HTTPS evidence, covered social platforms, and all three required commercial uses before saving."}},400,headers);
+      }
+      const partner = await creatorApi(env,token,"/rest/v1/partner_candidates?select=id,status&id=eq."+encodeURIComponent(input.partner_candidate_id)+userFilter+"&limit=1");
+      if(!partner.ok)return apiError(partner,"Could not verify the selected partner.");
+      if(!Array.isArray(partner.payload)||partner.payload.length!==1)return json({error:{code:"PARTNER_NOT_FOUND",message:"The selected partner is not in your private Partner Studio."}},404,headers);
+      const body = {user_id:ownerId,partner_candidate_id:input.partner_candidate_id,status:"granted",partner_identity_confirmed:true,confirmation_method:input.confirmation_method,evidence_url:input.evidence_url,authorized_platforms:authorizedPlatforms,authorized_uses:authorizedUses,restrictions:typeof input.restrictions==="string"?input.restrictions.slice(0,4000):null,effective_at:typeof input.effective_at==="string"?input.effective_at:null,expires_at:typeof input.expires_at==="string"?input.expires_at:null,verified_at:new Date().toISOString(),verified_by:ownerId};
+      const result=await creatorApi(env,token,"/rest/v1/creator_partner_authorizations?select=id,partner_candidate_id,status,authorized_platforms,authorized_uses,evidence_url,verified_at","POST",body);
+      if(!result.ok)return apiError(result,"Could not save verified partner authorization.");
+      return json({data:Array.isArray(result.payload)?result.payload[0]??null:result.payload},201,headers);
+    }
+    if (request.method === "PATCH" && authorizationId) {
+      const input=await readJson(request);
+      if(!input||!["revoked","denied"].includes(String(input.status)))return json({error:{code:"INVALID_AUTHORIZATION_CHANGE",message:"Only revocation or denial can be recorded through this route. Create a new authorization record to grant new rights."}},400,headers);
+      const result=await creatorApi(env,token,"/rest/v1/creator_partner_authorizations?id=eq."+encodeURIComponent(authorizationId)+userFilter,"PATCH",{status:input.status,revoked_at:input.status==="revoked"?new Date().toISOString():null});
+      if(!result.ok)return apiError(result,"Could not update partner authorization.");
+      return json({data:{updated:true}},200,headers);
+    }
+    return json({error:{code:"METHOD_NOT_ALLOWED",message:"Use GET, POST or PATCH for partner authorizations."}},405,headers);
+  }
+
   const captionMatch = path.match(/^\/api\/v1\/creator\/videos\/([0-9a-f-]{36})\/captions$/i);
   if (captionMatch) {
     if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use POST to import a caption track." } }, 405, headers);
@@ -1130,7 +1242,7 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
   }
 
   if (path === "/api/v1/creator/courses" && request.method === "GET") {
-    const result = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,product_id,title,subtitle,target_audience,promised_outcome,prerequisites,status,version,quality_report,created_at,updated_at"+userFilter+"&order=updated_at.desc&limit=100");
+    const result = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,product_id,partner_candidate_id,partner_authorization_id,title,subtitle,target_audience,promised_outcome,prerequisites,status,version,quality_report,created_at,updated_at"+userFilter+"&order=updated_at.desc&limit=100");
     return result.ok ? json({ data: result.payload ?? [] },200,headers) : apiError(result,"Could not load creator courses. Confirm migration 0069 and 0074 are applied.");
   }
 
@@ -1142,11 +1254,32 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     const ids = Array.from(new Set(input.video_ids.map(String)));
     if (ids.length !== input.video_ids.length || ids.some(id => !/^[0-9a-f-]{36}$/i.test(id))) return json({ error: { code: "INVALID_VIDEO_IDS", message: "Video IDs must be unique valid UUIDs." } }, 400, headers);
     if (input.product_id !== undefined && input.product_id !== null && !/^[0-9a-f-]{36}$/i.test(String(input.product_id))) return json({ error: { code: "INVALID_PRODUCT_ID", message: "A valid Product Studio product ID is required." } }, 400, headers);
+    const partnerId = input.partner_candidate_id == null || input.partner_candidate_id === "" ? null : String(input.partner_candidate_id);
+    const authorizationId = input.partner_authorization_id == null || input.partner_authorization_id === "" ? null : String(input.partner_authorization_id);
+    if ((partnerId === null) !== (authorizationId === null) || (partnerId !== null && (!/^[0-9a-f-]{36}$/i.test(partnerId) || !/^[0-9a-f-]{36}$/i.test(authorizationId!)))) {
+      return json({error:{code:"PARTNER_AUTHORIZATION_REQUIRED",message:"Select both a partner and their verified authorization, or create a private non-partner course."}},400,headers);
+    }
     const inFilter = "in.(" + ids.join(",") + ")";
-    const videoResult = await creatorApi(env,token,"/rest/v1/creator_library_videos?select=id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url&id="+encodeURIComponent(inFilter)+userFilter+"&limit=25");
+    const videoResult = await creatorApi(env,token,"/rest/v1/creator_library_videos?select=id,title,platform,source_url,duration_seconds,rights_status,rights_notes,rights_evidence_url,partner_candidate_id,partner_authorization_id&id="+encodeURIComponent(inFilter)+userFilter+"&limit=25");
     if (!videoResult.ok) return apiError(videoResult,"Could not load creator videos. Confirm migration 0069 is applied.");
     const videoRows = Array.isArray(videoResult.payload) ? videoResult.payload as JsonRecord[] : [];
     if (videoRows.length !== ids.length) return json({ error: { code: "VIDEO_OWNERSHIP_MISMATCH", message: "Every selected video must exist in your private creator library." } }, 403, headers);
+    if (partnerId && authorizationId) {
+      const authorizationResult = await creatorApi(env,token,"/rest/v1/creator_partner_authorizations?select=id,partner_candidate_id,status,partner_identity_confirmed,authorized_uses,effective_at,expires_at,revoked_at&id=eq."+encodeURIComponent(authorizationId)+"&partner_candidate_id=eq."+encodeURIComponent(partnerId)+userFilter+"&limit=1");
+      if (!authorizationResult.ok) return apiError(authorizationResult,"Could not verify the partner's commercial authorization.");
+      const authorizations = Array.isArray(authorizationResult.payload) ? authorizationResult.payload as JsonRecord[] : [];
+      const authorization = authorizations[0];
+      const uses = Array.isArray(authorization?.authorized_uses) ? authorization.authorized_uses as string[] : [];
+      const active = authorization?.status === "granted" && authorization?.partner_identity_confirmed === true
+        && authorization?.revoked_at == null
+        && (!authorization?.effective_at || Date.parse(String(authorization.effective_at)) <= Date.now())
+        && (!authorization?.expires_at || Date.parse(String(authorization.expires_at)) > Date.now())
+        && ["derive_course","commercial_distribution","promote_course_link"].every(use=>uses.includes(use));
+      if (!active) return json({error:{code:"PARTNER_PERMISSION_NOT_ACTIVE",message:"This partner has not granted verified, current permission for course derivation, commercial distribution and promotion of the purchase link."}},409,headers);
+      if (videoRows.some(row=>row.partner_candidate_id!==partnerId || row.partner_authorization_id!==authorizationId || !["permission_granted","licensed"].includes(String(row.rights_status)))) {
+        return json({error:{code:"PARTNER_VIDEO_RIGHTS_MISMATCH",message:"Every partner video must be explicitly linked to this partner authorization and have licensed or permission_granted rights."}},409,headers);
+      }
+    }
     const cueResults = await Promise.all(ids.map(videoId => creatorApi(env,token,"/rest/v1/creator_video_caption_cues?select=video_id,start_seconds,end_seconds,cue_text"+userFilter+"&video_id=eq."+encodeURIComponent(videoId)+"&order=start_seconds.asc&limit=50")));
     const failedCueResult = cueResults.find(result => !result.ok);
     if (failedCueResult) return apiError(failedCueResult,"Could not load caption cues. Import captions before generating the course.");
@@ -1188,6 +1321,8 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     const createResult = await creatorApi(env,token,"/rest/v1/creator_courses?select=id,title,status,quality_report,course_content,created_at,updated_at","POST",{
       user_id: ownerId,
       product_id: input.product_id ?? null,
+      partner_candidate_id: partnerId,
+      partner_authorization_id: authorizationId,
       title: course.title,
       subtitle: course.subtitle,
       target_audience: course.targetAudience,
@@ -1353,6 +1488,17 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
 }
 
 type AssistantResource = "assistant_conversations" | "assistant_messages" | "memory_items";
+async function verifiedUserEmail(token: string, env: Env): Promise<string | null> {
+  const response = await fetch(new URL("/auth/v1/user",env.SUPABASE_URL!), {
+    headers:{apikey:env.SUPABASE_ANON_KEY!,authorization:"Bearer "+token,accept:"application/json"},
+    signal:AbortSignal.timeout(10000)
+  });
+  if(!response.ok)return null;
+  const user=await response.json() as JsonRecord;
+  if(typeof user.email!=="string" || !(typeof user.email_confirmed_at==="string" || typeof user.confirmed_at==="string"))return null;
+  return user.email.trim().toLowerCase();
+}
+
 async function verifiedUserId(token: string, env: Env): Promise<string | null> {
   let response: Response;
   try {
@@ -3527,7 +3673,7 @@ export default {
     if (url.pathname === "/api/v1/creative/generate") return handleCreativeGeneration(request, env, headers);
     if (url.pathname === "/api/v1/creative/assets") return handleCreativeAssets(request, env, headers);
 
-    if (url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
+    if (url.pathname === "/api/v1/creator/learner/courses" || url.pathname === "/api/v1/creator/learner/progress" || url.pathname === "/api/v1/creator/course-distributions" || url.pathname === "/api/v1/creator/partner-authorizations" || /^\/api\/v1\/creator\/partner-authorizations\/[0-9a-f-]{36}$/i.test(url.pathname) || url.pathname === "/api/v1/creator/courses" || url.pathname.startsWith("/api/v1/creator/courses/") || /^\/api\/v1\/creator\/videos\/[0-9a-f-]{36}\/captions$/i.test(url.pathname)) return handleCreatorCourseResource(request, env, headers);
 
     const businessRoutes: Record<string, BusinessResource> = { "/api/v1/products": "products", "/api/v1/partners": "partner_candidates", "/api/v1/leads": "leads", "/api/v1/offers": "offers", "/api/v1/marketing/assets": "marketing_assets", "/api/v1/customers/cases": "customer_support_cases", "/api/v1/creative/briefs": "creative_briefs", "/api/v1/creator/videos": "creator_library_videos" };
     const businessResource = businessRoutes[url.pathname];

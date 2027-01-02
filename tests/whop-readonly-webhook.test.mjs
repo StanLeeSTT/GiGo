@@ -37,7 +37,7 @@ test("Whop event normalizer stores only allowlisted sales facts", () => {
       amount: 20,
       currency: "usd",
       status: "paid",
-      customer: { email: "private@example.com" },
+      customer: { id: "user_buyer123", email: "private@example.com" },
       metadata: { campaign_id: "campaign_1", private_note: "do not store" }
     }
   });
@@ -45,6 +45,8 @@ test("Whop event normalizer stores only allowlisted sales facts", () => {
   assert.equal(event.paymentId, "pay_1");
   assert.equal(event.partnerId, "aff_1");
   assert.equal(event.amount, 20);
+  assert.equal(event.buyerEmail, "private@example.com");
+  assert.equal(event.buyerWhopUserId, "user_buyer123");
   assert.deepEqual(event.safeMetadata, { campaign_id: "campaign_1" });
   assert.equal("customer" in event, false);
   assert.equal(normalizeWhopSalesEvent("msg_2", { type: "payment.succeeded", data: { id: "pay_2", amount: "99999999999999999999", currency: "usd" } }).amount, null);
@@ -222,7 +224,7 @@ async function callWhopRoute(payload, options = {}) {
   };
   const persist = async (path, method, storedBody, prefer) => {
     writes.push({ url: path, method, headers: { prefer }, body: JSON.stringify(storedBody) });
-    if (options.databaseFailure) throw new Error("database unavailable");
+    if (options.databaseFailure || (options.entitlementFailure && path.includes("gigo_apply_whop_course_entitlement"))) throw new Error("database unavailable");
   };
   const response = await handleWhopWebhookRoute(request, ROUTE_ENV, new Headers(), persist, jsonResponse);
   const responseText = await response.text();
@@ -274,7 +276,7 @@ test("Whop route stores a matched sales event with idempotent upsert and allowli
     data: {
       id: "pay_route_1",
       total: { amount: "25.00", currency: "usd" },
-      customer: { email: "private@example.com" },
+      customer: { id: "user_buyer123", email: "private@example.com" },
       metadata: { campaign_id: "campaign_safe", private_note: "never store" }
     }
   };
@@ -282,8 +284,8 @@ test("Whop route stores a matched sales event with idempotent upsert and allowli
   const replay = await callWhopRoute(payload, { eventId: "msg_idempotent_1" });
   assert.equal(first.status, 204);
   assert.equal(replay.status, 204);
-  assert.equal(first.writes.length, 1);
-  assert.equal(replay.writes.length, 1);
+  assert.equal(first.writes.length, 2);
+  assert.equal(replay.writes.length, 2);
   for (const result of [first, replay]) {
     assert.match(result.writes[0].url, /whop_payment_events\?on_conflict=user_id%2Cwhop_event_id/);
     assert.equal(result.writes[0].method, "POST");
@@ -293,9 +295,13 @@ test("Whop route stores a matched sales event with idempotent upsert and allowli
     assert.equal(stored.event_type, "payment.succeeded");
     assert.equal(stored.amount, 25);
     assert.equal(stored.currency, "USD");
+    assert.equal(stored.buyer_email_sha256, "8172a023f8733c1c6377deccd97aefc669393f2a8f077b5bee2d1682d9bc307e");
+    assert.equal(stored.buyer_whop_user_id, "user_buyer123");
     assert.deepEqual(stored.safe_metadata, { campaign_id: "campaign_safe" });
     assert.equal(JSON.stringify(stored).includes("private@example.com"), false);
     assert.equal(JSON.stringify(stored).includes("private_note"), false);
+    assert.match(result.writes[1].url, /rpc\/gigo_apply_whop_course_entitlement/);
+    assert.equal(JSON.parse(result.writes[1].body).p_whop_event_id, "msg_idempotent_1");
   }
 });
 
@@ -307,4 +313,17 @@ test("Whop route returns retryable 503 when the verified event cannot be persist
   assert.equal(result.status, 503);
   assert.equal(result.body.error.code, "WHOP_EVENT_STORE_FAILED");
   assert.equal(result.writes.length, 1);
+});
+
+
+test("Whop route asks the provider to retry when entitlement processing fails after event storage", async () => {
+  const result = await callWhopRoute({
+    type: "payment.succeeded", account_id: ROUTE_ACCOUNT_ID,
+    data: { id: "pay_entitlement_retry", customer: { email: "buyer@example.com" }, product_id: "prod_course", plan_id: "plan_course" }
+  }, { entitlementFailure: true });
+  assert.equal(result.status, 503);
+  assert.equal(result.body.error.code, "WHOP_EVENT_PROCESSING_FAILED");
+  assert.equal(result.writes.length, 2);
+  assert.match(result.writes[0].url, /whop_payment_events/);
+  assert.match(result.writes[1].url, /gigo_apply_whop_course_entitlement/);
 });

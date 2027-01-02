@@ -155,3 +155,70 @@ Migration 0069 creates the owner-private source/course foundation. Migration 007
 ## Security rollout verification — 2027-01-01
 
 Migrations 0069, 0074 and 0075 are applied in production. All ten creator tables have RLS enabled and anonymous table privileges revoked. The caption replacement RPC is SECURITY INVOKER, executable only by authenticated users. A production authenticated-role smoke test stored and read back two timestamped cues and removed its temporary test video. The remaining gate is the deployed Worker HTTP smoke test.
+
+## Partner → Course → Whop commercial workflow
+
+The intended partner-led flow is:
+
+1. Discover and qualify a partner from permitted public creator metadata and approved collection providers. Store canonical public profile/video references and provenance. Do not bypass login walls, platform restrictions, robots/terms, or download third-party media.
+2. Obtain partner's explicit written permission and record the evidence URL, identity verification, covered platforms, expiry/restrictions, and allowed uses. A grant must explicitly cover `derive_course`, `commercial_distribution`, and `promote_course_link`.
+3. Link each partner video to that exact partner and authorization. Only licensed or permission-granted videos bound to the same authorization may be used to generate a partner course.
+4. Generate original lessons from permitted timestamped captions and other authorized source material. Keep the original video as a link/reference unless the permission expressly covers additional uses.
+5. Complete editorial QA, commercial QA, and partner review. No unsupported claims, fabricated timestamps, copied transcripts, or unverified income promises.
+6. Prepare a Whop product, one-time variant, checkout link, and distribution manifest. Keep the product hidden until all checks and approvals are complete.
+7. Require explicit owner approval for each consequential Whop action (product, price/variant, checkout and making the listing public). Use stable idempotency keys and reconcile ambiguous outcomes before retrying.
+8. After Whop confirms a successful purchase through a verified signed webhook, map the product/variant to the course, grant the buyer course access, and track progress. The partner receives the approved purchase URL and shares it with followers; GiGo does not send partner messages without separate approval.
+9. Monitor sales, refunds/chargebacks, access state, learner progress and partner performance. Revocation or expiry of source permission blocks new distribution and triggers review of any live listing.
+
+### Implemented in migrations 0077–0078
+
+- `creator_partner_authorizations` stores owner-verified written permission, covered social platforms, permitted uses, evidence, effective/expiry dates and revocation. Distribution rows are owner-readable but write-restricted to the trusted Worker service role (migration 0078).
+- Creator videos and courses can be bound to a Partner Studio candidate and the exact authorization.
+- Partner course generation rejects expired/revoked/mismatched grants and requires all selected videos to have matching licensed/permission-granted rights.
+- `creator_course_distributions` stores Whop product/variant/checkout references, price, approval request, idempotency and lifecycle state. Database guards prevent a distribution entering approval/publishing/published states without a matching verified partner grant and an owner approval reference.
+- Partners & Outreach now captures written partner acceptance of the course-creation, Whop commercial-sale and link-promotion terms, including covered platforms and agreed restrictions. Product Studio no longer asks the owner to complete a second authorization form; it automatically binds the active partner acceptance when a partner is selected.
+
+### Not yet implemented / release blockers
+
+- GiGo's Worker has not yet implemented the full Whop product → variant → checkout → public visibility execution chain for these distribution records. No Whop product, price or checkout was created by migration 0077.
+- Whop purchase webhooks are currently persisted as a sales ledger; they do not yet grant access to a specific creator course.
+- Learner sign-in, purchase verification, course player, learner progress UI and partner-facing purchase-link handoff still need implementation and end-to-end tests.
+- The Whop connected account currently has no products. Account connection is verified, but that does not mean course publishing is live.
+- Partner acceptance is recorded from Partners & Outreach against the partner's written acceptance evidence. The owner must verify the partner identity, evidence and scope; a URL alone is not proof of acceptance.
+- Scraping provider readiness must be verified independently. Apify/Decodo quota-gated providers must not be invoked unless their owner quota is explicitly authorized.
+
+- Whop management now supports durable-approval-gated creation of a hidden one-time course variant (`POST /variants`) and a separate checkout configuration (`POST /checkout_configurations`). Both actions are pinned to the configured GiGo Whop account, idempotent, and audited through the existing Whop action execution ledger. Product creation is forced hidden; making a product visible remains a separate approved product update.
+- These actions are backend primitives only at this checkpoint. The creator distribution UI/orchestrator still needs to create the distribution manifest, request the ordered approvals, execute and reconcile each step, store the returned IDs/checkout URL, and then enable partner link handoff. No real Whop product, variant or checkout was created in these tests.
+
+
+### UX correction — partner acceptance belongs in outreach
+
+The separate authorization form has been removed from Product Studio. Partners & Outreach now contains the acceptance record, explaining that the partner's agreed video references and permitted captions will be used to create an original course, sold through Whop, with the partner sharing the purchase link. The record captures written acceptance evidence, covered platforms, explicit course-derivation/commercial-sale/link-promotion agreement and negotiated restrictions (including revenue share, costs, source/video scope and duties). Product Studio selects the partner and automatically binds the active agreement; the user does not re-enter the same authorization there. A general partnership response without those explicit terms must not be treated as course-commercial permission.
+
+
+## Verified Whop purchase fulfilment and learner access — implementation in progress
+
+Migration 0079 adds a server-only course entitlement ledger. The signed Whop webhook now hashes a valid buyer email before persistence (raw email is not stored), stores the provider buyer ID when present, persists the verified event idempotently, and invokes an idempotent service-role RPC. Only a published GiGo distribution matching both the exact Whop product ID and variant/plan ID can create access. Refund and dispute events revoke active entitlements. A missing buyer identity leaves the sale recorded but does not silently grant access.
+
+Migration 0080 adds learner read policies for course content, tied to an active entitlement. The learner library endpoint requires a confirmed Supabase email, hashes that verified email, claims matching active purchases, creates the learner enrollment and returns only entitled course content. The portal endpoint is `GET /api/v1/creator/learner/courses`. Learner-facing UI and progress-write endpoints remain outstanding. These migrations are branch-only until CI and database review pass; no production schema changes or real Whop events have been applied/tested for this milestone.
+
+Learner progress can now be saved through `POST /api/v1/creator/learner/progress`. The Worker verifies that the caller owns an active enrollment before deriving the course owner/course IDs and performing an RLS-checked upsert. This is an API foundation; a polished learner-facing UI and end-to-end live payment test remain outstanding.
+
+The Learning page now contains a purchased-course library. It loads the verified-email course list, renders entitled course modules and lessons, and lets learners mark lessons complete through the enrollment-checked progress endpoint. The learner experience is currently a first functional view; additional polish, source video links, richer checkpoint capture and live purchase reconciliation testing remain planned.
+
+The owner-side API now supports listing and creating idempotent Whop distribution drafts at `/api/v1/creator/course-distributions`. Draft creation validates the selected course is ready and partner-bound, rechecks the active written authorization and all required uses, pins the configured seller account, and stores price/currency without creating a Whop product or checkout. Approval orchestration and the Products/Commerce UI remain to be connected.
+
+
+The Product Studio Whop Distribution panel now creates and lists private owner-scoped distribution drafts. The draft API rechecks the partner grant and does not create a Whop product or checkout. Ordered approval/execution and partner link handoff are still outstanding.
+
+
+## Native Whop Courses delivery — 2027-01-02
+
+Whop exposes a built-in Courses app (app_0vPZThfBpAwLo) and currently documents supported legacy course-authoring endpoints. A partner course can be represented as a private Courses experience, a hidden course, chapters for GiGo modules, and text lessons for GiGo lessons. Each text lesson carries original instruction, expected outputs, checkpoints, and links to the partner's agreed source videos with exact verified time ranges. GiGo must not copy or download third-party footage as part of this text-course upload.
+
+The Worker now has approval-gated backend actions for creating a private experience, hidden course, chapter and text lesson, plus a separate course visibility update. Product creation can bind experience_ids so the product's paid members receive the course experience. A pure manifest builder is in src/product-factory/whop-course-content.ts. This does not yet constitute an end-to-end uploader: the distribution orchestrator must still execute the steps in dependency order, persist and reconcile every exp_/cors_/chap_/lesn_ ID, attach the experience to the hidden product, create the one-time variant and checkout, and only publish after owner approval. No provider mutation was executed in this checkpoint.
+
+Required Whop key scopes to verify before runtime testing: experience:create, courses:update, product create/update scopes, and variant/checkout scopes. The Courses app ID is verified from the Whop app directory; GiGo's Cloudflare Worker API key's effective scopes are not yet verified. Whop's course resources are documented under the legacy API and marked supported, but check the Whop API stability page before a long-term production commitment.
+
+
+The course-content module now also exports `buildNextWhopCourseUploadStage(manifest, distributionId, progress)`. This is a deterministic resumable state planner for Whop's authoring sequence: create the private experience, create the hidden course, create each chapter, then create each text lesson. It returns only the next action, carries a stable idempotency key for that distribution/stage, and accepts previously persisted provider IDs to resume after a partial failure. Tests cover order, resume and invalid provider IDs. The helper is deliberately side-effect-free. The remaining integration work is to call it from the authenticated owner route, require the existing immutable Whop approval for each external write, persist returned IDs in `creator_course_distributions.provider_result`, and then continue with product/variant/checkout and publication gates. No live Whop API call has been made.
