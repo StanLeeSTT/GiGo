@@ -373,14 +373,14 @@ async function handleCreativeAssets(request: Request, env: Env, headers: Headers
         responseHeaders.set("x-content-type-options", "nosniff");
         return new Response(await object.arrayBuffer(), { status: 200, headers: responseHeaders });
       }
-      const response = await fetch(new URL("/rest/v1/creative_assets?select=id,title,prompt,model,byte_size,status,created_at,object_key&status=eq.ready&order=created_at.desc&limit=30", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
+      const response = await fetch(new URL("/rest/v1/creative_assets?select=id,title,prompt,studio,asset_role,parent_asset_id,model,byte_size,status,created_at,object_key&status=eq.ready&order=created_at.desc&limit=30", env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
       if (!response.ok) return json({ error: { code: "IMAGE_LIST_FAILED", message: "Could not load generated images." } }, 502, headers);
       const assets = await response.json() as JsonRecord[];
       const usageResponse = await fetch(new URL("/rest/v1/creative_generation_daily_usage?select=reserved_neurons,generation_count&usage_date=eq."+encodeURIComponent(new Date().toISOString().slice(0,10)), env.SUPABASE_URL!), { headers: dbHeaders, signal: AbortSignal.timeout(10000) });
       let used = 0;
       if (usageResponse.ok) { const usage = await usageResponse.json() as JsonRecord[]; used = Number(usage?.[0]?.reserved_neurons ?? 0); }
       const signed = await Promise.all((Array.isArray(assets) ? assets : []).map(async asset => ({
-        id: asset.id, title: asset.title, prompt: asset.prompt, model: asset.model, byte_size: asset.byte_size,
+        id: asset.id, title: asset.title, prompt: asset.prompt, studio: asset.studio, asset_role: asset.asset_role, parent_asset_id: asset.parent_asset_id, model: asset.model, byte_size: asset.byte_size,
         status: asset.status, created_at: asset.created_at, image_url: await signCreativeImage(env, token, String(asset.object_key))
       })));
       return json({ data: { assets: signed, quota: { reserved_neurons: used, daily_limit: IMAGE_GENERATION_DAILY_BUDGET_NEURONS } } }, 200, headers);
@@ -426,7 +426,7 @@ async function handleCreativeGeneration(request: Request, env: Env, headers: Hea
     try { const parsedUsage = JSON.parse(reserveRaw) as JsonRecord[]; usage = Array.isArray(parsedUsage) ? parsedUsage[0] ?? {} : parsedUsage; } catch {}
     assetId = crypto.randomUUID();
     objectKey = creativeImageObjectKey(ownerId, assetId);
-    const insert = await fetch(new URL("/rest/v1/creative_assets?select=id,title,prompt,model,object_key,status,reserved_neurons,created_at", env.SUPABASE_URL!), { method: "POST", headers: { ...dbHeaders, prefer: "return=representation" }, body: JSON.stringify({ id: assetId, user_id: ownerId, title: parsed.title, prompt: parsed.prompt, model: FREE_IMAGE_MODEL, object_key: objectKey, status: "generating", reserved_neurons: IMAGE_GENERATION_RESERVATION_NEURONS }), signal: AbortSignal.timeout(10000) });
+    const insert = await fetch(new URL("/rest/v1/creative_assets?select=id,title,prompt,studio,model,object_key,status,reserved_neurons,created_at", env.SUPABASE_URL!), { method: "POST", headers: { ...dbHeaders, prefer: "return=representation" }, body: JSON.stringify({ id: assetId, user_id: ownerId, title: parsed.title, prompt: parsed.prompt, studio: parsed.studio, model: FREE_IMAGE_MODEL, object_key: objectKey, status: "generating", reserved_neurons: IMAGE_GENERATION_RESERVATION_NEURONS }), signal: AbortSignal.timeout(10000) });
     if (!insert.ok) return json({ error: { code: "IMAGE_RECORD_CREATE_FAILED", message: "Could not create the private image record. Confirm migration 0054 is applied." } }, 502, headers);
     const generated = await env.AI.run(FREE_IMAGE_MODEL, { prompt: parsed.prompt, steps: FREE_IMAGE_STEPS });
     if (typeof generated?.image !== "string") throw new Error("IMAGE_MODEL_EMPTY_RESULT");
@@ -438,7 +438,7 @@ async function handleCreativeGeneration(request: Request, env: Env, headers: Hea
     const update = await fetch(new URL("/rest/v1/creative_assets?id=eq."+encodeURIComponent(assetId), env.SUPABASE_URL!), { method: "PATCH", headers: { ...dbHeaders, prefer: "return=representation" }, body: JSON.stringify({ status: "ready", byte_size: imageBytes.byteLength }), signal: AbortSignal.timeout(10000) });
     if (!update.ok) throw new Error("IMAGE_RECORD_UPDATE_FAILED");
     const imageUrl = await signCreativeImage(env, token, objectKey);
-    return json({ data: { asset_id: assetId, title: parsed.title, prompt: parsed.prompt, model: FREE_IMAGE_MODEL, byte_size: imageBytes.byteLength, status: "ready", image_url: imageUrl, quota: { reserved_neurons: Number(usage.reserved_neurons ?? IMAGE_GENERATION_RESERVATION_NEURONS), daily_limit: IMAGE_GENERATION_DAILY_BUDGET_NEURONS } } }, 201, headers);
+    return json({ data: { asset_id: assetId, title: parsed.title, prompt: parsed.prompt, studio: parsed.studio, model: FREE_IMAGE_MODEL, byte_size: imageBytes.byteLength, status: "ready", image_url: imageUrl, quota: { reserved_neurons: Number(usage.reserved_neurons ?? IMAGE_GENERATION_RESERVATION_NEURONS), daily_limit: IMAGE_GENERATION_DAILY_BUDGET_NEURONS } } }, 201, headers);
   } catch (error) {
     if (objectUploaded && objectKey) await fetch(new URL("/storage/v1/object/" + CREATIVE_STORAGE_BUCKET, env.SUPABASE_URL!), { method: "DELETE", headers: creativeDbHeaders(token, env), body: JSON.stringify({ prefixes: [objectKey] }), signal: AbortSignal.timeout(5000) }).catch(() => undefined);
     if (assetId) await fetch(new URL("/rest/v1/creative_assets?id=eq."+encodeURIComponent(assetId), env.SUPABASE_URL!), { method: "PATCH", headers: { ...creativeDbHeaders(token, env), prefer: "return=minimal" }, body: JSON.stringify({ status: "failed", failure_code: "GENERATION_FAILED" }), signal: AbortSignal.timeout(5000) }).catch(() => undefined);
