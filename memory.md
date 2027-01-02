@@ -4574,3 +4574,12 @@ At exact feature source head `04aeeee672734023471e496dfd41780a2d97f2bc`:
 - Read-only Supabase migration ledger check for production project `evluebrvgleewebddhjl` currently lists migrations through `partner_course_whop_distribution` / `restrict_course_distribution_writes`; migrations `0081_creative_studio_asset_lineage` and `0082_whop_course_distribution_provider_ids` are not listed as applied. No Supabase development branch exists. Creating a branch may incur charges and was not attempted; no production migration was applied.
 - FLUX.2 Klein 4B remains a candidate only. Current Worker generation still uses FLUX.1 schnell with fixed 400-Neuron reservation; no Klein request, private reference upload, measured usage or output review has been completed.
 - No live Whop product/course/checkout write, partner email, payment, or production Worker deployment was performed.
+
+
+## Backend lifecycle telemetry — 2027-01-02
+
+- PR #155 merged to `main` as `9632a05a56921861d6999c72970088c46ff1a051` after exact-head GitHub Actions run 53270485665 passed TypeScript, Worker dry-run build, DB bundle check, full tests, YAML validation and dependency audit.
+- The durable workflow Worker now emits owner-scoped `operation_events` lifecycle records for step claimed, authorized, blocked, retry scheduled, completed, failed and lease lost. Events contain workflow/step IDs, action name, attempt and a fixed source label; they deliberately exclude step inputs, result payloads, credentials and raw exception text.
+- Telemetry is best-effort: a logging failure cannot weaken the existing owner policy re-check, autonomy audit-before-access, lease fencing, idempotency, or readback verification.
+- Operations Centre's Backend execution monitor now includes these Worker-emitted lifecycle events alongside persisted job/workflow state and refreshes every 15 seconds while visible. This is genuine persisted Worker lifecycle telemetry, but not a general Cloudflare console-log stream or tracing for every provider/HTTP/storage operation.
+- No new migration was required; events reuse the existing owner-scoped `operation_events` table.
