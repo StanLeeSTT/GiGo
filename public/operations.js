@@ -2,6 +2,25 @@ const api=window.GIGO_API;
 const $=s=>document.querySelector(s);
 const fmt=v=>v?new Date(v).toLocaleString(): "Not scheduled";
 const card=(title,sub,badge="")=>'<article class="data-card"><div><h3>'+api.esc(title)+'</h3><p>'+api.esc(sub||"")+'</p></div>'+(badge?'<span class="status-pill">'+api.esc(badge)+'</span>':"")+'</article>';
+function renderBackendExecution(jobs,workflows){
+ const rows=[];
+ for(const job of jobs.slice(0,12)){
+  rows.push({kind:"Job",name:job.input?.task_prompt||job.job_type,status:job.status,at:job.updated_at||job.created_at,error:job.last_error||""});
+ }
+ for(const workflow of workflows){
+  for(const step of (Array.isArray(workflow.steps)?workflow.steps:[])){
+   rows.push({kind:"Workflow · "+workflow.name,name:step.step_key+" / "+step.action_name,status:step.status,at:step.updated_at||step.started_at||workflow.updated_at,error:step.last_error||""});
+  }
+ }
+ rows.sort((a,b)=>new Date(b.at||0)-new Date(a.at||0));
+ const active=rows.filter(x=>["processing","running"].includes(x.status)).length;
+ const failed=rows.filter(x=>["failed","blocked"].includes(x.status)).length;
+ const label=$("#backend-live-label");
+ if(label)label.textContent=active+" active · "+failed+" needs attention · refreshed "+new Date().toLocaleTimeString();
+ const host=$("#backend-execution-list");
+ if(!host)return;
+ host.innerHTML=rows.slice(0,12).map(item=>'<article class="data-card backend-execution-row"><div><h3>'+api.esc(item.name||item.kind)+'</h3><p>'+api.esc(item.kind)+' · '+fmt(item.at)+(item.error?' · '+api.esc(item.error):"")+'</p></div><span class="status-pill">'+api.esc(item.status)+'</span></article>').join("")||'<div class="empty-card">No backend jobs or workflow steps have been recorded yet.</div>';
+}
 async function load(){
  const [approvals,schedules,notices,events,jobs,workflows]=await Promise.all([
   api.request("/api/v1/operations/approvals?status=pending"),
@@ -44,6 +63,7 @@ async function load(){
   try{await api.request("/api/v1/operations/workflows?id="+encodeURIComponent(b.dataset.workflowId),{method:"PATCH",body:JSON.stringify({action})});await load();}
   catch(e){alert(e.message);b.disabled=false;}
  }));
+ renderBackendExecution(jobs,workflows);
  $("#schedule-list").innerHTML=schedules.length?schedules.map(s=>'<article class="data-card"><div><h3>'+api.esc(s.name)+'</h3><p>'+api.esc(s.schedule_type)+' · '+api.esc(s.job_type)+' · Next: '+fmt(s.next_run_at)+' · Last run: '+fmt(s.last_run_at)+'</p></div><div class="operation-actions"><span class="status-pill">'+(s.is_enabled?"Enabled":"Paused")+'</span><button class="secondary-button" data-toggle-schedule="'+api.esc(s.id)+'" data-enabled="'+String(!!s.is_enabled)+'">'+(s.is_enabled?"Pause":"Enable")+'</button></div></article>').join(""):'<div class="empty-card">No routines saved yet.</div>';
  $("#schedule-list").querySelectorAll("[data-toggle-schedule]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await api.request("/api/v1/operations/schedules?id="+encodeURIComponent(b.dataset.toggleSchedule),{method:"PATCH",body:JSON.stringify({is_enabled:b.dataset.enabled!=="true"})});await load();}catch(e){alert(e.message);b.disabled=false;}}));
  try{
@@ -72,3 +92,4 @@ $("#schedule-form").addEventListener("submit",async e=>{e.preventDefault();const
 $("#job-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector("button"),v=Object.fromEntries(new FormData(f));b.disabled=true;$("#job-note").textContent="Adding job to the durable queue…";try{await api.request("/api/v1/operations/jobs",{method:"POST",body:JSON.stringify({job_type:v.job_type,input:{task_prompt:v.task_prompt.trim()},idempotency_key:crypto.randomUUID()})});f.reset();$("#job-note").textContent="Job saved. The background runner will pick it up on a scheduler cycle. Refresh the queue to see its status and report.";await load();}catch(err){$("#job-note").textContent=err.message;}finally{b.disabled=false;}});
 $("#refresh-operations").addEventListener("click",()=>load().catch(e=>alert(e.message)));
 load().catch(e=>{["#approval-list","#schedule-list","#event-list","#notification-list","#job-list"].forEach(s=>$(s).textContent=e.message);});
+setInterval(()=>{if(!document.hidden)load().catch(()=>{});},15000);
