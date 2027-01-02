@@ -1126,6 +1126,8 @@ async function handleCreatorCourseResource(request: Request, env: Env, headers: 
     const distribution = distributionRows[0];
     if (!distribution) return json({ error: { code: "DISTRIBUTION_NOT_FOUND", message: "Whop course distribution was not found in this owner workspace." } },404,headers);
     if (distribution.whop_account_id !== env.WHOP_ACCOUNT_ID) return json({ error: { code: "WHOP_ACCOUNT_MISMATCH", message: "This distribution is pinned to a different Whop seller account." } },409,headers);
+    if (distribution.status === "published") return operation === "next-stage" ? json({data:{stage:"complete",distribution_id:distributionId,checkout_url:distribution.checkout_url,status:"published"}},200,headers) : json({error:{code:"DISTRIBUTION_ALREADY_PUBLISHED",message:"This distribution is already published."}},409,headers);
+    if (!["draft","approval_pending"].includes(String(distribution.status))) return json({error:{code:"DISTRIBUTION_NOT_RESUMABLE",message:"This distribution is paused, failed or requires reconciliation. Resolve its status before continuing."}},409,headers);
     if (distribution.status === "published" && operation !== "next-stage") return json({ error: { code: "DISTRIBUTION_ALREADY_PUBLISHED", message: "This distribution is already published." } },409,headers);
 
     const providerResult = isJsonRecord(distribution.provider_result) ? distribution.provider_result : {};
