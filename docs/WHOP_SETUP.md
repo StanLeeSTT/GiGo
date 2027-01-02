@@ -174,3 +174,11 @@ When a signed Whop request fails account binding, GiGo still rejects it with HTT
 The response includes only safe diagnostic metadata: the field paths present, the count of valid identifiers, whether those identifiers conflicted, and whether the configured account matched. It never returns the actual configured or candidate account IDs, customer information, payment details, or secrets. Signature verification and strict account matching remain mandatory; diagnostics do not create a bypass or accept an unbound event.
 
 After deploying a build containing this diagnostic change, send one Whop test event and inspect the returned `error.account_diagnostics` object. Use its `reason` and `account_fields_present` values to determine which payload field Whop supplied. Do not change the Cloudflare business ID or weaken account binding based on a generic mismatch alone.
+
+
+## Live schema verification — 2027-01-02 follow-up
+
+- Supabase read-only table inspection confirms production has `creator_course_distributions`, but it does NOT currently have `whop_experience_id`, `whop_course_id` or `course_published_at`. Migration 0082 is pending; native Whop course distribution must not be treated as production-ready.
+- Production's public schema currently has no `creative_assets` table (only `creative_briefs` among creative/image-named tables). The image-generation API/storage workflow is therefore not operational in this production database. Migration 0054 (which creates the image-generation storage/usage foundation) and migration 0081 (which extends creative asset lineage/studio fields) must be validated and applied in the correct order before image generation can be enabled.
+- Supabase reports no existing development branches for project `evluebrvgleewebddhjl`. Creating one may incur hourly compute/usage charges and was not attempted. No production schema mutation was performed.
+- Immediate release gate: provision a genuinely isolated, no-cost PostgreSQL/Supabase test target (or obtain owner approval for any quoted branch cost), apply migrations 0054, 0081 and 0082 in dependency order, run schema/RLS/function tests, then re-check production separately. Do not enable Klein 4B or execute Whop writes before this is complete.
