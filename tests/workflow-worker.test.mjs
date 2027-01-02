@@ -298,3 +298,35 @@ test("internal task status workflow fails closed when internal execution policy 
   assert.equal(calls.some(call => call.method === "PATCH"), false);
 });
 
+
+
+test("workflow worker persists redacted backend lifecycle events without exposing step input", async () => {
+  const calls = [];
+  const result = await runOneReadOnlyWorkflowStep({
+    sha256Hex: async () => "9".repeat(64),
+    serviceRest: async (path, method = "GET", body, prefer) => {
+      calls.push({ path, method, body, prefer });
+      if (path.includes("gigo_claim_workflow_step")) return [claimedStep()];
+      if (path.includes("autonomy_control_state")) return [{ is_paused: false }];
+      if (path.includes("autonomy_policies")) return [{ enabled: true, require_approval: false, policy_version: 7 }];
+      if (path.includes("autonomy_audit_events")) return null;
+      if (path.includes("/rest/v1/operation_events")) return null;
+      if (path.includes("/rest/v1/projects?")) return [{ id: "p1", name: "Owner project" }];
+      if (path.includes("gigo_finish_workflow_step")) return true;
+      throw new Error("Unexpected call " + path);
+    }
+  });
+  assert.equal(result.outcome, "completed");
+  const events = calls.filter(call => call.path === "/rest/v1/operation_events");
+  assert.deepEqual(events.map(event => event.body.event_type), [
+    "workflow_step_claimed",
+    "workflow_step_authorized",
+    "workflow_step_completed"
+  ]);
+  for (const event of events) {
+    assert.equal(event.body.user_id, "30000000-0000-4000-8000-000000000003");
+    assert.equal(event.body.data.workflow_step_id, "10000000-0000-4000-8000-000000000001");
+    assert.equal("input" in event.body.data, false);
+    assert.equal(event.prefer, "return=minimal");
+  }
+});

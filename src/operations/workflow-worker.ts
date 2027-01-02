@@ -152,6 +152,36 @@ async function collectActionResult(
   return { action, count: records.length, possibly_truncated: records.length === 100, records };
 }
 
+async function recordBackendEvent(
+  rest: WorkflowWorkerRest,
+  userId: string,
+  step: WorkflowWorkerRow,
+  eventType: string,
+  severity: "info" | "success" | "warning" | "error",
+  detail: string
+): Promise<void> {
+  try {
+    await rest("/rest/v1/operation_events", "POST", {
+      user_id: userId,
+      job_id: null,
+      approval_request_id: null,
+      event_type: eventType,
+      severity,
+      title: "Backend workflow " + eventType.replace(/^workflow_step_/, "").replace(/_/g, " "),
+      detail,
+      data: {
+        workflow_id: step.workflow_id,
+        workflow_step_id: step.id,
+        action_name: step.action_name,
+        attempt: step.attempt_count,
+        source: "durable_workflow_worker"
+      }
+    }, "return=minimal");
+  } catch {
+    // Telemetry is best-effort and must never weaken workflow authorization or verification.
+  }
+}
+
 function isTransientWorkflowError(message: string): boolean {
   return /(?:\b429\b|\b5\d\d\b|timeout|timed out|network|fetch failed|connection reset|temporarily unavailable)/i.test(message);
 }
@@ -197,6 +227,8 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     return { claimed: true, outcome: "invalid_claim" };
   }
 
+  await recordBackendEvent(rest, userId, step, "workflow_step_claimed", "info", "A durable backend worker claimed this step with a lease.");
+
   const now = (deps.now ?? (() => new Date()))();
   const idempotencyKey = "workflow-step:" + stepId + ":attempt:" + String(step.attempt_count ?? 0);
   const intentHash = await sha256Hex(JSON.stringify({
@@ -221,6 +253,7 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     const finished = await finishStep(rest, step, transient ? "retry" : "blocked", {}, {
       preflight_complete: false, retryable: transient, fail_closed: true
     }, message);
+    await recordBackendEvent(rest, userId, step, finished ? (transient ? "workflow_step_retry_scheduled" : "workflow_step_blocked") : "workflow_step_lease_lost", transient ? "warning" : "error", transient ? "Policy preflight was temporarily unavailable; retry was scheduled." : "Policy preflight failed closed before workspace data access.");
     return { claimed: true, outcome: finished ? (transient ? "retry_scheduled" : "blocked_preflight_failed") : "stale_lease", step_id: stepId };
   }
   const pause = Array.isArray(pauseRows) && pauseRows.length === 1 ? pauseRows[0] : null;
@@ -268,12 +301,15 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
     const finished = await finishStep(rest, step, transient ? "retry" : "blocked", {}, {
       audit_written: false, retryable: transient, fail_closed: true
     }, auditError || "AUTONOMY_AUDIT_WRITE_FAILED");
+    await recordBackendEvent(rest, userId, step, finished ? (transient ? "workflow_step_retry_scheduled" : "workflow_step_blocked") : "workflow_step_lease_lost", transient ? "warning" : "error", "The required pre-execution audit could not be persisted; the step did not access workspace data.");
     return { claimed: true, outcome: finished ? (transient ? "retry_scheduled" : "blocked_audit_unavailable") : "stale_lease", step_id: stepId };
   }
   if (!permitted) {
     const finished = await finishStep(rest, step, "blocked", {}, { audit_written: true, reason_code: reason }, reason);
+    await recordBackendEvent(rest, userId, step, finished ? "workflow_step_blocked" : "workflow_step_lease_lost", "warning", "Current owner policy blocked this step before data access.");
     return { claimed: true, outcome: finished ? "blocked_by_policy" : "stale_lease", step_id: stepId };
   }
+  await recordBackendEvent(rest, userId, step, "workflow_step_authorized", "info", "Current owner policy and pre-execution audit passed; backend action is starting.");
 
   try {
     const data = INTERNAL_ACTIONS.has(action) ? await updateTaskStatusAndVerify(rest, userId, input!, now) : await collectActionResult(rest, action, userId);
@@ -290,7 +326,11 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
       verification: INTERNAL_ACTIONS.has(action) ? "write_applied_and_exact_owner_scoped_readback_matched" : "read_completed_and_result_serialized"
     };
     const finished = await finishStep(rest, step, "completed", data, evidence);
-    if (!finished) return { claimed: true, outcome: INTERNAL_ACTIONS.has(action) ? "stale_lease_after_write_readback" : "stale_lease_after_read", step_id: stepId };
+    if (!finished) {
+      await recordBackendEvent(rest, userId, step, "workflow_step_lease_lost", "warning", "The action completed but its lease was no longer current; the worker did not report completion.");
+      return { claimed: true, outcome: INTERNAL_ACTIONS.has(action) ? "stale_lease_after_write_readback" : "stale_lease_after_read", step_id: stepId };
+    }
+    await recordBackendEvent(rest, userId, step, "workflow_step_completed", "success", "Backend action completed and its result was persisted with verification evidence.");
     return { claimed: true, outcome: "completed", step_id: stepId };
   } catch (error) {
     const message = (error instanceof Error ? error.message : "WORKFLOW_STEP_EXECUTION_FAILED").slice(0, 900);
@@ -305,6 +345,7 @@ export async function runOneReadOnlyWorkflowStep(deps: WorkflowWorkerDeps): Prom
       { audit_written: true, retryable: transient },
       message
     );
+    await recordBackendEvent(rest, userId, step, finished ? (transient ? "workflow_step_retry_scheduled" : "workflow_step_failed") : "workflow_step_lease_lost", transient ? "warning" : "error", transient ? "A transient backend failure was recorded and a bounded retry was scheduled." : "The backend action failed; inspect the durable step record for its diagnostic.");
     return {
       claimed: true,
       outcome: finished ? (transient ? "retry_scheduled" : "failed") : "stale_lease",
