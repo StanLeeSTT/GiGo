@@ -2997,3 +2997,14 @@ The quota RPC is intentionally SECURITY DEFINER so it can atomically reserve usa
 No database backup was created through the available connector actions; no destructive table/data operation was included in these migrations, and affected application tables were empty at the time of the migration. The Worker was not deployed or switched to Klein 4B. Live Whop mutations, course publication, partner emails and payments were not performed. Next gates: finish the Whop approval recovery PR after reconciling its mergeability, implement and test the actual Klein 4B private reference-image/multipart path, then deploy and run an end-to-end owner-authenticated image generation smoke test before enabling customer-facing image generation.
 
 - Additional post-migration smoke test: ran `gigo_reserve_creative_generation(400)` under the `authenticated` database role with a valid user JWT subject inside an explicit transaction, confirmed it returned a 400-Neuron reservation and 8,000 daily limit, then rolled the transaction back. This verifies authenticated RPC execution without consuming the owner's live daily quota.
+
+
+## Creative image delivery retention — 2027-01-02
+
+- Added migration 0083 to record owner-confirmed image delivery, an exact expiry timestamp 14 days later, and a storage-deletion tombstone timestamp.
+- Added an owner-authenticated delivery-confirmation API route. The 14-day clock starts only when the owner confirms that the generated image was actually delivered; generated, draft, and undelivered images are not automatically removed.
+- Added scheduled Worker cleanup (piggybacks on the existing per-minute Cron trigger). It processes up to 50 expired objects per tick, deletes the private Storage object using the server-side Supabase key, and only then records storage_deleted_at. If object deletion or metadata update fails, it retries on a later tick; a Storage 404 is treated as already deleted.
+- The metadata row is retained as an audit tombstone, while image reads return 410 after storage deletion and normal asset listings exclude deleted objects.
+- The new migration and Worker changes are on branch feat/creative-image-retention; not yet merged, deployed, or applied to production. CI and a production-safe verification remain required.
+- Delivery confirmation currently has an authenticated API endpoint; connect it to the actual delivery/export completion action in the studio UI before treating every delivery as automatically tracked.
+- Next: run exact-head typecheck/tests/build and migration checks; then proceed with FLUX.2 Klein 4B multipart reference-image runtime, server-calculated neuron reservation, private reference loading, and isolated model verification. Keep FLUX.1 as default until verified.
