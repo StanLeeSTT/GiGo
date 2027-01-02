@@ -11,15 +11,18 @@ const base = {
   id: "11111111-1111-4111-8111-111111111111",
   status: "draft",
   whop_account_id: "biz_test1234",
+  whop_experience_id: "exp_course1234",
+  whop_course_id: "cors_course1234",
   price_amount: 49,
   price_currency: "USD"
 };
 const course = { title: "Creator course", subtitle: "Learn the workflow", promised_outcome: "Build a working system." };
 
-test("distribution orchestration emits one hidden product action first", () => {
+test("distribution orchestration emits a hidden product linked to the native course experience", () => {
   const stage = buildNextWhopDistributionStage(base, course);
   assert.equal(stage.stage, "create_product");
   assert.equal(stage.parameters.visibility, "hidden");
+  assert.deepEqual(stage.parameters.experience_ids, ["exp_course1234"]);
   assert.equal(stage.idempotency_key, "course-dist:" + base.id + ":product");
 });
 
@@ -38,19 +41,33 @@ test("checkout stage uses only the saved variant id", () => {
   assert.deepEqual(stage.parameters, {});
 });
 
-test("publishing is a separate final action after a verified checkout URL", () => {
+test("course visibility has its own approval stage after checkout", () => {
   const stage = buildNextWhopDistributionStage({
     ...base, whop_product_id: "prod_course1234", whop_variant_id: "plan_course1234",
     checkout_url: "https://whop.com/checkout/plan_course1234"
   }, course);
+  assert.equal(stage.stage, "publish_course");
+  assert.equal(stage.resource, "courses");
+  assert.equal(stage.resource_id, "cors_course1234");
+  assert.deepEqual(stage.parameters, { visibility: "visible" });
+});
+
+test("product visibility is a separate final approval after course visibility", () => {
+  const stage = buildNextWhopDistributionStage({
+    ...base, whop_product_id: "prod_course1234", whop_variant_id: "plan_course1234",
+    checkout_url: "https://whop.com/checkout/plan_course1234",
+    course_published_at: "2027-01-01T00:00:00Z"
+  }, course);
   assert.equal(stage.stage, "publish_product");
+  assert.equal(stage.resource, "products");
   assert.deepEqual(stage.parameters, { visibility: "visible" });
 });
 
 test("complete distribution emits no further action", () => {
   const stage = buildNextWhopDistributionStage({
     ...base, whop_product_id: "prod_course1234", whop_variant_id: "plan_course1234",
-    checkout_url: "https://whop.com/checkout/plan_course1234", published_at: "2027-01-01T00:00:00Z"
+    checkout_url: "https://whop.com/checkout/plan_course1234",
+    course_published_at: "2027-01-01T00:00:00Z", published_at: "2027-01-01T00:01:00Z"
   }, course);
   assert.deepEqual(stage, { stage: "complete" });
 });
@@ -66,6 +83,7 @@ test("provider result parsers accept only correctly typed Whop ids and checkout 
 test("unsafe or incomplete distribution details are rejected before action creation", () => {
   assert.throws(() => buildNextWhopDistributionStage({ ...base, whop_account_id: "biz_x" }, course), /WHOP_ACCOUNT_INVALID/);
   assert.throws(() => buildNextWhopDistributionStage({ ...base, price_amount: 0 }, course), /COURSE_PRICE_INVALID/);
+  assert.throws(() => buildNextWhopDistributionStage({ ...base, whop_experience_id: null }, course), /WHOP_EXPERIENCE_ID_INVALID/);
   assert.throws(() => buildNextWhopDistributionStage(base, { title: "" }), /COURSE_TITLE_INVALID/);
   assert.throws(() => buildNextWhopDistributionStage({ ...base, whop_product_id: "bad" }, course), /WHOP_PRODUCT_ID_INVALID/);
 });
