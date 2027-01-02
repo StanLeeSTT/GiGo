@@ -2,10 +2,13 @@ const api=window.GIGO_API;
 const $=s=>document.querySelector(s);
 const fmt=v=>v?new Date(v).toLocaleString(): "Not scheduled";
 const card=(title,sub,badge="")=>'<article class="data-card"><div><h3>'+api.esc(title)+'</h3><p>'+api.esc(sub||"")+'</p></div>'+(badge?'<span class="status-pill">'+api.esc(badge)+'</span>':"")+'</article>';
-function renderBackendExecution(jobs,workflows){
+function renderBackendExecution(jobs,workflows,events){
  const rows=[];
  for(const job of jobs.slice(0,12)){
   rows.push({kind:"Job",name:job.input?.task_prompt||job.job_type,status:job.status,at:job.updated_at||job.created_at,error:job.last_error||""});
+ }
+ for(const event of events.filter(x=>String(x.event_type||"").startsWith("workflow_step_"))){
+  rows.push({kind:"Worker event",name:event.title||event.event_type,status:String(event.event_type).replace("workflow_step_",""),at:event.created_at,error:event.severity==="error"?event.detail||"":""});
  }
  for(const workflow of workflows){
   for(const step of (Array.isArray(workflow.steps)?workflow.steps:[])){
@@ -63,7 +66,7 @@ async function load(){
   try{await api.request("/api/v1/operations/workflows?id="+encodeURIComponent(b.dataset.workflowId),{method:"PATCH",body:JSON.stringify({action})});await load();}
   catch(e){alert(e.message);b.disabled=false;}
  }));
- renderBackendExecution(jobs,workflows);
+ renderBackendExecution(jobs,workflows,events);
  $("#schedule-list").innerHTML=schedules.length?schedules.map(s=>'<article class="data-card"><div><h3>'+api.esc(s.name)+'</h3><p>'+api.esc(s.schedule_type)+' · '+api.esc(s.job_type)+' · Next: '+fmt(s.next_run_at)+' · Last run: '+fmt(s.last_run_at)+'</p></div><div class="operation-actions"><span class="status-pill">'+(s.is_enabled?"Enabled":"Paused")+'</span><button class="secondary-button" data-toggle-schedule="'+api.esc(s.id)+'" data-enabled="'+String(!!s.is_enabled)+'">'+(s.is_enabled?"Pause":"Enable")+'</button></div></article>').join(""):'<div class="empty-card">No routines saved yet.</div>';
  $("#schedule-list").querySelectorAll("[data-toggle-schedule]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await api.request("/api/v1/operations/schedules?id="+encodeURIComponent(b.dataset.toggleSchedule),{method:"PATCH",body:JSON.stringify({is_enabled:b.dataset.enabled!=="true"})});await load();}catch(e){alert(e.message);b.disabled=false;}}));
  try{
