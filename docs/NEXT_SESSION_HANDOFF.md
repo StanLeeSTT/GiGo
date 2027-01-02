@@ -2973,3 +2973,10 @@ Next: (1) validate migrations 0081/0082 in an isolated Postgres/Supabase environ
 - The first isolated run exposed a real PL/pgSQL ambiguity in migration 0054: the `ON CONFLICT (user_id, usage_date)` target collided with the `RETURNS TABLE usage_date` output variable. The migration now uses the named primary-key constraint `creative_generation_daily_usage_pkey`.
 - Final exact-head PostgreSQL workflow run 53270930359 passed: workflow lease concurrency, task idempotency/owner isolation, outbound quota integration, and creative/Whop migration validation. The migration test confirmed the creative asset schema and owner RLS, the 400-Neuron reservation function, Whop provider ID constraints and published-course consistency.
 - This is isolated migration validation only. It does not mean migrations 0054, 0081 or 0082 have been applied to the live Supabase project. Production still lacks `creative_assets` and the three Whop course ID/timestamp columns. Apply only in a deliberate production release after review and backup/rollback planning.
+
+
+## Whop approval recovery follow-up — 2027-01-02
+
+- PR #157 adds an owner-only recovery endpoint and Product Studio control for rejected, cancelled or expired Whop course-stage approvals. It reads the exact owner-scoped Operations approval and clears the saved pending pointer only when recovery is safe. Still-pending approvals remain untouched; approved stages must execute through the original exact approval ID. Completed provider IDs are preserved.
+- The first exact-head CI run 53271264656 passed TypeScript and build but failed `db:bundle:check` because the 0054 quota-function correction from PR #156 had not yet been mirrored in `supabase/GIGO_ONE_FILE_SETUP.sql`. The bundle was synchronized on PR #157 head `69568fca98a8fafb5b9377782500f69fdee50fff`; no fresh exact-head CI result was available at handoff time. Do not merge PR #157 until the full checks pass.
+- The PR does not call Whop or create/publish any provider resource. No production migration, Worker deployment, partner email or payment was performed.
