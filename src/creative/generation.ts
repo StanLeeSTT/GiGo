@@ -3,8 +3,9 @@ export const FREE_IMAGE_STEPS = 4;
 export const IMAGE_GENERATION_RESERVATION_NEURONS = 400;
 export const IMAGE_GENERATION_DAILY_BUDGET_NEURONS = 8000;
 export const FLUX2_KLEIN_4B_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
-export const FLUX2_KLEIN_4B_INPUT_NEURONS_PER_TILE = 5.37;
-export const FLUX2_KLEIN_4B_OUTPUT_NEURONS_PER_TILE = 26.05;
+export const FLUX2_KLEIN_4B_INPUT_NEURONS_PER_MEGAPIXEL = 21.48;
+export const FLUX2_KLEIN_4B_OUTPUT_NEURONS_PER_MEGAPIXEL = 104.2;
+export const FLUX2_KLEIN_4B_MIN_OUTPUT_MEGAPIXELS = 1;
 export const MAX_GENERATED_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export type CreativeStudio = "general" | "property" | "ad" | "shorts_thumbnail" | "course_cover" | "course_illustration";
@@ -26,7 +27,7 @@ export function parseCreativeGenerationInput(value: unknown): CreativeGeneration
 
 export type ImageDimensions = { width: number; height: number };
 
-/** Conservative tile-based FLUX.2 Klein 4B estimate, rounded up to whole Neurons. */
+/** Pricing-aligned FLUX.2 Klein 4B estimate. Output has a 1 MP minimum; input cost is proportional to input megapixels. */
 export function estimateFlux2Klein4bNeurons(inputImages: ImageDimensions[], output: ImageDimensions): number {
   const validOutput = (d: ImageDimensions) => Number.isInteger(d.width) && Number.isInteger(d.height)
     && d.width >= 256 && d.height >= 256 && d.width <= 1920 && d.height <= 1920;
@@ -35,10 +36,11 @@ export function estimateFlux2Klein4bNeurons(inputImages: ImageDimensions[], outp
   if (!validOutput(output) || inputImages.length > 4 || inputImages.some(image => !validReference(image))) {
     throw new Error("INVALID_FLUX2_IMAGE_DIMENSIONS");
   }
-  const inputTiles = inputImages.length;
-  const outputTiles = Math.ceil(output.width / 512) * Math.ceil(output.height / 512);
-  return Math.ceil(inputTiles * FLUX2_KLEIN_4B_INPUT_NEURONS_PER_TILE
-    + outputTiles * FLUX2_KLEIN_4B_OUTPUT_NEURONS_PER_TILE);
+  const megapixels = 1024 * 1024;
+  const outputMp = Math.max(FLUX2_KLEIN_4B_MIN_OUTPUT_MEGAPIXELS, output.width * output.height / megapixels);
+  const inputMp = inputImages.reduce((total, image) => total + image.width * image.height / megapixels, 0);
+  return Math.ceil(outputMp * FLUX2_KLEIN_4B_OUTPUT_NEURONS_PER_MEGAPIXEL
+    + inputMp * FLUX2_KLEIN_4B_INPUT_NEURONS_PER_MEGAPIXEL);
 }
 
 export function decodeGeneratedJpeg(base64: string): Uint8Array {
