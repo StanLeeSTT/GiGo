@@ -2,6 +2,8 @@ export type WhopDistributionRecord = {
   id: string;
   status: string;
   whop_account_id: string;
+  whop_experience_id?: string | null;
+  whop_course_id?: string | null;
   whop_product_id?: string | null;
   whop_variant_id?: string | null;
   checkout_url?: string | null;
@@ -20,6 +22,7 @@ export type WhopDistributionStage =
   | { stage: "create_product"; resource: "products"; action: "create"; resource_id: null; parameters: Record<string, unknown>; idempotency_key: string }
   | { stage: "create_variant"; resource: "plans"; action: "create"; resource_id: null; parameters: Record<string, unknown>; idempotency_key: string }
   | { stage: "create_checkout"; resource: "plans"; action: "create_checkout"; resource_id: string; parameters: Record<string, unknown>; idempotency_key: string }
+  | { stage: "publish_course"; resource: "courses"; action: "update"; resource_id: string; parameters: Record<string, unknown>; idempotency_key: string }
   | { stage: "publish_product"; resource: "products"; action: "update"; resource_id: string; parameters: Record<string, unknown>; idempotency_key: string };
 
 const safeWhopId = (value: unknown, prefix: string): value is string =>
