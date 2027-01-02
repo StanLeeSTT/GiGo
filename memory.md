@@ -4639,3 +4639,11 @@ No database backup was created through the available connector actions; no destr
 - The Worker scheduled handler is extended to remove expired objects from the private gigo-creative-private bucket in batches, using the server-side Supabase credential. It writes the deletion tombstone only after Storage confirms deletion (or reports the object already absent), so failures remain retryable.
 - Image metadata is retained for audit; deleted image content is no longer readable and is omitted from normal image listings.
 - Branch feat/creative-image-retention contains the implementation. It is not merged, deployed, or applied to production yet. The Image Generation UI now has an explicit Mark as delivered action and a visible expiry timestamp. Pass CI and verify cleanup before claiming it is live.
+
+
+## Creative image retention — production database migration applied (2027-01-02)
+
+- PR #158 merged to main at `06905eb572f5351a38c8a08a013a30d3fc5f33b7`; exact-head TypeScript typecheck, GiGo checks (including all 580 tests, Worker dry-run and Supabase bundle parity), and workflow DB concurrency checks passed.
+- Production Supabase migration `20270102083632_creative_image_delivery_retention` was applied to project `evluebrvgleewebddhjl` and verified. The `creative_assets` table now has `delivery_confirmed_at`, `delete_after`, and `storage_deleted_at`; the 14-day consistency constraint and partial due-cleanup index exist. There were zero creative assets and zero delivered assets at verification, so no existing files were affected.
+- Worker source includes the delivery confirmation UI/API and scheduled Storage cleanup, but the merged Worker code has not yet been deployed to Cloudflare. Therefore automatic deletion is not active in production until the new Worker version is deployed and a harmless authenticated smoke test confirms the route and cron cleanup. Do not claim production auto-deletion is active yet.
+- No Cloudflare deployment connector or authenticated Wrangler deployment session was available in this session. Continue with Worker deployment via the configured Cloudflare release path, then verify `/api/v1/creative/assets` and cron execution. Never expose or request the Worker secrets in chat.
